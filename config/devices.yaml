@@ -1,0 +1,116 @@
+# Default simulated device fleet (local mode uses UDP ports 1161..1166)
+# Edit credentials, ports, or add more instances freely.
+devices:
+  - id: cisco-rtr-01
+    name: Cisco WAN Router 01
+    profile: cisco_router
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1161
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true
+
+  - id: cisco-sw-01
+    name: Cisco Catalyst Switch 01
+    profile: cisco_switch
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1162
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true
+
+  - id: cisco-wlc-01
+    name: Cisco 9800 WLC 01
+    profile: cisco_wlc
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1163
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true
+
+  - id: cisco-fw-01
+    name: Cisco Firepower ASA/FTD 01
+    profile: cisco_firewall
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1164
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true
+
+  - id: f5-lb-01
+    name: F5 BIG-IP LTM 01
+    profile: f5_bigip
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1165
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true
+
+  - id: cp-fw-01
+    name: Check Point Quantum FW 01
+    profile: checkpoint_firewall
+    bind_ip: "0.0.0.0"
+    display_ip: "127.0.0.1"
+    port: 1166
+    auto_start: true
+    snmp_v2:
+      enabled: true
+      read_community: public
+      write_community: private
+    snmp_v3_users:
+      - username: snmpadmin
+        auth_protocol: SHA
+        auth_key: "AuthPass123!"
+        priv_protocol: AES128
+        priv_key: "PrivPass123!"
+        writable: true

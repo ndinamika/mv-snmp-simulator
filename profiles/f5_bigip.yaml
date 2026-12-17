@@ -1,0 +1,266 @@
+metadata:
+  profile: f5_bigip
+  vendor: F5
+  device_type: Load Balancer
+  platform: F5 BIG-IP i5800 LTM (TMOS 17.1.1)
+  default_port: 1165
+  sys_object_id: "1.3.6.1.4.1.3375.2.1.3.4.113"
+  description: F5 BIG-IP Local Traffic Manager (LTM) covering F5-BIGIP-SYSTEM-MIB (TMM memory, CPU, HA failover, ConfigSync) and F5-BIGIP-LOCAL-MIB (Virtual Servers, Pools, Pool Members).
+
+headline_metrics:
+  - key: ha_status
+    label: HA Failover
+    oid: "1.3.6.1.4.1.3375.2.1.14.3.2.0"
+    unit: ""
+  - key: vs_web_conns
+    label: Web VS Conns
+    oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.1"
+    unit: ""
+  - key: pool_web_avail
+    label: pool_web
+    oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.2.1"
+    enum: { "1": "GREEN", "2": "YELLOW", "3": "RED", "4": "BLUE" }
+  - key: sync_state
+    label: ConfigSync
+    oid: "1.3.6.1.4.1.3375.2.1.14.1.2.0"
+    unit: ""
+
+oids:
+  # --- SNMPv2-MIB System ---
+  - { oid: "1.3.6.1.2.1.1.1.0", name: sysDescr.0, mib: SNMPv2-MIB, type: OctetString, value: "BIG-IP i5800 : Linux 4.18.0-372.el8.x86_64 : BIG-IP 17.1.1.3 Build 0.0.5 Point Release 3" }
+  - { oid: "1.3.6.1.2.1.1.2.0", name: sysObjectID.0, mib: SNMPv2-MIB, type: ObjectIdentifier, value: "1.3.6.1.4.1.3375.2.1.3.4.113" }
+  - { oid: "1.3.6.1.2.1.1.3.0", name: sysUpTime.0, mib: SNMPv2-MIB, type: TimeTicks, value: 0, generator: { kind: uptime } }
+  - { oid: "1.3.6.1.2.1.1.4.0", name: sysContact.0, mib: SNMPv2-MIB, type: OctetString, value: "adc-team@enterprise.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.5.0", name: sysName.0, mib: SNMPv2-MIB, type: OctetString, value: "f5-lb-01.corp.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.6.0", name: sysLocation.0, mib: SNMPv2-MIB, type: OctetString, value: "DC1-ADC-Rack-D02", writable: true }
+  - { oid: "1.3.6.1.2.1.1.7.0", name: sysServices.0, mib: SNMPv2-MIB, type: Integer32, value: 76 }
+
+  # --- IF-MIB (1.1 External, 1.2 Internal, mgmt) ---
+  - { oid: "1.3.6.1.2.1.2.1.0", name: ifNumber.0, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.2", name: ifIndex.2, mib: IF-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.3", name: ifIndex.3, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, mib: IF-MIB, type: OctetString, value: "1.1 (External VLAN)" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "1.2 (Internal VLAN)" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "mgmt" }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 2450100000000, generator: { kind: counter_rate, rate_per_sec: 85000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 3890400000000, generator: { kind: counter_rate, rate_per_sec: 145000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+
+  # --- F5-BIGIP-SYSTEM-MIB (TMM Memory, CPU, HA Failover, Sync, Chassis) ---
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.44.0", name: sysStatMemoryTotal.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 34359738368, description: "Total TMM Memory (32 GB)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.45.0", name: sysStatMemoryUsed.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 12884901888, generator: { kind: random_walk, min_val: 11500000000, max_val: 15000000000, step: 45000000 }, description: "Current TMM memory used in bytes" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.8.0", name: sysStatClientCurConns.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 24600, generator: { kind: random_walk, min_val: 19000, max_val: 31000, step: 650 } }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.20.29.0", name: sysGlobalTmmStatMemoryUsed.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 12884901888 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0", name: sysGlobalHostCpuUsageRatio5m.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 27, generator: { kind: random_walk, min_val: 18, max_val: 42, step: 2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.1.1.0", name: sysCmSyncStatusId.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 3, description: "3=In Sync, 4=Changes Pending, 6=Disconnected" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.1.2.0", name: sysCmSyncStatusStatus.0, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "In Sync" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.3.1.0", name: sysCmFailoverStatusId.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 4, description: "3=standby, 4=active, 1=offline" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.3.2.0", name: sysCmFailoverStatusStatus.0, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "ACTIVE" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.3.2.3.2.1.2.1", name: sysChassisTempTemperature.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 36, generator: { kind: random_walk, min_val: 34, max_val: 40, step: 1 } }
+  - { oid: "1.3.6.1.4.1.3375.2.1.3.2.2.2.1.2.1", name: sysChassisPowerSupplyStatus.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "0=bad, 1=good, 2=notpresent" }
+
+  # --- F5-BIGIP-LOCAL-MIB Pool Status Table (1=pool_web, 2=pool_api) ---
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.1.1", name: ltmPoolStatusName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/pool_web_443" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.1.2", name: ltmPoolStatusName.2, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/pool_api_8443" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.2.1", name: ltmPoolStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 2=yellow, 3=red, 4=blue" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.2.2", name: ltmPoolStatusAvailState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.3.1", name: ltmPoolStatusEnabledState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.3.2", name: ltmPoolStatusEnabledState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1", name: ltmPoolActiveMemberCnt.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.2", name: ltmPoolActiveMemberCnt.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 2 }
+
+  # --- F5-BIGIP-LOCAL-MIB Pool Members (1=10.10.20.11:443, 2=10.10.20.12:443) ---
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.1.1", name: ltmPoolMbrStatusPoolName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/pool_web_443" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.2.1", name: ltmPoolMbrStatusNodeName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/10.10.20.11" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.1", name: ltmPoolMbrStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 3=red (down)" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.2.2", name: ltmPoolMbrStatusNodeName.2, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/10.10.20.12" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.2", name: ltmPoolMbrStatusAvailState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+
+  # --- F5-BIGIP-LOCAL-MIB Virtual Servers (1=vs_web_https, 2=vs_api_443) ---
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.1.1", name: ltmVirtualServStatName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/vs_web_https" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.1.2", name: ltmVirtualServStatName.2, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/vs_api_443" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.7.1", name: ltmVirtualServStatClientBytesIn.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 98120000000, generator: { kind: counter_rate, rate_per_sec: 35000000, jitter: 0.2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.9.1", name: ltmVirtualServStatClientBytesOut.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 214500000000, generator: { kind: counter_rate, rate_per_sec: 92000000, jitter: 0.2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.1", name: ltmVirtualServStatClientCurConns.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 16400, generator: { kind: random_walk, min_val: 13000, max_val: 21000, step: 450 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.2", name: ltmVirtualServStatClientCurConns.2, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 8200, generator: { kind: random_walk, min_val: 6000, max_val: 11000, step: 300 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.1", name: ltmVsStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 3=red" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.2", name: ltmVsStatusAvailState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+
+controls:
+  - id: f5_cpu
+    label: BIG-IP Host CPU (5m)
+    group: System & TMM
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: vs_web_conns
+    label: vs_web_https Active Connections
+    group: Virtual Servers
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.1"
+    min_val: 0
+    max_val: 250000
+    step: 1000
+  - id: vs_web_state
+    label: vs_web_https Availability
+    group: Virtual Servers
+    kind: select
+    oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.1"
+    options:
+      - { label: "Green / Available (1)", value: 1 }
+      - { label: "Yellow / Unavailable (2)", value: 2 }
+      - { label: "Red / Offline (3)", value: 3 }
+  - id: pool_web_state
+    label: pool_web_443 Availability
+    group: Pools & Members
+    kind: select
+    oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.2.1"
+    options:
+      - { label: "Green / Available (1)", value: 1 }
+      - { label: "Yellow / Degraded (2)", value: 2 }
+      - { label: "Red / Offline (3)", value: 3 }
+  - id: member1_state
+    label: Pool Member 10.10.20.11:443
+    group: Pools & Members
+    kind: toggle
+    oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.1"
+    on_value: 1
+    off_value: 3
+    on_trap_id: service_up
+    off_trap_id: service_down
+  - id: ha_failover
+    label: HA Failover State
+    group: High Availability
+    kind: select
+    oid: "1.3.6.1.4.1.3375.2.1.14.3.2.0"
+    options:
+      - { label: "ACTIVE", value: "ACTIVE" }
+      - { label: "STANDBY", value: "STANDBY" }
+      - { label: "OFFLINE", value: "OFFLINE" }
+  - id: config_sync
+    label: ConfigSync State
+    group: High Availability
+    kind: select
+    oid: "1.3.6.1.4.1.3375.2.1.14.1.2.0"
+    options:
+      - { label: "In Sync", value: "In Sync" }
+      - { label: "Changes Pending", value: "Changes Pending" }
+      - { label: "Disconnected", value: "Disconnected" }
+
+scenarios:
+  - id: pool_member_down
+    name: Pool Member Down (10.10.20.11:443)
+    category: LTM Pool
+    severity: major
+    description: Marks member 10.10.20.11:443 red (3), decrements active members to 2, and emits bigipServiceDown trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.1", value: 3, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1", value: 2, pin: true }
+    trap_template_id: service_down
+    recovery_trap_template_id: service_up
+  - id: vs_outage
+    name: Virtual Server Outage (/Common/vs_web_https)
+    category: Virtual Server
+    severity: critical
+    description: Drops all members of pool_web_443 (0 active), marks pool & VS red (3), drops connections to 0, and sends bigipLtmVsUnavail trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.2.1", value: 3, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1", value: 0, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.1", value: 3, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.1", value: 0, pin: true }
+    trap_template_id: vs_unavail
+    recovery_trap_template_id: vs_enabled
+  - id: ha_failover_standby
+    name: BIG-IP HA Failover (ACTIVE → STANDBY)
+    category: High Availability
+    severity: critical
+    description: Transitions unit to STANDBY (id=3), sets ConfigSync to Changes Pending, and sends bigipStandby trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.1.14.3.1.0", value: 3, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.14.3.2.0", value: "STANDBY", pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.14.1.2.0", value: "Changes Pending", pin: true }
+    trap_template_id: ha_standby
+    recovery_trap_template_id: ha_active
+  - id: tmm_memory_pressure
+    name: TMM Memory & SNAT Port Exhaustion
+    category: Capacity
+    severity: critical
+    description: Pushes TMM memory usage to 94% (30.2GB / 32GB), spikes CPU to 91%, and fires bigipInetPortExhaustion trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.45.0", value: 32426940825, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0", value: 91, pin: true }
+    trap_template_id: port_exhaustion
+
+traps:
+  - id: service_down
+    name: F5 bigipServiceDown (10.10.20.11:443)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.10"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Pool /Common/pool_web_443 member /Common/10.10.20.11:443 monitor status down." }
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.2", name: bigipNotifyObjNode, type: OctetString, value: "10.10.20.11" }
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.3", name: bigipNotifyObjPort, type: OctetString, value: "443" }
+  - id: service_up
+    name: F5 bigipServiceUp (10.10.20.11:443)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.11"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Pool /Common/pool_web_443 member /Common/10.10.20.11:443 monitor status up." }
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.2", name: bigipNotifyObjNode, type: OctetString, value: "10.10.20.11" }
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.3", name: bigipNotifyObjPort, type: OctetString, value: "443" }
+  - id: node_down
+    name: F5 bigipNodeDown (10.10.20.11)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.12"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Node /Common/10.10.20.11 address 10.10.20.11 monitor status down." }
+  - id: ha_active
+    name: F5 bigipActive (HA Active)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.14"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "BIG-IP unit f5-lb-01 transitioned to ACTIVE mode." }
+  - id: ha_standby
+    name: F5 bigipStandby (HA Failover)
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.15"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "BIG-IP unit f5-lb-01 transitioned to STANDBY mode." }
+  - id: vs_unavail
+    name: F5 bigipLtmVsUnavail (/Common/vs_web_https)
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.136"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Virtual Server /Common/vs_web_https has become unavailable." }
+  - id: vs_enabled
+    name: F5 bigipLtmVsEnabled (/Common/vs_web_https)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.137"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Virtual Server /Common/vs_web_https is available and enabled." }
+  - id: port_exhaustion
+    name: F5 bigipInetPortExhaustion
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.76"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "TMM ephemeral SNAT port exhaustion detected on /Common/snatpool_ext." }
+  - id: disk_warn
+    name: F5 bigipDiskPartitionWarn (/var)
+    severity: warning
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.25"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Disk partition /var has only 9% free space remaining." }

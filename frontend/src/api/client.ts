@@ -1,0 +1,297 @@
+export type SnmpValueType =
+  | "OctetString"
+  | "Integer32"
+  | "Gauge32"
+  | "Counter32"
+  | "Counter64"
+  | "TimeTicks"
+  | "IpAddress"
+  | "ObjectIdentifier";
+
+export interface SnmpV2Config {
+  enabled: boolean;
+  read_community: string;
+  write_community: string;
+}
+
+export interface SnmpV3User {
+  username: string;
+  auth_protocol: "NONE" | "MD5" | "SHA" | "SHA224" | "SHA256" | "SHA384" | "SHA512";
+  auth_key: string;
+  priv_protocol: "NONE" | "DES" | "AES128" | "AES192" | "AES256";
+  priv_key: string;
+  writable: boolean;
+}
+
+export interface HeadlineMetric {
+  label: string;
+  raw: unknown;
+  display: string;
+}
+
+export interface DeviceSummary {
+  id: string;
+  name: string;
+  vendor: string;
+  device_type: string;
+  platform: string;
+  profile: string;
+  bind_ip: string;
+  display_ip: string;
+  port: number;
+  running: boolean;
+  engine_id: string;
+  snmp_v2: SnmpV2Config;
+  snmp_v3_users: SnmpV3User[];
+  active_scenarios: string[];
+  oid_count: number;
+  poll_count: number;
+  trap_count: number;
+  metrics: Record<string, HeadlineMetric>;
+}
+
+export interface ControlDefinition {
+  id: string;
+  label: string;
+  group: string;
+  kind: "slider" | "toggle" | "select" | "number" | "text";
+  oid: string;
+  min_val?: number;
+  max_val?: number;
+  step?: number;
+  unit: string;
+  on_value: unknown;
+  off_value: unknown;
+  options: { label: string; value: unknown }[];
+  description: string;
+  on_trap_id?: string | null;
+  off_trap_id?: string | null;
+}
+
+export interface DeviceDetail extends DeviceSummary {
+  description: string;
+  sys_object_id: string;
+  controls: ControlDefinition[];
+  control_values: Record<string, unknown>;
+}
+
+export interface OidEntry {
+  oid: string;
+  name: string;
+  mib: string;
+  type: SnmpValueType;
+  value: unknown;
+  baseline_value: unknown;
+  writable: boolean;
+  pinned: boolean;
+  description: string;
+  generator?: { kind: string; rate_per_sec?: number; min_val?: number; max_val?: number } | null;
+}
+
+export interface ScenarioDefinition {
+  id: string;
+  name: string;
+  category: string;
+  severity: "critical" | "major" | "warning" | "info";
+  description: string;
+  trap_template_id?: string | null;
+  recovery_trap_template_id?: string | null;
+  active: boolean;
+}
+
+export interface TrapVarBind {
+  oid: string;
+  name: string;
+  type: SnmpValueType;
+  value: string | number;
+}
+
+export interface TrapTemplate {
+  id: string;
+  name: string;
+  severity: string;
+  trap_oid: string;
+  mib: string;
+  description: string;
+  varbinds: TrapVarBind[];
+}
+
+export interface TrapDestination {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  enabled: boolean;
+  version: "v2c" | "v3";
+  pdu_type: "trap" | "inform";
+  community: string;
+  v3_username: string;
+  v3_auth_protocol: SnmpV3User["auth_protocol"];
+  v3_auth_key: string;
+  v3_priv_protocol: SnmpV3User["priv_protocol"];
+  v3_priv_key: string;
+}
+
+export interface TrapLogEntry {
+  id: string;
+  timestamp: string;
+  direction: "outbound" | "inbound";
+  device_id?: string | null;
+  device_name?: string | null;
+  source: string;
+  destination: string;
+  version: string;
+  pdu_type: string;
+  trap_oid: string;
+  trap_name: string;
+  severity: string;
+  varbinds: { oid: string; name: string; type: string; value: string }[];
+  status: "sent" | "received" | "error";
+  error?: string | null;
+}
+
+export interface PollEvent {
+  timestamp: string;
+  device_id: string;
+  device_name: string;
+  operation: string;
+  requested_oids: string[];
+  results: { oid: string; type: string; value: string }[];
+  latency_ms: number;
+}
+
+export interface SelfPollResponse {
+  ok: boolean;
+  device_id: string;
+  target: string;
+  operation: string;
+  version: string;
+  duration_ms: number;
+  results: { oid: string; type: string; value: string }[];
+  error?: string | null;
+}
+
+export interface ProfileSummary {
+  id: string;
+  vendor: string;
+  device_type: string;
+  platform: string;
+  default_port: number;
+  sys_object_id: string;
+  description: string;
+  oid_count: number;
+  scenario_count: number;
+  trap_count: number;
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    let msg = text;
+    try {
+      const parsed = JSON.parse(text);
+      msg = parsed.detail || text;
+    } catch {
+      // keep raw text
+    }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export const api = {
+  health: () => req<{ status: string; mode: string; trap_receiver_running: boolean; trap_receiver_port: number }>("/api/health"),
+  listDevices: () => req<DeviceSummary[]>("/api/devices"),
+  getDevice: (id: string) => req<DeviceDetail>(`/api/devices/${id}`),
+  createDevice: (body: {
+    id: string;
+    name: string;
+    profile: string;
+    port: number;
+    auto_start?: boolean;
+  }) => req<DeviceDetail>("/api/devices", { method: "POST", body: JSON.stringify(body) }),
+  deleteDevice: (id: string) => req(`/api/devices/${id}`, { method: "DELETE" }),
+  startDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/start`, { method: "POST" }),
+  stopDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/stop`, { method: "POST" }),
+  resetDevice: (id: string) => req<DeviceDetail>(`/api/devices/${id}/reset`, { method: "POST" }),
+  updateCredentials: (id: string, body: { snmp_v2?: SnmpV2Config; snmp_v3_users?: SnmpV3User[]; engine_id?: string }) =>
+    req<DeviceSummary>(`/api/devices/${id}/credentials`, { method: "PUT", body: JSON.stringify(body) }),
+
+  updateControl: (id: string, controlId: string, body: { value: unknown; pin?: boolean; emit_trap?: boolean }) =>
+    req<DeviceDetail>(`/api/devices/${id}/controls/${controlId}`, { method: "POST", body: JSON.stringify(body) }),
+
+  listOids: (id: string, search = "") =>
+    req<OidEntry[]>(`/api/devices/${id}/oids?search=${encodeURIComponent(search)}`),
+  upsertOid: (id: string, body: Partial<OidEntry> & { oid: string; value: unknown }) =>
+    req<OidEntry>(`/api/devices/${id}/oids`, { method: "PUT", body: JSON.stringify(body) }),
+  unpinOid: (id: string, oid: string) =>
+    req<OidEntry>(`/api/devices/${id}/oids/${encodeURIComponent(oid)}/unpin`, { method: "POST" }),
+  deleteOid: (id: string, oid: string) =>
+    req(`/api/devices/${id}/oids/${encodeURIComponent(oid)}`, { method: "DELETE" }),
+
+  listScenarios: (id: string) => req<ScenarioDefinition[]>(`/api/devices/${id}/scenarios`),
+  triggerScenario: (id: string, scId: string, emit_trap = true) =>
+    req<{ device: DeviceDetail; traps_sent: TrapLogEntry[] }>(
+      `/api/devices/${id}/scenarios/${scId}/trigger`,
+      { method: "POST", body: JSON.stringify({ emit_trap }) }
+    ),
+  recoverScenario: (id: string, scId: string, emit_trap = true) =>
+    req<{ device: DeviceDetail; traps_sent: TrapLogEntry[] }>(
+      `/api/devices/${id}/scenarios/${scId}/recover`,
+      { method: "POST", body: JSON.stringify({ emit_trap }) }
+    ),
+
+  selfPoll: (id: string, body: { operation: "GET" | "WALK"; oid: string; version: "v2c" | "v3"; community?: string; username?: string }) =>
+    req<SelfPollResponse>(`/api/devices/${id}/poll`, { method: "POST", body: JSON.stringify(body) }),
+
+  pollLogs: (deviceId = "") =>
+    req<PollEvent[]>(`/api/devices/logs/polls${deviceId ? `?device_id=${encodeURIComponent(deviceId)}` : ""}`),
+  clearPollLogs: () => req("/api/devices/logs/polls", { method: "DELETE" }),
+
+  listDestinations: () => req<TrapDestination[]>("/api/traps/destinations"),
+  upsertDestination: (dest: TrapDestination) =>
+    req<TrapDestination>("/api/traps/destinations", { method: "PUT", body: JSON.stringify(dest) }),
+  deleteDestination: (id: string) => req(`/api/traps/destinations/${id}`, { method: "DELETE" }),
+  listTrapTemplates: (deviceId: string) => req<TrapTemplate[]>(`/api/traps/templates/${deviceId}`),
+  sendTemplateTrap: (body: {
+    device_id: string;
+    template_id: string;
+    destination_ids?: string[];
+    override_varbinds?: TrapVarBind[];
+    repeat_count?: number;
+    interval_ms?: number;
+  }) => req<TrapLogEntry[]>("/api/traps/send", { method: "POST", body: JSON.stringify(body) }),
+  sendCustomTrap: (body: {
+    device_id: string;
+    trap_oid: string;
+    varbinds: TrapVarBind[];
+    destination_ids?: string[];
+    repeat_count?: number;
+    interval_ms?: number;
+  }) => req<TrapLogEntry[]>("/api/traps/send/custom", { method: "POST", body: JSON.stringify(body) }),
+  trapLogs: () => req<TrapLogEntry[]>("/api/traps/logs"),
+  clearTrapLogs: () => req("/api/traps/logs", { method: "DELETE" }),
+  trapReceiverStatus: () => req<{ running: boolean; port: number; enabled: boolean }>("/api/traps/receiver/status"),
+
+  listProfiles: () => req<ProfileSummary[]>("/api/profiles"),
+  getProfileYaml: (id: string) => req<{ id: string; yaml_content: string }>(`/api/profiles/${id}`),
+  saveProfileYaml: (id: string, yaml_content: string) =>
+    req(`/api/profiles/${id}`, { method: "PUT", body: JSON.stringify({ yaml_content }) }),
+};
+
+export function connectWs(onMessage: (msg: { type: string; data?: unknown }) => void): WebSocket {
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${window.location.host}/ws`);
+  ws.onmessage = (ev) => {
+    try {
+      onMessage(JSON.parse(ev.data));
+    } catch {
+      // ignore malformed messages
+    }
+  };
+  return ws;
+}

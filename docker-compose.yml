@@ -1,0 +1,127 @@
+# Optional Multi-IP Docker Compose deployment:
+# Each simulated device gets its own dedicated IP on standard UDP port 161,
+# managed centrally from the Web Dashboard on http://localhost:8080.
+
+services:
+  sim-hub:
+    build: .
+    container_name: snmp-sim-hub
+    environment:
+      SIM_MODE: hub
+      SIM_HTTP_PORT: "8080"
+      SIM_TRAP_RECEIVER_ENABLED: "true"
+      SIM_TRAP_RECEIVER_PORT: "162"
+      SIM_HUB_AGENTS: "http://172.28.0.11:9000,http://172.28.0.12:9000,http://172.28.0.13:9000,http://172.28.0.14:9000,http://172.28.0.15:9000,http://172.28.0.16:9000"
+    ports:
+      - "8080:8080"
+      - "1160:162/udp"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.10
+    depends_on:
+      - cisco-rtr-01
+      - cisco-sw-01
+      - cisco-wlc-01
+      - cisco-fw-01
+      - f5-lb-01
+      - cp-fw-01
+
+  cisco-rtr-01:
+    build: .
+    container_name: snmp-cisco-rtr-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: cisco-rtr-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.11
+
+  cisco-sw-01:
+    build: .
+    container_name: snmp-cisco-sw-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: cisco-sw-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.12
+
+  cisco-wlc-01:
+    build: .
+    container_name: snmp-cisco-wlc-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: cisco-wlc-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.13
+
+  cisco-fw-01:
+    build: .
+    container_name: snmp-cisco-fw-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: cisco-fw-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.14
+
+  f5-lb-01:
+    build: .
+    container_name: snmp-f5-lb-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: f5-lb-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.15
+
+  cp-fw-01:
+    build: .
+    container_name: snmp-cp-fw-01
+    environment:
+      SIM_MODE: agent
+      SIM_AGENT_DEVICE_ID: cp-fw-01
+      SIM_HTTP_PORT: "9000"
+      SIM_TRAP_RECEIVER_ENABLED: "false"
+    volumes:
+      - ./profiles:/app/profiles
+      - ./config:/app/config
+    networks:
+      snmp_net:
+        ipv4_address: 172.28.0.16
+
+networks:
+  snmp_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

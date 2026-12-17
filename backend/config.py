@@ -1,0 +1,32 @@
+"""Runtime configuration for the SNMP Simulator."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+PROFILES_DIR = Path(os.getenv("SIM_PROFILES_DIR", str(BASE_DIR / "profiles")))
+CONFIG_DIR = Path(os.getenv("SIM_CONFIG_DIR", str(BASE_DIR / "config")))
+FRONTEND_DIST_DIR = Path(os.getenv("SIM_FRONTEND_DIST", str(BASE_DIR / "frontend" / "dist")))
+
+# SIM_MODE:
+#   "standalone" -> Local single-process (UI + all agents on UDP 1161..1166 + built-in trap receiver on 1160)
+#   "agent"      -> Docker single-device container (single SNMP agent on UDP 161 + internal control API on 9000)
+#   "hub"        -> Docker UI & federated control plane (UI on 8080 + trap receiver on 162 + proxies to agents)
+SIM_MODE = os.getenv("SIM_MODE", "standalone").lower()
+SIM_AGENT_DEVICE_ID = os.getenv("SIM_AGENT_DEVICE_ID", "")
+SIM_BIND_HOST = os.getenv("SIM_BIND_HOST", "0.0.0.0")
+SIM_HTTP_PORT = int(os.getenv("SIM_HTTP_PORT", "8080"))
+SIM_TRAP_RECEIVER_PORT = int(os.getenv("SIM_TRAP_RECEIVER_PORT", "1160"))
+SIM_TRAP_RECEIVER_ENABLED = os.getenv("SIM_TRAP_RECEIVER_ENABLED", "true").lower() == "true"
+
+# Comma-separated list of agent control URLs when SIM_MODE=hub, e.g.:
+# "http://172.28.0.11:9000,http://172.28.0.12:9000"
+SIM_HUB_AGENTS = [
+    u.strip() for u in os.getenv("SIM_HUB_AGENTS", "").split(",") if u.strip()
+]
+
+TELEMETRY_INTERVAL_SEC = float(os.getenv("SIM_TELEMETRY_INTERVAL", "1.0"))
+MAX_POLL_LOG_SIZE = int(os.getenv("SIM_MAX_POLL_LOG", "500"))
+MAX_TRAP_LOG_SIZE = int(os.getenv("SIM_MAX_TRAP_LOG", "500"))

@@ -1,0 +1,357 @@
+metadata:
+  profile: cisco_router
+  vendor: Cisco
+  device_type: Router
+  platform: Cisco Catalyst 8300-1N1S-6T (IOS-XE 17.12.3)
+  default_port: 1161
+  sys_object_id: "1.3.6.1.4.1.9.1.2800"
+  description: Enterprise WAN/Core Router with IOS-XE CPU/Memory, EnvMon, Interfaces, BGP4 peers, and OSPF neighbors.
+
+headline_metrics:
+  - key: cpu_pct
+    label: CPU (5m)
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    unit: "%"
+  - key: wan_status
+    label: WAN Gi0/0/0
+    oid: "1.3.6.1.2.1.2.2.1.8.1"
+    enum: { "1": "UP", "2": "DOWN" }
+  - key: bgp_peer
+    label: ISP BGP Peer
+    oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1"
+    enum: { "1": "idle", "2": "connect", "3": "active", "6": "established" }
+  - key: temp_c
+    label: Inlet Temp
+    oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1"
+    unit: "°C"
+
+oids:
+  # --- SNMPv2-MIB System ---
+  - oid: "1.3.6.1.2.1.1.1.0"
+    name: sysDescr.0
+    mib: SNMPv2-MIB
+    type: OctetString
+    value: "Cisco IOS Software [Cupertino], C8000V/C8300 Software (X86_64_LINUX_IOSD-UNIVERSALK9-M), Version 17.12.3, RELEASE SOFTWARE (fc2)"
+  - oid: "1.3.6.1.2.1.1.2.0"
+    name: sysObjectID.0
+    mib: SNMPv2-MIB
+    type: ObjectIdentifier
+    value: "1.3.6.1.4.1.9.1.2800"
+  - oid: "1.3.6.1.2.1.1.3.0"
+    name: sysUpTime.0
+    mib: SNMPv2-MIB
+    type: TimeTicks
+    value: 0
+    generator: { kind: uptime }
+  - oid: "1.3.6.1.2.1.1.4.0"
+    name: sysContact.0
+    mib: SNMPv2-MIB
+    type: OctetString
+    value: "netops@enterprise.local"
+    writable: true
+  - oid: "1.3.6.1.2.1.1.5.0"
+    name: sysName.0
+    mib: SNMPv2-MIB
+    type: OctetString
+    value: "cisco-rtr-01.corp.local"
+    writable: true
+  - oid: "1.3.6.1.2.1.1.6.0"
+    name: sysLocation.0
+    mib: SNMPv2-MIB
+    type: OctetString
+    value: "DC1-Rack-A04"
+    writable: true
+  - oid: "1.3.6.1.2.1.1.7.0"
+    name: sysServices.0
+    mib: SNMPv2-MIB
+    type: Integer32
+    value: 78
+
+  # --- IF-MIB Interfaces (1=Gi0/0/0 WAN, 2=Gi0/0/1 LAN, 3=Gi0/0/2 MPLS, 4=Loopback0) ---
+  - oid: "1.3.6.1.2.1.2.1.0"
+    name: ifNumber.0
+    mib: IF-MIB
+    type: Integer32
+    value: 4
+  - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.2", name: ifIndex.2, mib: IF-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.3", name: ifIndex.3, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.4", name: ifIndex.4, mib: IF-MIB, type: Integer32, value: 4 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, mib: IF-MIB, type: OctetString, value: "GigabitEthernet0/0/0" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "GigabitEthernet0/0/1" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "GigabitEthernet0/0/2" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, mib: IF-MIB, type: OctetString, value: "Loopback0" }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.3.1", name: ifType.1, mib: IF-MIB, type: Integer32, value: 6 }
+  - { oid: "1.3.6.1.2.1.2.2.1.3.2", name: ifType.2, mib: IF-MIB, type: Integer32, value: 6 }
+  - { oid: "1.3.6.1.2.1.2.2.1.3.3", name: ifType.3, mib: IF-MIB, type: Integer32, value: 6 }
+  - { oid: "1.3.6.1.2.1.2.2.1.3.4", name: ifType.4, mib: IF-MIB, type: Integer32, value: 24 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.5.1", name: ifSpeed.1, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.2", name: ifSpeed.2, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.3", name: ifSpeed.3, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.4", name: ifSpeed.4, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.2", name: ifAdminStatus.2, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.3", name: ifAdminStatus.3, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.4", name: ifAdminStatus.4, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 1 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.10.1", name: ifInOctets.1, mib: IF-MIB, type: Counter32, value: 452100000, generator: { kind: counter_rate, rate_per_sec: 18750000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.10.2", name: ifInOctets.2, mib: IF-MIB, type: Counter32, value: 823400000, generator: { kind: counter_rate, rate_per_sec: 12500000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.10.3", name: ifInOctets.3, mib: IF-MIB, type: Counter32, value: 192300000, generator: { kind: counter_rate, rate_per_sec: 6250000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.1", name: ifInErrors.1, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.16.1", name: ifOutOctets.1, mib: IF-MIB, type: Counter32, value: 391200000, generator: { kind: counter_rate, rate_per_sec: 15000000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.16.2", name: ifOutOctets.2, mib: IF-MIB, type: Counter32, value: 711900000, generator: { kind: counter_rate, rate_per_sec: 11250000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.16.3", name: ifOutOctets.3, mib: IF-MIB, type: Counter32, value: 175100000, generator: { kind: counter_rate, rate_per_sec: 5500000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+
+  # --- IF-MIB ifXTable (64-bit counters & aliases) ---
+  - { oid: "1.3.6.1.2.1.31.1.1.1.1.1", name: ifName.1, mib: IF-MIB, type: OctetString, value: "Gi0/0/0" }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.1.2", name: ifName.2, mib: IF-MIB, type: OctetString, value: "Gi0/0/1" }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.1.3", name: ifName.3, mib: IF-MIB, type: OctetString, value: "Gi0/0/2" }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.1.4", name: ifName.4, mib: IF-MIB, type: OctetString, value: "Lo0" }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 128452100000, generator: { kind: counter_rate, rate_per_sec: 18750000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.2", name: ifHCInOctets.2, mib: IF-MIB, type: Counter64, value: 94823400000, generator: { kind: counter_rate, rate_per_sec: 12500000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.3", name: ifHCInOctets.3, mib: IF-MIB, type: Counter64, value: 41192300000, generator: { kind: counter_rate, rate_per_sec: 6250000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 109391200000, generator: { kind: counter_rate, rate_per_sec: 15000000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.2", name: ifHCOutOctets.2, mib: IF-MIB, type: Counter64, value: 87711900000, generator: { kind: counter_rate, rate_per_sec: 11250000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.3", name: ifHCOutOctets.3, mib: IF-MIB, type: Counter64, value: 38175100000, generator: { kind: counter_rate, rate_per_sec: 5500000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.1", name: ifHighSpeed.1, mib: IF-MIB, type: Gauge32, value: 1000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.2", name: ifHighSpeed.2, mib: IF-MIB, type: Gauge32, value: 1000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.3", name: ifHighSpeed.3, mib: IF-MIB, type: Gauge32, value: 1000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.18.1", name: ifAlias.1, mib: IF-MIB, type: OctetString, value: "ISP-Primary-Transit-1G", writable: true }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.18.2", name: ifAlias.2, mib: IF-MIB, type: OctetString, value: "Core-Switch-Trunk", writable: true }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.18.3", name: ifAlias.3, mib: IF-MIB, type: OctetString, value: "MPLS-Branch-Backbone", writable: true }
+
+  # --- BGP4-MIB Peers (ISP 198.51.100.1 AS65001, MPLS 10.255.0.2 AS65002) ---
+  - { oid: "1.3.6.1.2.1.15.2.0", name: bgpLocalAs.0, mib: BGP4-MIB, type: Integer32, value: 65100 }
+  - { oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1", name: bgpPeerState.198.51.100.1, mib: BGP4-MIB, type: Integer32, value: 6, description: "1=idle, 2=connect, 3=active, 4=opensent, 5=openconfirm, 6=established" }
+  - { oid: "1.3.6.1.2.1.15.3.1.2.10.255.0.2", name: bgpPeerState.10.255.0.2, mib: BGP4-MIB, type: Integer32, value: 6 }
+  - { oid: "1.3.6.1.2.1.15.3.1.7.198.51.100.1", name: bgpPeerRemoteAddr.198.51.100.1, mib: BGP4-MIB, type: IpAddress, value: "198.51.100.1" }
+  - { oid: "1.3.6.1.2.1.15.3.1.7.10.255.0.2", name: bgpPeerRemoteAddr.10.255.0.2, mib: BGP4-MIB, type: IpAddress, value: "10.255.0.2" }
+  - { oid: "1.3.6.1.2.1.15.3.1.9.198.51.100.1", name: bgpPeerRemoteAs.198.51.100.1, mib: BGP4-MIB, type: Integer32, value: 65001 }
+  - { oid: "1.3.6.1.2.1.15.3.1.9.10.255.0.2", name: bgpPeerRemoteAs.10.255.0.2, mib: BGP4-MIB, type: Integer32, value: 65002 }
+
+  # --- OSPF-MIB Neighbor ---
+  - { oid: "1.3.6.1.2.1.14.10.1.1.10.0.0.2.0", name: ospfNbrIpAddr.10.0.0.2, mib: OSPF-MIB, type: IpAddress, value: "10.0.0.2" }
+  - { oid: "1.3.6.1.2.1.14.10.1.6.10.0.0.2.0", name: ospfNbrState.10.0.0.2, mib: OSPF-MIB, type: Integer32, value: 8, description: "1=down, 8=full" }
+
+  # --- CISCO-PROCESS-MIB (CPU) ---
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 12, max_val: 42, step: 3 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1", name: cpmCPUTotal1minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 22, generator: { kind: random_walk, min_val: 14, max_val: 38, step: 2 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 21, generator: { kind: random_walk, min_val: 15, max_val: 35, step: 1 } }
+
+  # --- CISCO-MEMORY-POOL-MIB ---
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.1", name: ciscoMemoryPoolName.1, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "Processor" }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 1850000000, generator: { kind: random_walk, min_val: 1750000000, max_val: 2100000000, step: 8000000 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 2444967296 }
+
+  # --- CISCO-ENVMON-MIB (Temp, Fan, PSU) ---
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Inlet Sensor" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, mib: CISCO-ENVMON-MIB, type: Gauge32, value: 34, generator: { kind: random_walk, min_val: 31, max_val: 38, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", name: ciscoEnvMonTemperatureState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1, description: "1=normal, 2=warning, 3=critical, 4=shutdown" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Chassis Fan Tray 1" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "PSU-1 Primary" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+
+controls:
+  - id: cpu_5m
+    label: CPU Utilization (5m)
+    group: Compute & Hardware
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    linked_oids: ["1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1"]
+    min_val: 0
+    max_val: 100
+    step: 1
+    unit: "%"
+  - id: inlet_temp
+    label: Inlet Temperature
+    group: Compute & Hardware
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1"
+    min_val: 15
+    max_val: 95
+    step: 1
+    unit: "°C"
+  - id: psu_state
+    label: Power Supply 1 State
+    group: Compute & Hardware
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1"
+    options:
+      - { label: "Normal (1)", value: 1 }
+      - { label: "Warning (2)", value: 2 }
+      - { label: "Critical (3)", value: 3 }
+      - { label: "Shutdown (4)", value: 4 }
+  - id: wan_link
+    label: WAN Gi0/0/0 Link Status
+    group: Interfaces
+    kind: toggle
+    oid: "1.3.6.1.2.1.2.2.1.8.1"
+    on_value: 1
+    off_value: 2
+    on_trap_id: link_up_wan
+    off_trap_id: link_down_wan
+  - id: wan_rate
+    label: WAN Gi0/0/0 Traffic Rate
+    group: Interfaces
+    kind: slider
+    oid: "1.3.6.1.2.1.31.1.1.1.6.1"
+    controls_rate_mbps: true
+    rate_oids: ["1.3.6.1.2.1.2.2.1.10.1", "1.3.6.1.2.1.31.1.1.1.6.1"]
+    min_val: 0
+    max_val: 1000
+    step: 10
+    unit: "Mbps"
+  - id: mpls_link
+    label: MPLS Gi0/0/2 Link Status
+    group: Interfaces
+    kind: toggle
+    oid: "1.3.6.1.2.1.2.2.1.8.3"
+    on_value: 1
+    off_value: 2
+  - id: bgp_isp_state
+    label: ISP BGP Peer (198.51.100.1)
+    group: Routing
+    kind: select
+    oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1"
+    options:
+      - { label: "Idle (1)", value: 1 }
+      - { label: "Connect (2)", value: 2 }
+      - { label: "Active (3)", value: 3 }
+      - { label: "Established (6)", value: 6 }
+  - id: ospf_nbr_state
+    label: OSPF Neighbor (10.0.0.2)
+    group: Routing
+    kind: select
+    oid: "1.3.6.1.2.1.14.10.1.6.10.0.0.2.0"
+    options:
+      - { label: "Down (1)", value: 1 }
+      - { label: "Init (4)", value: 4 }
+      - { label: "Full (8)", value: 8 }
+
+scenarios:
+  - id: wan_link_down
+    name: WAN Link Outage (Gi0/0/0)
+    category: Interface
+    severity: critical
+    description: Drops Gi0/0/0 operational status to DOWN (2), drops ISP BGP peer to Idle (1), and emits IF-MIB linkDown trap.
+    actions:
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", value: 2, pin: true }
+      - { oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1", value: 1, pin: true }
+    trap_template_id: link_down_wan
+    recovery_trap_template_id: link_up_wan
+  - id: bgp_peer_down
+    name: ISP BGP Session Drop
+    category: Routing
+    severity: major
+    description: Transitions ISP BGP peer 198.51.100.1 from Established (6) to Active (3) and sends bgpBackwardTransition trap.
+    actions:
+      - { oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1", value: 3, pin: true }
+    trap_template_id: bgp_backward_transition
+    recovery_trap_template_id: bgp_established
+  - id: cpu_spike
+    name: High CPU Utilization Spike (96%)
+    category: Performance
+    severity: major
+    description: Pins 5sec/1min/5min CPU gauges above 95% to simulate routing convergence storm or DDoS control-plane load.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", value: 98, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1", value: 96, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", value: 94, pin: true }
+    trap_template_id: high_cpu_alert
+  - id: psu_failure
+    name: Power Supply Failure
+    category: Hardware
+    severity: critical
+    description: Sets PSU-1 status to Critical (3) and fires ciscoEnvMonRedundantSupplyNotification.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", value: 3, pin: true }
+    trap_template_id: psu_critical
+  - id: temp_critical
+    name: Over-Temperature Critical (78°C)
+    category: Hardware
+    severity: critical
+    description: Raises inlet temperature to 78°C, sets temperature state to Critical (3), and emits ciscoEnvMonTemperatureNotification.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", value: 78, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", value: 3, pin: true }
+    trap_template_id: temp_critical_trap
+
+traps:
+  - id: link_down_wan
+    name: IF-MIB linkDown (Gi0/0/0)
+    severity: critical
+    trap_oid: "1.3.6.1.6.3.1.1.5.3"
+    mib: IF-MIB
+    description: Standard RFC 2863 linkDown trap for GigabitEthernet0/0/0.
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, type: Integer32, value: 2 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "GigabitEthernet0/0/0" }
+  - id: link_up_wan
+    name: IF-MIB linkUp (Gi0/0/0)
+    severity: clear
+    trap_oid: "1.3.6.1.6.3.1.1.5.4"
+    mib: IF-MIB
+    description: Standard RFC 2863 linkUp recovery trap for GigabitEthernet0/0/0.
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "GigabitEthernet0/0/0" }
+  - id: bgp_backward_transition
+    name: BGP4 bgpBackwardTransition
+    severity: major
+    trap_oid: "1.3.6.1.2.1.15.7.2"
+    mib: BGP4-MIB
+    description: BGP peer moved to a lower FSM state (session down).
+    varbinds:
+      - { oid: "1.3.6.1.2.1.15.3.1.14.198.51.100.1", name: bgpPeerLastError, type: OctetString, value: "0400" }
+      - { oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1", name: bgpPeerState, type: Integer32, value: 3 }
+  - id: bgp_established
+    name: BGP4 bgpEstablished
+    severity: clear
+    trap_oid: "1.3.6.1.2.1.15.7.1"
+    mib: BGP4-MIB
+    description: BGP peer returned to Established (6) state.
+    varbinds:
+      - { oid: "1.3.6.1.2.1.15.3.1.14.198.51.100.1", name: bgpPeerLastError, type: OctetString, value: "0000" }
+      - { oid: "1.3.6.1.2.1.15.3.1.2.198.51.100.1", name: bgpPeerState, type: Integer32, value: 6 }
+  - id: high_cpu_alert
+    name: Cisco cpmCPURisingThreshold
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.109.2.0.1"
+    mib: CISCO-PROCESS-MIB
+    description: CPU utilization crossed rising threshold (90%).
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, type: Gauge32, value: 98 }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, type: Gauge32, value: 94 }
+  - id: psu_critical
+    name: Cisco EnvMon Power Supply Failure
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.5"
+    mib: CISCO-ENVMON-MIB
+    description: Redundant power supply fault notification.
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, type: OctetString, value: "PSU-1 Primary" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, type: Integer32, value: 3 }
+  - id: temp_critical_trap
+    name: Cisco EnvMon Temperature Critical
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.3"
+    mib: CISCO-ENVMON-MIB
+    description: Chassis temperature sensor crossed critical threshold.
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, type: OctetString, value: "Inlet Sensor" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, type: Gauge32, value: 78 }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", name: ciscoEnvMonTemperatureState.1, type: Integer32, value: 3 }

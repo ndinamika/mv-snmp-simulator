@@ -1,0 +1,241 @@
+metadata:
+  profile: cisco_switch
+  vendor: Cisco
+  device_type: Switch
+  platform: Cisco Catalyst 9300-48P (IOS-XE 17.9.4a)
+  default_port: 1162
+  sys_object_id: "1.3.6.1.4.1.9.1.2494"
+  description: Enterprise Access/Distribution Switch with 8 representative ports, StackWise, PoE budget, VLANs, and EnvMon sensors.
+
+headline_metrics:
+  - key: cpu_pct
+    label: CPU (5m)
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    unit: "%"
+  - key: uplink_status
+    label: Uplink Te1/1/1
+    oid: "1.3.6.1.2.1.2.2.1.8.7"
+    enum: { "1": "UP", "2": "DOWN" }
+  - key: stack_ring
+    label: Stack Ring
+    oid: "1.3.6.1.4.1.9.9.500.1.1.3.0"
+    enum: { "1": "Redundant", "2": "Degraded" }
+  - key: poe_watts
+    label: PoE Draw
+    oid: "1.3.6.1.2.1.105.1.3.1.1.4.1"
+    unit: "W"
+
+oids:
+  # --- SNMPv2-MIB System ---
+  - { oid: "1.3.6.1.2.1.1.1.0", name: sysDescr.0, mib: SNMPv2-MIB, type: OctetString, value: "Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a, RELEASE SOFTWARE (fc3)" }
+  - { oid: "1.3.6.1.2.1.1.2.0", name: sysObjectID.0, mib: SNMPv2-MIB, type: ObjectIdentifier, value: "1.3.6.1.4.1.9.1.2494" }
+  - { oid: "1.3.6.1.2.1.1.3.0", name: sysUpTime.0, mib: SNMPv2-MIB, type: TimeTicks, value: 0, generator: { kind: uptime } }
+  - { oid: "1.3.6.1.2.1.1.4.0", name: sysContact.0, mib: SNMPv2-MIB, type: OctetString, value: "campus-net@enterprise.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.5.0", name: sysName.0, mib: SNMPv2-MIB, type: OctetString, value: "cisco-sw-01.corp.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.6.0", name: sysLocation.0, mib: SNMPv2-MIB, type: OctetString, value: "HQ-Floor3-IDF1", writable: true }
+  - { oid: "1.3.6.1.2.1.1.7.0", name: sysServices.0, mib: SNMPv2-MIB, type: Integer32, value: 6 }
+
+  # --- IF-MIB Interfaces (1-6 Access Gi1/0/1..6, 7-8 Uplinks Te1/1/1..2) ---
+  - { oid: "1.3.6.1.2.1.2.1.0", name: ifNumber.0, mib: IF-MIB, type: Integer32, value: 8 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.2", name: ifIndex.2, mib: IF-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.3", name: ifIndex.3, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.4", name: ifIndex.4, mib: IF-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.5", name: ifIndex.5, mib: IF-MIB, type: Integer32, value: 5 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.6", name: ifIndex.6, mib: IF-MIB, type: Integer32, value: 6 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.7", name: ifIndex.7, mib: IF-MIB, type: Integer32, value: 7 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.8", name: ifIndex.8, mib: IF-MIB, type: Integer32, value: 8 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/1" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/2" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/3" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/4" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.5", name: ifDescr.5, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/5" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.6", name: ifDescr.6, mib: IF-MIB, type: OctetString, value: "GigabitEthernet1/0/6" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, mib: IF-MIB, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.8", name: ifDescr.8, mib: IF-MIB, type: OctetString, value: "TenGigabitEthernet1/1/2" }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.5.1", name: ifSpeed.1, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.7", name: ifSpeed.7, mib: IF-MIB, type: Gauge32, value: 4294967295 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.8", name: ifSpeed.8, mib: IF-MIB, type: Gauge32, value: 4294967295 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.7", name: ifAdminStatus.7, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.8", name: ifAdminStatus.8, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.5", name: ifOperStatus.5, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.6", name: ifOperStatus.6, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.7", name: ifOperStatus.7, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.8", name: ifOperStatus.8, mib: IF-MIB, type: Integer32, value: 1 }
+
+  - { oid: "1.3.6.1.2.1.2.2.1.14.7", name: ifInErrors.7, mib: IF-MIB, type: Counter32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.7", name: ifOutErrors.7, mib: IF-MIB, type: Counter32, value: 0 }
+
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.7", name: ifHCInOctets.7, mib: IF-MIB, type: Counter64, value: 984210000000, generator: { kind: counter_rate, rate_per_sec: 125000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.7" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.7", name: ifHCOutOctets.7, mib: IF-MIB, type: Counter64, value: 812430000000, generator: { kind: counter_rate, rate_per_sec: 95000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.7" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.7", name: ifHighSpeed.7, mib: IF-MIB, type: Gauge32, value: 10000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.18.7", name: ifAlias.7, mib: IF-MIB, type: OctetString, value: "Core-Dist-Uplink-Primary", writable: true }
+
+  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB ---
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 18, generator: { kind: random_walk, min_val: 10, max_val: 35, step: 2 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 16, generator: { kind: random_walk, min_val: 12, max_val: 30, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 1420000000, generator: { kind: random_walk, min_val: 1350000000, max_val: 1650000000, step: 5000000 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 2874967296 }
+
+  # --- CISCO-STACKWISE-MIB (2-member switch stack) ---
+  - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", name: cswRingRedundant.0, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 1, description: "1=true (redundant), 2=false (half-ring)" }
+  - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.3.1", name: cswSwitchRole.1, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 1, description: "1=master, 2=member, 4=standby" }
+  - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.3.2", name: cswSwitchRole.2, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.1", name: cswSwitchState.1, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4, description: "4=ready, 11=removed/invalid" }
+  - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", name: cswSwitchState.2, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4 }
+
+  # --- POWER-ETHERNET-MIB (PoE) ---
+  - { oid: "1.3.6.1.2.1.105.1.3.1.1.2.1", name: pethMainPsePower.1, mib: POWER-ETHERNET-MIB, type: Gauge32, value: 715 }
+  - { oid: "1.3.6.1.2.1.105.1.3.1.1.3.1", name: pethMainPseOperStatus.1, mib: POWER-ETHERNET-MIB, type: Integer32, value: 1, description: "1=on, 2=off, 3=faulty" }
+  - { oid: "1.3.6.1.2.1.105.1.3.1.1.4.1", name: pethMainPseConsumptionPower.1, mib: POWER-ETHERNET-MIB, type: Gauge32, value: 312, generator: { kind: random_walk, min_val: 290, max_val: 350, step: 4 } }
+
+  # --- CISCO-VTP-MIB (VLANs) ---
+  - { oid: "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1.10", name: vtpVlanName.10, mib: CISCO-VTP-MIB, type: OctetString, value: "CORP-USERS" }
+  - { oid: "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1.20", name: vtpVlanName.20, mib: CISCO-VTP-MIB, type: OctetString, value: "VOICE-VOIP" }
+  - { oid: "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1.30", name: vtpVlanName.30, mib: CISCO-VTP-MIB, type: OctetString, value: "WIRELESS-AP" }
+
+  # --- CISCO-ENVMON-MIB ---
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Switch 1 Fan 1" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+
+controls:
+  - id: cpu_5m
+    label: Switch CPU (5m)
+    group: System
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    linked_oids: ["1.3.6.1.4.1.9.9.109.1.1.1.1.6.1"]
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: uplink_te111
+    label: Uplink Te1/1/1 Link
+    group: Ports
+    kind: toggle
+    oid: "1.3.6.1.2.1.2.2.1.8.7"
+    on_value: 1
+    off_value: 2
+    on_trap_id: uplink_up
+    off_trap_id: uplink_down
+  - id: uplink_errors
+    label: Uplink Te1/1/1 Input Errors
+    group: Ports
+    kind: number
+    oid: "1.3.6.1.2.1.2.2.1.14.7"
+    min_val: 0
+    max_val: 1000000
+  - id: stack_member2
+    label: Stack Member #2 State
+    group: StackWise & PoE
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2"
+    options:
+      - { label: "Ready (4)", value: 4 }
+      - { label: "Waiting (1)", value: 1 }
+      - { label: "Removed / Failed (11)", value: 11 }
+  - id: poe_consumption
+    label: PoE Power Draw (Budget 715W)
+    group: StackWise & PoE
+    kind: slider
+    oid: "1.3.6.1.2.1.105.1.3.1.1.4.1"
+    min_val: 0
+    max_val: 715
+    step: 5
+    unit: "W"
+
+scenarios:
+  - id: uplink_down
+    name: 10G Uplink Failure (Te1/1/1)
+    category: Interface
+    severity: critical
+    description: Sets TenGigabitEthernet1/1/1 down and emits IF-MIB linkDown trap.
+    actions:
+      - { oid: "1.3.6.1.2.1.2.2.1.8.7", value: 2, pin: true }
+    trap_template_id: uplink_down
+    recovery_trap_template_id: uplink_up
+  - id: stack_member_fail
+    name: StackWise Member #2 Failure
+    category: Redundancy
+    severity: critical
+    description: Marks Stack Member 2 removed (11), sets ring redundancy to false (2), and sends cswStackMemberRemoved trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", value: 11, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", value: 2, pin: true }
+    trap_template_id: stack_member_removed
+  - id: poe_overload
+    name: PoE Power Budget Exhaustion (98%)
+    category: Power
+    severity: warning
+    description: Pushes PoE consumption to 702W / 715W and sends pethMainPowerUsageOnNotification.
+    actions:
+      - { oid: "1.3.6.1.2.1.105.1.3.1.1.4.1", value: 702, pin: true }
+    trap_template_id: poe_threshold_trap
+  - id: crc_error_storm
+    name: Fiber Uplink CRC Error Storm
+    category: Interface
+    severity: major
+    description: Spikes Te1/1/1 ifInErrors to 15,420 to simulate dirty SFP optics.
+    actions:
+      - { oid: "1.3.6.1.2.1.2.2.1.14.7", value: 15420, pin: true }
+  - id: fan_failure
+    name: Switch Fan Module Failure
+    category: Hardware
+    severity: major
+    description: Marks Switch 1 Fan 1 critical (3) and sends ciscoEnvMonFanNotification.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", value: 3, pin: true }
+    trap_template_id: fan_critical
+
+traps:
+  - id: uplink_down
+    name: IF-MIB linkDown (Te1/1/1)
+    severity: critical
+    trap_oid: "1.3.6.1.6.3.1.1.5.3"
+    mib: IF-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.7", name: ifIndex.7, type: Integer32, value: 7 }
+      - { oid: "1.3.6.1.2.1.2.2.1.7.7", name: ifAdminStatus.7, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.7", name: ifOperStatus.7, type: Integer32, value: 2 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+  - id: uplink_up
+    name: IF-MIB linkUp (Te1/1/1)
+    severity: clear
+    trap_oid: "1.3.6.1.6.3.1.1.5.4"
+    mib: IF-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.7", name: ifIndex.7, type: Integer32, value: 7 }
+      - { oid: "1.3.6.1.2.1.2.2.1.7.7", name: ifAdminStatus.7, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.7", name: ifOperStatus.7, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+  - id: stack_member_removed
+    name: Cisco StackWise Member Removed
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.500.0.5"
+    mib: CISCO-STACKWISE-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", name: cswSwitchState.2, type: Integer32, value: 11 }
+      - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", name: cswRingRedundant.0, type: Integer32, value: 2 }
+  - id: poe_threshold_trap
+    name: PoE Power Usage Threshold Exceeded
+    severity: warning
+    trap_oid: "1.3.6.1.2.1.105.0.2"
+    mib: POWER-ETHERNET-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.105.1.3.1.1.4.1", name: pethMainPseConsumptionPower.1, type: Gauge32, value: 702 }
+  - id: fan_critical
+    name: Cisco EnvMon Fan Failure
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.4"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, type: OctetString, value: "Switch 1 Fan 1" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, type: Integer32, value: 3 }

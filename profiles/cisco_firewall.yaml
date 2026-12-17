@@ -1,0 +1,191 @@
+metadata:
+  profile: cisco_firewall
+  vendor: Cisco
+  device_type: Firewall
+  platform: Cisco Firepower 2130 Threat Defense (FTD 7.4 / ASA)
+  default_port: 1164
+  sys_object_id: "1.3.6.1.4.1.9.1.2422"
+  description: Next-Gen Cisco ASA/FTD Firewall exposing CISCO-UNIFIED-FIREWALL-MIB connections, HA failover, VPN sessions, and interfaces.
+
+headline_metrics:
+  - key: cpu_pct
+    label: CPU (5m)
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    unit: "%"
+  - key: active_conns
+    label: Active Conns
+    oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.6.1"
+    unit: ""
+  - key: ha_primary
+    label: HA Primary
+    oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.6"
+    enum: { "9": "Active", "10": "Standby", "4": "Failed" }
+  - key: vpn_sessions
+    label: VPN Sessions
+    oid: "1.3.6.1.4.1.9.9.392.1.3.1.0"
+    unit: ""
+
+oids:
+  # --- SNMPv2-MIB System ---
+  - { oid: "1.3.6.1.2.1.1.1.0", name: sysDescr.0, mib: SNMPv2-MIB, type: OctetString, value: "Cisco Firepower 2130 Threat Defense, Version 7.4.1 (Build 172), ASA Compatibility Mode" }
+  - { oid: "1.3.6.1.2.1.1.2.0", name: sysObjectID.0, mib: SNMPv2-MIB, type: ObjectIdentifier, value: "1.3.6.1.4.1.9.1.2422" }
+  - { oid: "1.3.6.1.2.1.1.3.0", name: sysUpTime.0, mib: SNMPv2-MIB, type: TimeTicks, value: 0, generator: { kind: uptime } }
+  - { oid: "1.3.6.1.2.1.1.4.0", name: sysContact.0, mib: SNMPv2-MIB, type: OctetString, value: "secops@enterprise.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.5.0", name: sysName.0, mib: SNMPv2-MIB, type: OctetString, value: "cisco-fw-01.corp.local", writable: true }
+  - { oid: "1.3.6.1.2.1.1.6.0", name: sysLocation.0, mib: SNMPv2-MIB, type: OctetString, value: "DC1-DMZ-Rack-C01", writable: true }
+  - { oid: "1.3.6.1.2.1.1.7.0", name: sysServices.0, mib: SNMPv2-MIB, type: Integer32, value: 4 }
+
+  # --- IF-MIB (outside, inside, dmz, failover) ---
+  - { oid: "1.3.6.1.2.1.2.1.0", name: ifNumber.0, mib: IF-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.2", name: ifIndex.2, mib: IF-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.3", name: ifIndex.3, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.4", name: ifIndex.4, mib: IF-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, mib: IF-MIB, type: OctetString, value: "Adaptive Security Appliance 'outside' interface" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "Adaptive Security Appliance 'inside' interface" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "Adaptive Security Appliance 'dmz' interface" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, mib: IF-MIB, type: OctetString, value: "Adaptive Security Appliance 'failover' interface" }
+  - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, mib: IF-MIB, type: Integer32, value: 1, writable: true }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 642310000000, generator: { kind: counter_rate, rate_per_sec: 32000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 589120000000, generator: { kind: counter_rate, rate_per_sec: 28000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+
+  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB ---
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 31, generator: { kind: random_walk, min_val: 18, max_val: 48, step: 3 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 29, generator: { kind: random_walk, min_val: 20, max_val: 44, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 2684354560, generator: { kind: random_walk, min_val: 2500000000, max_val: 3000000000, step: 12000000 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 5905580032 }
+
+  # --- CISCO-UNIFIED-FIREWALL-MIB (Connections) ---
+  - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.1.1", name: cufwConnGlobalConnSetupRate1.1, mib: CISCO-UNIFIED-FIREWALL-MIB, type: Gauge32, value: 1450, generator: { kind: random_walk, min_val: 900, max_val: 2200, step: 120 } }
+  - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.6.1", name: cufwConnGlobalNumActive.1, mib: CISCO-UNIFIED-FIREWALL-MIB, type: Gauge32, value: 48200, generator: { kind: random_walk, min_val: 40000, max_val: 62000, step: 1500 } }
+  - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.8.1", name: cufwConnGlobalNumHalfOpen.1, mib: CISCO-UNIFIED-FIREWALL-MIB, type: Gauge32, value: 420, generator: { kind: random_walk, min_val: 200, max_val: 800, step: 45 } }
+  - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.10.1", name: cufwConnGlobalNumDeclined.1, mib: CISCO-UNIFIED-FIREWALL-MIB, type: Counter64, value: 189400, generator: { kind: counter_rate, rate_per_sec: 12, jitter: 0.4 } }
+
+  # --- CISCO-FIREWALL-MIB (Failover HA Status) ---
+  - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.2.6", name: cfwHardwareInformation.6, mib: CISCO-FIREWALL-MIB, type: OctetString, value: "Failover LAN Interface is up (Primary Active)" }
+  - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.6", name: cfwHardwareStatusValue.6, mib: CISCO-FIREWALL-MIB, type: Integer32, value: 9, description: "9=activeUnit, 10=standbyUnit, 4=failed" }
+  - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.7", name: cfwHardwareStatusValue.7, mib: CISCO-FIREWALL-MIB, type: Integer32, value: 10, description: "Secondary unit status" }
+  - { oid: "1.3.6.1.4.1.9.9.147.1.2.2.2.1.5.40.6", name: cfwConnectionStatValue.current, mib: CISCO-FIREWALL-MIB, type: Gauge32, value: 48200, generator: { kind: random_walk, min_val: 40000, max_val: 62000, step: 1500 } }
+
+  # --- CISCO-REMOTE-ACCESS-MONITOR-MIB (VPN) ---
+  - { oid: "1.3.6.1.4.1.9.9.392.1.3.1.0", name: crasNumSessions.0, mib: CISCO-REMOTE-ACCESS-MONITOR-MIB, type: Gauge32, value: 215, generator: { kind: random_walk, min_val: 180, max_val: 260, step: 6 } }
+
+controls:
+  - id: fw_cpu
+    label: Firewall CPU (5m)
+    group: Performance
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    linked_oids: ["1.3.6.1.4.1.9.9.109.1.1.1.1.6.1"]
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: active_conns
+    label: Active Connections
+    group: Firewall State
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.6.1"
+    linked_oids: ["1.3.6.1.4.1.9.9.147.1.2.2.2.1.5.40.6"]
+    min_val: 0
+    max_val: 1000000
+    step: 5000
+    unit: "conns"
+  - id: ha_role
+    label: Primary Unit HA Role
+    group: High Availability
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.6"
+    options:
+      - { label: "Active (9)", value: 9 }
+      - { label: "Standby (10)", value: 10 }
+      - { label: "Failed (4)", value: 4 }
+  - id: outside_if
+    label: Outside Interface Status
+    group: Interfaces
+    kind: toggle
+    oid: "1.3.6.1.2.1.2.2.1.8.1"
+    on_value: 1
+    off_value: 2
+    on_trap_id: outside_up
+    off_trap_id: outside_down
+  - id: vpn_count
+    label: Remote Access VPN Sessions
+    group: VPN
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.392.1.3.1.0"
+    min_val: 0
+    max_val: 2500
+    step: 10
+
+scenarios:
+  - id: ha_failover
+    name: Firewall HA Failover (Primary → Standby)
+    category: High Availability
+    severity: critical
+    description: Switches Primary unit from Active (9) to Standby (10), Secondary to Active (9), and sends cfwHardwareStatusChange trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.6", value: 10, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.7", value: 9, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.2.6", value: "Failover occurred - Secondary is now Active", pin: true }
+    trap_template_id: failover_state_change
+  - id: syn_flood_ddos
+    name: SYN Flood / Connection Table Spike
+    category: Security
+    severity: critical
+    description: Ramps active connections to 850k, half-open to 95k, setup rate to 48k/s, and CPU to 95%.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.6.1", value: 850000, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.2.2.1.5.40.6", value: 850000, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.8.1", value: 95000, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.1.1", value: 48000, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", value: 95, pin: true }
+    trap_template_id: conn_limit_trap
+  - id: outside_down
+    name: Outside Interface Link Down
+    category: Interface
+    severity: critical
+    description: Drops the 'outside' perimeter interface and sends IF-MIB linkDown trap.
+    actions:
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", value: 2, pin: true }
+    trap_template_id: outside_down
+    recovery_trap_template_id: outside_up
+
+traps:
+  - id: failover_state_change
+    name: Cisco Firewall HA Failover Notification
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.147.0.1"
+    mib: CISCO-FIREWALL-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.3.6", name: cfwHardwareStatusValue.6, type: Integer32, value: 10 }
+      - { oid: "1.3.6.1.4.1.9.9.147.1.2.1.1.1.2.6", name: cfwHardwareInformation.6, type: OctetString, value: "Failover occurred - Secondary is now Active" }
+  - id: conn_limit_trap
+    name: Cisco Firewall Connection Threshold Alert
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.491.0.1"
+    mib: CISCO-UNIFIED-FIREWALL-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.6.1", name: cufwConnGlobalNumActive.1, type: Gauge32, value: 850000 }
+      - { oid: "1.3.6.1.4.1.9.9.491.1.1.1.1.8.1", name: cufwConnGlobalNumHalfOpen.1, type: Gauge32, value: 95000 }
+  - id: outside_down
+    name: IF-MIB linkDown (outside)
+    severity: critical
+    trap_oid: "1.3.6.1.6.3.1.1.5.3"
+    mib: IF-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, type: Integer32, value: 2 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "outside" }
+  - id: outside_up
+    name: IF-MIB linkUp (outside)
+    severity: clear
+    trap_oid: "1.3.6.1.6.3.1.1.5.4"
+    mib: IF-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "outside" }

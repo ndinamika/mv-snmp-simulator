@@ -1,0 +1,33 @@
+# Configured SNMP Trap / Inform destinations.
+# Built-in Test Receiver listens locally on UDP 1160 so you can verify traps immediately in the UI.
+destinations:
+  - id: builtin-v2c
+    name: Built-In Test Receiver (SNMPv2c)
+    host: "127.0.0.1"
+    port: 1160
+    enabled: true
+    version: v2c
+    pdu_type: trap
+    community: public
+
+  - id: builtin-v3
+    name: Built-In Test Receiver (SNMPv3 authPriv)
+    host: "127.0.0.1"
+    port: 1160
+    enabled: false
+    version: v3
+    pdu_type: trap
+    v3_username: snmpadmin
+    v3_auth_protocol: SHA
+    v3_auth_key: "AuthPass123!"
+    v3_priv_protocol: AES128
+    v3_priv_key: "PrivPass123!"
+
+  - id: external-nms-example
+    name: External NMS Trap Receiver (Port 162 - Disabled by default)
+    host: "127.0.0.1"
+    port: 162
+    enabled: false
+    version: v2c
+    pdu_type: trap
+    community: public
