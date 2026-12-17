@@ -6,11 +6,15 @@ services:
   sim-hub:
     build: .
     container_name: snmp-sim-hub
+    restart: unless-stopped
     environment:
       SIM_MODE: hub
       SIM_HTTP_PORT: "8080"
       SIM_TRAP_RECEIVER_ENABLED: "true"
       SIM_TRAP_RECEIVER_PORT: "162"
+      SIM_ADMIN_TOKEN: "${SIM_ADMIN_TOKEN:-}"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-}"
+      SIM_CORS_ORIGINS: "${SIM_CORS_ORIGINS:-}"
       SIM_HUB_AGENTS: "http://172.28.0.11:9000,http://172.28.0.12:9000,http://172.28.0.13:9000,http://172.28.0.14:9000,http://172.28.0.15:9000,http://172.28.0.16:9000"
     ports:
       - "8080:8080"
@@ -23,21 +27,29 @@ services:
       snmp_net:
         ipv4_address: 172.28.0.10
     depends_on:
-      - cisco-rtr-01
-      - cisco-sw-01
-      - cisco-wlc-01
-      - cisco-fw-01
-      - f5-lb-01
-      - cp-fw-01
+      cisco-rtr-01:
+        condition: service_healthy
+      cisco-sw-01:
+        condition: service_healthy
+      cisco-wlc-01:
+        condition: service_healthy
+      cisco-fw-01:
+        condition: service_healthy
+      f5-lb-01:
+        condition: service_healthy
+      cp-fw-01:
+        condition: service_healthy
 
   cisco-rtr-01:
     build: .
     container_name: snmp-cisco-rtr-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-rtr-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config
@@ -49,11 +61,13 @@ services:
   cisco-sw-01:
     build: .
     container_name: snmp-cisco-sw-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-sw-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config
@@ -65,11 +79,13 @@ services:
   cisco-wlc-01:
     build: .
     container_name: snmp-cisco-wlc-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-wlc-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config
@@ -81,11 +97,13 @@ services:
   cisco-fw-01:
     build: .
     container_name: snmp-cisco-fw-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-fw-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config
@@ -97,11 +115,13 @@ services:
   f5-lb-01:
     build: .
     container_name: snmp-f5-lb-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: f5-lb-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config
@@ -113,11 +133,13 @@ services:
   cp-fw-01:
     build: .
     container_name: snmp-cp-fw-01
+    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cp-fw-01
       SIM_HTTP_PORT: "9000"
       SIM_TRAP_RECEIVER_ENABLED: "false"
+      SIM_AGENT_TOKEN: "${SIM_AGENT_TOKEN:-${SIM_ADMIN_TOKEN:-}}"
     volumes:
       - ./profiles:/app/profiles
       - ./config:/app/config

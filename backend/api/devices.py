@@ -9,6 +9,7 @@ from backend.models.device import (
     CreateDeviceRequest,
     DeviceChaosUpdate,
     DeviceCredentialsUpdate,
+    DeviceUpdateRequest,
     OidUpsertRequest,
     SelfPollRequest,
 )
@@ -41,17 +42,14 @@ async def create_device(request: Request, body: CreateDeviceRequest):
 async def get_poll_logs(
     request: Request, device_id: str = "", status: str = "", limit: int = 200
 ):
-    logs = list(_mgr(request).poll_logs)
-    if device_id:
-        logs = [e for e in logs if e.device_id == device_id]
-    if status:
-        logs = [e for e in logs if e.status == status]
-    return logs[:limit]
+    return await _mgr(request).get_poll_logs(
+        device_id=device_id, status=status, limit=limit
+    )
 
 
 @router.delete("/logs/polls")
 async def clear_poll_logs(request: Request):
-    _mgr(request).poll_logs.clear()
+    await _mgr(request).clear_poll_logs()
     return {"cleared": True}
 
 
@@ -63,6 +61,18 @@ async def get_device(request: Request, device_id: str):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.patch("/{device_id}")
+async def update_device(request: Request, device_id: str, body: DeviceUpdateRequest):
+    try:
+        return await _mgr(request).update_device(device_id, body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=f"Port bind failed: {exc}") from exc
+
+
 @router.delete("/{device_id}")
 async def delete_device(request: Request, device_id: str):
     try:
@@ -70,6 +80,8 @@ async def delete_device(request: Request, device_id: str):
         return {"deleted": True, "id": device_id}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{device_id}/start")
@@ -106,6 +118,10 @@ async def update_credentials(
         return await _mgr(request).update_credentials(device_id, body)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=f"Agent reload failed: {exc}") from exc
 
 
 @router.put("/{device_id}/chaos")

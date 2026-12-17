@@ -21,4 +21,7 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8080 9000 161/udp 162/udp
 
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import os, urllib.request; port = os.getenv('SIM_HTTP_PORT', '8080'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/health', timeout=3)" || exit 1
+
 CMD ["python", "-m", "backend.main"]

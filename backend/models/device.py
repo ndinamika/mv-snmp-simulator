@@ -3,7 +3,30 @@
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+SECRET_MASK = "********"
+
+
+def is_masked_secret(value: Optional[str]) -> bool:
+    return value == SECRET_MASK
+
+
+def validate_engine_id_hex(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip().lower()
+    if not cleaned:
+        raise ValueError("EngineID cannot be empty")
+    if len(cleaned) % 2 != 0:
+        raise ValueError("EngineID must be an even-length hexadecimal string")
+    if len(cleaned) < 10 or len(cleaned) > 64:
+        raise ValueError("EngineID must be between 5 and 32 bytes (10 to 64 hex characters)")
+    try:
+        bytes.fromhex(cleaned)
+    except ValueError as exc:
+        raise ValueError("EngineID must contain only valid hexadecimal characters (0-9, a-f)") from exc
+    return cleaned
 
 SnmpValueType = Literal[
     "OctetString",
@@ -25,6 +48,11 @@ class SnmpV2Config(BaseModel):
     read_community: str = "public"
     write_community: str = "private"
 
+    def redacted(self) -> "SnmpV2Config":
+        return self.model_copy(
+            update={"write_community": SECRET_MASK if self.write_community else ""}
+        )
+
 
 class SnmpV3User(BaseModel):
     username: str = "snmpadmin"
@@ -33,6 +61,14 @@ class SnmpV3User(BaseModel):
     priv_protocol: PrivProtocol = "AES128"
     priv_key: str = "PrivPass123!"
     writable: bool = True
+
+    def redacted(self) -> "SnmpV3User":
+        return self.model_copy(
+            update={
+                "auth_key": SECRET_MASK if self.auth_key else "",
+                "priv_key": SECRET_MASK if self.priv_key else "",
+            }
+        )
 
 
 class OidGeneratorConfig(BaseModel):
@@ -122,7 +158,10 @@ class DeviceSummary(BaseModel):
     bind_ip: str = "0.0.0.0"
     display_ip: str = "127.0.0.1"
     port: int
+    auto_start: bool = True
     running: bool = False
+    reachable: bool = True
+    error: Optional[str] = None
     engine_id: str = ""
     snmp_v2: SnmpV2Config = Field(default_factory=SnmpV2Config)
     snmp_v3_users: list[SnmpV3User] = Field(default_factory=list)
@@ -164,17 +203,44 @@ class DeviceCredentialsUpdate(BaseModel):
     snmp_v3_users: Optional[list[SnmpV3User]] = None
     engine_id: Optional[str] = None
 
+    @field_validator("engine_id")
+    @classmethod
+    def _validate_engine_id(cls, value: Optional[str]) -> Optional[str]:
+        return validate_engine_id_hex(value)
+
+
+class DeviceUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    bind_ip: Optional[str] = None
+    display_ip: Optional[str] = None
+    port: Optional[int] = Field(default=None, ge=1, le=65535)
+    auto_start: Optional[bool] = None
+
 
 class CreateDeviceRequest(BaseModel):
     id: str
     name: str
     profile: str
-    port: int
+    port: int = Field(ge=1, le=65535)
     bind_ip: str = "0.0.0.0"
     display_ip: str = "127.0.0.1"
     auto_start: bool = True
+    engine_id: Optional[str] = None
     snmp_v2: SnmpV2Config = Field(default_factory=SnmpV2Config)
     snmp_v3_users: list[SnmpV3User] = Field(default_factory=lambda: [SnmpV3User()])
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or not all(c.isalnum() or c in ("-", "_", ".") for c in cleaned):
+            raise ValueError("Device ID must be non-empty and use only letters, digits, '-', '_', or '.'")
+        return cleaned
+
+    @field_validator("engine_id")
+    @classmethod
+    def _validate_engine_id(cls, value: Optional[str]) -> Optional[str]:
+        return validate_engine_id_hex(value)
 
 
 class PollEvent(BaseModel):

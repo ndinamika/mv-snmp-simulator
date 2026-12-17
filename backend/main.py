@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
@@ -25,19 +26,52 @@ from backend.simulation.manager import SimulatorManager
 setup_logging()
 
 
+def _extract_request_token(request: Request) -> str:
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    api_key = request.headers.get("x-api-key", "").strip()
+    if api_key:
+        return api_key
+    return ""
+
+
 def create_app(
     profiles_dir: Optional[Path] = None,
     config_dir: Optional[Path] = None,
     sim_mode: Optional[str] = None,
     enable_trap_receiver: Optional[bool] = None,
     trap_receiver_port: Optional[int] = None,
+    admin_token: Optional[str] = None,
+    agent_token: Optional[str] = None,
+    agent_device_id: Optional[str] = None,
+    cors_origins: Optional[list[str]] = None,
+    hub_agents: Optional[list[str]] = None,
+    hub_transport=None,
 ) -> FastAPI:
+    effective_admin_token = (
+        app_cfg.SIM_ADMIN_TOKEN if admin_token is None else admin_token.strip()
+    )
+    effective_agent_token = (
+        (app_cfg.SIM_AGENT_TOKEN or effective_admin_token)
+        if agent_token is None
+        else agent_token.strip()
+    )
+    effective_mode = (sim_mode or app_cfg.SIM_MODE).lower()
+    required_api_token = (
+        effective_agent_token if effective_mode == "agent" else effective_admin_token
+    )
+
     manager = SimulatorManager(
         profiles_dir=profiles_dir,
         config_dir=config_dir,
-        sim_mode=sim_mode,
+        sim_mode=effective_mode,
         enable_trap_receiver=enable_trap_receiver,
         trap_receiver_port=trap_receiver_port,
+        hub_agents=hub_agents,
+        agent_token=effective_agent_token,
+        agent_device_id=agent_device_id,
+        hub_transport=hub_transport,
     )
 
     @asynccontextmanager
@@ -54,24 +88,50 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.manager = manager
+    app.state.admin_token = required_api_token
 
+    @app.middleware("http")
+    async def control_plane_auth_middleware(request: Request, call_next):
+        token_required = app.state.admin_token
+        path = request.url.path
+        if (
+            token_required
+            and request.method != "OPTIONS"
+            and path.startswith("/api/")
+            and path not in ("/api/health", "/api/auth/status")
+        ):
+            provided = _extract_request_token(request)
+            if not provided or not secrets.compare_digest(provided, token_required):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authentication required. Provide X-API-Key or Authorization: Bearer <token>."},
+                )
+        return await call_next(request)
+
+    effective_origins = (
+        list(app_cfg.SIM_CORS_ORIGINS) if cors_origins is None else list(cors_origins)
+    )
+    allow_wildcard = "*" in effective_origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=effective_origins,
+        allow_credentials=not allow_wildcard,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key"],
     )
+
+    @app.get("/api/auth/status")
+    async def auth_status(request: Request):
+        token_required = app.state.admin_token
+        if not token_required:
+            return {"auth_required": False, "authenticated": True}
+        provided = _extract_request_token(request)
+        ok = bool(provided) and secrets.compare_digest(provided, token_required)
+        return {"auth_required": True, "authenticated": ok}
 
     @app.get("/api/health")
     async def health():
-        return {
-            "status": "ok",
-            "mode": manager.sim_mode,
-            "device_count": len(manager.local_devices) + len(manager.remote_agent_urls),
-            "trap_receiver_running": manager.trap_receiver.running,
-            "trap_receiver_port": manager.trap_receiver_port,
-        }
+        return await manager.get_health()
 
     app.include_router(devices_router.router)
     app.include_router(traps_router.router)

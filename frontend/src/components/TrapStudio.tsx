@@ -2,20 +2,56 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Pencil,
   Plus,
   Radio,
   Send,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   api,
   type DeviceSummary,
+  type SnmpV3User,
   type SnmpValueType,
   type TrapDestination,
   type TrapLogEntry,
   type TrapTemplate,
   type TrapVarBind,
 } from "../api/client";
+
+const AUTH_PROTOCOLS: SnmpV3User["auth_protocol"][] = [
+  "NONE",
+  "MD5",
+  "SHA",
+  "SHA224",
+  "SHA256",
+  "SHA384",
+  "SHA512",
+];
+const PRIV_PROTOCOLS: SnmpV3User["priv_protocol"][] = [
+  "NONE",
+  "DES",
+  "AES128",
+  "AES192",
+  "AES256",
+];
+
+const BLANK_DEST: TrapDestination = {
+  id: "",
+  name: "My NMS Receiver",
+  host: "127.0.0.1",
+  port: 162,
+  enabled: true,
+  version: "v2c",
+  pdu_type: "trap",
+  community: "public",
+  v3_username: "snmpadmin",
+  v3_auth_protocol: "SHA",
+  v3_auth_key: "",
+  v3_priv_protocol: "AES128",
+  v3_priv_key: "",
+};
 
 const VALUE_TYPES: SnmpValueType[] = [
   "OctetString",
@@ -57,23 +93,15 @@ export const TrapStudio: React.FC<Props> = ({
     { oid: "1.3.6.1.4.1.99999.1.1", name: "alertMessage", type: "OctetString", value: "Test custom SNMP trap" },
   ]);
 
-  // Add destination form
-  const [showAddDest, setShowAddDest] = useState(false);
-  const [newDest, setNewDest] = useState<TrapDestination>({
-    id: "",
-    name: "My NMS Receiver",
-    host: "127.0.0.1",
-    port: 162,
-    enabled: true,
-    version: "v2c",
-    pdu_type: "trap",
-    community: "public",
-    v3_username: "snmpadmin",
-    v3_auth_protocol: "SHA",
-    v3_auth_key: "AuthPass123!",
-    v3_priv_protocol: "AES128",
-    v3_priv_key: "PrivPass123!",
-  });
+  // Add / Edit destination form
+  const [showDestForm, setShowDestForm] = useState(false);
+  const [editingDestId, setEditingDestId] = useState<string | null>(null);
+  const [destDraft, setDestDraft] = useState<TrapDestination>({ ...BLANK_DEST });
+  const [receiverStatus, setReceiverStatus] = useState<{
+    running: boolean;
+    port: number;
+    enabled: boolean;
+  } | null>(null);
 
   const [logFilter, setLogFilter] = useState<"all" | "outbound" | "inbound">("all");
 
@@ -83,6 +111,7 @@ export const TrapStudio: React.FC<Props> = ({
 
   useEffect(() => {
     loadDestinations();
+    api.trapReceiverStatus().then(setReceiverStatus).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -143,19 +172,41 @@ export const TrapStudio: React.FC<Props> = ({
   };
 
   const handleToggleDest = async (d: TrapDestination) => {
-    await api.upsertDestination({ ...d, enabled: !d.enabled });
-    loadDestinations();
+    try {
+      await api.upsertDestination({ ...d, enabled: !d.enabled });
+      loadDestinations();
+    } catch (e) {
+      onNotify(`Target update failed: ${(e as Error).message}`);
+    }
   };
 
-  const handleSaveNewDest = async (e: React.FormEvent) => {
+  const openAddDest = () => {
+    setEditingDestId(null);
+    setDestDraft({ ...BLANK_DEST });
+    setShowDestForm(true);
+  };
+
+  const openEditDest = (d: TrapDestination) => {
+    setEditingDestId(d.id);
+    setDestDraft({ ...d });
+    setShowDestForm(true);
+  };
+
+  const handleSaveDest = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id =
-      newDest.id.trim() ||
-      `dest-${newDest.host.replace(/[^a-z0-9]/gi, "")}-${newDest.port}-${Date.now().toString().slice(-3)}`;
-    await api.upsertDestination({ ...newDest, id });
-    setShowAddDest(false);
-    loadDestinations();
-    onNotify(`Saved trap destination ${newDest.name}`);
+    try {
+      const id =
+        editingDestId ||
+        destDraft.id.trim() ||
+        `dest-${destDraft.host.replace(/[^a-z0-9]/gi, "")}-${destDraft.port}-${Date.now().toString().slice(-3)}`;
+      await api.upsertDestination({ ...destDraft, id });
+      setShowDestForm(false);
+      setEditingDestId(null);
+      loadDestinations();
+      onNotify(`${editingDestId ? "Updated" : "Saved"} trap target ${destDraft.name}`);
+    } catch (err) {
+      onNotify(`Failed to save target: ${(err as Error).message}`);
+    }
   };
 
   const activeVbs = mode === "preset" ? editableVbs : customVbs;
@@ -167,79 +218,193 @@ export const TrapStudio: React.FC<Props> = ({
     <div className="space-y-5">
       {/* Top Row: Trap Destinations */}
       <div className="rounded-xl border border-[#233047] bg-[#111827] p-4 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <Radio className="w-4 h-4 text-amber-400" /> Trap & Inform Destinations
-            </h2>
-            <p className="text-xs text-slate-400">
-              Enable one or more NMS receivers (Built-in receiver on UDP 1160 lets you verify traps right here).
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                <Radio className="w-4 h-4 text-amber-400" /> Trap & Inform Destinations
+              </h2>
+              {receiverStatus && (
+                <span
+                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] border ${
+                    receiverStatus.running
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                  }`}
+                >
+                  Built-In RX: {receiverStatus.running ? `UDP :${receiverStatus.port}` : "Stopped"}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Configure SNMPv2c/v3 Trap or Inform targets (Built-in receiver captures inbound notifications live).
             </p>
           </div>
           <button
-            onClick={() => setShowAddDest((s) => !s)}
+            onClick={() => (showDestForm ? setShowDestForm(false) : openAddDest())}
             className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
           >
-            <Plus className="w-3.5 h-3.5" /> Add NMS Target
+            {showDestForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            {showDestForm ? "Close" : "Add NMS Target"}
           </button>
         </div>
 
-        {showAddDest && (
+        {showDestForm && (
           <form
-            onSubmit={handleSaveNewDest}
-            className="grid grid-cols-1 md:grid-cols-6 gap-2 rounded-lg border border-sky-500/40 bg-[#0c121e] p-3 text-xs"
+            onSubmit={handleSaveDest}
+            className="space-y-3 rounded-lg border border-sky-500/40 bg-[#0c121e] p-3 text-xs"
           >
-            <input
-              required
-              value={newDest.name}
-              onChange={(e) => setNewDest({ ...newDest, name: e.target.value })}
-              placeholder="Name (e.g. Zabbix)"
-              className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
-            />
-            <input
-              required
-              value={newDest.host}
-              onChange={(e) => setNewDest({ ...newDest, host: e.target.value })}
-              placeholder="Host / IP"
-              className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
-            />
-            <input
-              type="number"
-              required
-              value={newDest.port}
-              onChange={(e) => setNewDest({ ...newDest, port: Number(e.target.value) })}
-              placeholder="Port (162)"
-              className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
-            />
-            <select
-              value={newDest.version}
-              onChange={(e) => setNewDest({ ...newDest, version: e.target.value as "v2c" | "v3" })}
-              className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
-            >
-              <option value="v2c">SNMPv2c</option>
-              <option value="v3">SNMPv3</option>
-            </select>
-            {newDest.version === "v2c" ? (
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-sky-300">
+                {editingDestId ? `Edit Target (${editingDestId})` : "New NMS Trap / Inform Target"}
+              </span>
+              {editingDestId && destDraft.version === "v3" && (
+                <span className="text-[11px] text-slate-400">
+                  Leave masked keys (********) unchanged to keep stored secrets.
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
               <input
-                value={newDest.community}
-                onChange={(e) => setNewDest({ ...newDest, community: e.target.value })}
-                placeholder="Community"
+                required
+                value={destDraft.name}
+                onChange={(e) => setDestDraft({ ...destDraft, name: e.target.value })}
+                placeholder="Name (e.g. Zabbix)"
+                className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
+              />
+              <input
+                required
+                value={destDraft.host}
+                onChange={(e) => setDestDraft({ ...destDraft, host: e.target.value })}
+                placeholder="Host / IP"
                 className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
               />
-            ) : (
               <input
-                value={newDest.v3_username}
-                onChange={(e) => setNewDest({ ...newDest, v3_username: e.target.value })}
-                placeholder="v3 Username"
+                type="number"
+                min={1}
+                max={65535}
+                required
+                value={destDraft.port}
+                onChange={(e) => setDestDraft({ ...destDraft, port: Number(e.target.value) })}
+                placeholder="Port (162)"
                 className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
               />
+              <select
+                value={destDraft.version}
+                onChange={(e) =>
+                  setDestDraft({ ...destDraft, version: e.target.value as "v2c" | "v3" })
+                }
+                className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
+              >
+                <option value="v2c">SNMPv2c</option>
+                <option value="v3">SNMPv3</option>
+              </select>
+              <select
+                value={destDraft.pdu_type}
+                onChange={(e) =>
+                  setDestDraft({ ...destDraft, pdu_type: e.target.value as "trap" | "inform" })
+                }
+                className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
+              >
+                <option value="trap">TRAP (unconfirmed)</option>
+                <option value="inform">INFORM (confirmed)</option>
+              </select>
+              {destDraft.version === "v2c" ? (
+                <input
+                  value={destDraft.community}
+                  onChange={(e) => setDestDraft({ ...destDraft, community: e.target.value })}
+                  placeholder="Community"
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
+                />
+              ) : (
+                <input
+                  required
+                  value={destDraft.v3_username}
+                  onChange={(e) => setDestDraft({ ...destDraft, v3_username: e.target.value })}
+                  placeholder="SNMPv3 Username"
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100"
+                />
+              )}
+            </div>
+
+            {destDraft.version === "v3" && (
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                <select
+                  value={destDraft.v3_auth_protocol}
+                  onChange={(e) =>
+                    setDestDraft({
+                      ...destDraft,
+                      v3_auth_protocol: e.target.value as SnmpV3User["auth_protocol"],
+                    })
+                  }
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
+                >
+                  {AUTH_PROTOCOLS.map((p) => (
+                    <option key={p} value={p}>
+                      Auth: {p}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="password"
+                  disabled={destDraft.v3_auth_protocol === "NONE"}
+                  required={destDraft.v3_auth_protocol !== "NONE"}
+                  value={destDraft.v3_auth_key}
+                  onChange={(e) => setDestDraft({ ...destDraft, v3_auth_key: e.target.value })}
+                  placeholder="Auth Passphrase"
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100 disabled:opacity-40"
+                />
+                <select
+                  value={destDraft.v3_priv_protocol}
+                  disabled={destDraft.v3_auth_protocol === "NONE"}
+                  onChange={(e) =>
+                    setDestDraft({
+                      ...destDraft,
+                      v3_priv_protocol: e.target.value as SnmpV3User["priv_protocol"],
+                    })
+                  }
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100 disabled:opacity-40"
+                >
+                  {PRIV_PROTOCOLS.map((p) => (
+                    <option key={p} value={p}>
+                      Priv: {p}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="password"
+                  disabled={
+                    destDraft.v3_auth_protocol === "NONE" || destDraft.v3_priv_protocol === "NONE"
+                  }
+                  required={
+                    destDraft.v3_auth_protocol !== "NONE" && destDraft.v3_priv_protocol !== "NONE"
+                  }
+                  value={destDraft.v3_priv_key}
+                  onChange={(e) => setDestDraft({ ...destDraft, v3_priv_key: e.target.value })}
+                  placeholder="Priv Passphrase"
+                  className="rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 font-mono text-slate-100 disabled:opacity-40"
+                />
+              </div>
             )}
-            <button
-              type="submit"
-              className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500"
-            >
-              Save Target
-            </button>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDestForm(false);
+                  setEditingDestId(null);
+                }}
+                className="rounded bg-slate-800 px-3 py-1.5 text-slate-300 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded bg-emerald-600 px-3.5 py-1.5 font-semibold text-white hover:bg-emerald-500"
+              >
+                {editingDestId ? "Update Target" : "Save Target"}
+              </button>
+            </div>
           </form>
         )}
 
@@ -253,13 +418,14 @@ export const TrapStudio: React.FC<Props> = ({
                   : "border-[#1f2c44] bg-[#0c121e] opacity-70"
               }`}
             >
-              <div>
-                <div className="font-semibold text-slate-100">{d.name}</div>
-                <div className="font-mono text-[11px] text-slate-400">
+              <div className="min-w-0 pr-2">
+                <div className="font-semibold text-slate-100 truncate">{d.name}</div>
+                <div className="font-mono text-[11px] text-slate-400 truncate">
                   {d.host}:{d.port} · {d.version.toUpperCase()} {d.pdu_type.toUpperCase()}
+                  {d.version === "v3" ? ` (${d.v3_username} · ${d.v3_auth_protocol}/${d.v3_priv_protocol})` : ""}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => handleToggleDest(d)}
                   className={`rounded px-2 py-1 text-[11px] font-medium ${
@@ -271,11 +437,19 @@ export const TrapStudio: React.FC<Props> = ({
                   {d.enabled ? "Active" : "Off"}
                 </button>
                 <button
+                  onClick={() => openEditDest(d)}
+                  title="Edit target"
+                  className="text-slate-500 hover:text-sky-300 p-0.5"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
                   onClick={async () => {
                     await api.deleteDestination(d.id);
                     loadDestinations();
                   }}
-                  className="text-slate-500 hover:text-rose-400"
+                  title="Delete target"
+                  className="text-slate-500 hover:text-rose-400 p-0.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

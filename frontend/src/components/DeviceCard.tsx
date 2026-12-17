@@ -58,15 +58,20 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun }) =
     border: "hover:border-slate-500/50",
   };
   const hasFault = device.active_scenarios.length > 0;
+  const isUnreachable = device.reachable === false;
 
   return (
     <div
-      onClick={() => onSelect(device.id)}
-      className={`group cursor-pointer rounded-xl border bg-[#111827] p-4 transition-all ${
-        hasFault
-          ? "border-amber-500/60 shadow-[0_0_20px_-8px_rgba(245,158,11,0.35)]"
-          : "border-[#233047]"
-      } ${style.border}`}
+      onClick={() => {
+        if (!isUnreachable) onSelect(device.id);
+      }}
+      className={`group rounded-xl border bg-[#111827] p-4 transition-all ${
+        isUnreachable
+          ? "cursor-not-allowed border-rose-500/60 opacity-85"
+          : hasFault
+          ? "cursor-pointer border-amber-500/60 shadow-[0_0_20px_-8px_rgba(245,158,11,0.35)]"
+          : "cursor-pointer border-[#233047]"
+      } ${isUnreachable ? "" : style.border}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-3">
@@ -83,29 +88,41 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun }) =
           </div>
         </div>
 
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleRun(device);
-          }}
-          title={device.running ? "Stop SNMP Agent" : "Start SNMP Agent"}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border transition ${
-            device.running
-              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40"
-              : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-emerald-500/20 hover:text-emerald-300"
-          }`}
-        >
-          {device.running ? (
-            <>
-              <Square className="w-3 h-3 fill-current" /> Online
-            </>
-          ) : (
-            <>
-              <Play className="w-3 h-3 fill-current" /> Stopped
-            </>
-          )}
-        </button>
+        {isUnreachable ? (
+          <span className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border bg-rose-500/15 text-rose-300 border-rose-500/40">
+            <AlertTriangle className="w-3 h-3" /> Unreachable
+          </span>
+        ) : (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleRun(device);
+            }}
+            title={device.running ? "Stop SNMP Agent" : "Start SNMP Agent"}
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border transition ${
+              device.running
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40"
+                : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-emerald-500/20 hover:text-emerald-300"
+            }`}
+          >
+            {device.running ? (
+              <>
+                <Square className="w-3 h-3 fill-current" /> Online
+              </>
+            ) : (
+              <>
+                <Play className="w-3 h-3 fill-current" /> Stopped
+              </>
+            )}
+          </button>
+        )}
       </div>
+
+      {isUnreachable && device.error && (
+        <div className="mt-2.5 rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-[11px] text-rose-300">
+          {device.error}
+        </div>
+      )}
 
       {/* Vendor / Role / Endpoint Badges */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">

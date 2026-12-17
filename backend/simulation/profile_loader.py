@@ -2,15 +2,95 @@
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
-from typing import Any
+import tempfile
+import threading
+import time
+from typing import Any, Iterator
 import yaml
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt
+except ImportError:  # POSIX
+    msvcrt = None  # type: ignore[assignment]
 
 from backend.models.device import ControlDefinition, OidGeneratorConfig
 from backend.models.scenario import ScenarioDefinition, ThresholdRule
 from backend.models.trap import TrapTemplate
 from backend.snmp.oid_store import OidStore
+from backend.snmp.types import parse_oid
+
+_LOCK_REGISTRY_GUARD = threading.Lock()
+_PROCESS_LOCKS: dict[str, threading.RLock] = {}
+
+
+@contextlib.contextmanager
+def file_lock(lock_path: Path) -> Iterator[None]:
+    """Acquire an intra-process and cross-process exclusive advisory file lock.
+
+    Uses a persistent sidecar lock file so locks remain valid across atomic
+    ``os.replace()`` swaps of the target YAML file and serialize concurrent
+    Docker agent containers sharing a bind-mounted config volume.
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    key = str(lock_path.resolve())
+    with _LOCK_REGISTRY_GUARD:
+        tlock = _PROCESS_LOCKS.setdefault(key, threading.RLock())
+
+    with tlock:
+        fh = lock_path.open("a+b")
+        try:
+            if fcntl is not None:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            elif msvcrt is not None:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"\x00")
+                    fh.flush()
+                fh.seek(0)
+                while True:
+                    try:
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+            yield
+        finally:
+            try:
+                if fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                elif msvcrt is not None:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            finally:
+                fh.close()
+
+
+def atomic_write_text(target: Path, content: str) -> None:
+    """Atomically write UTF-8 text via a temporary file in the same directory."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, target)
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
 
 
 @dataclass
@@ -59,11 +139,36 @@ class LoadedProfile:
         return store
 
 
-def load_profile_from_file(path: Path) -> LoadedProfile:
-    raw_text = path.read_text(encoding="utf-8")
-    data = yaml.safe_load(raw_text) or {}
-    meta = data.get("metadata", {})
-    profile_id = meta.get("profile") or path.stem
+def parse_profile_yaml(raw_text: str, default_profile_id: str) -> LoadedProfile:
+    """Parse and strictly validate a YAML profile in memory without touching disk."""
+    data = yaml.safe_load(raw_text)
+    if not isinstance(data, dict) or "metadata" not in data or "oids" not in data:
+        raise ValueError("Profile YAML must contain 'metadata' and 'oids' top-level sections")
+
+    meta = data.get("metadata")
+    if not isinstance(meta, dict):
+        raise ValueError("'metadata' section must be a mapping")
+
+    raw_oids = data.get("oids")
+    if not isinstance(raw_oids, list) or len(raw_oids) == 0:
+        raise ValueError("'oids' section must be a non-empty list")
+
+    seen_oids: set[str] = set()
+    for idx, item in enumerate(raw_oids):
+        if not isinstance(item, dict) or "oid" not in item:
+            raise ValueError(f"OID entry at index {idx} must be a mapping with an 'oid' key")
+        oid_str = str(item["oid"]).lstrip(".")
+        try:
+            parse_oid(oid_str)
+        except Exception as exc:
+            raise ValueError(f"Invalid OID '{item['oid']}' at index {idx}: {exc}") from exc
+        if oid_str in seen_oids:
+            raise ValueError(f"Duplicate OID '{oid_str}' found in profile")
+        seen_oids.add(oid_str)
+
+    profile_id = str(meta.get("profile") or default_profile_id).strip()
+    if not profile_id:
+        raise ValueError("Profile ID cannot be empty")
 
     headline_metrics = [
         HeadlineMetricSpec(
@@ -81,7 +186,7 @@ def load_profile_from_file(path: Path) -> LoadedProfile:
     traps = [TrapTemplate(**t) for t in data.get("traps", [])]
     thresholds = [ThresholdRule(**r) for r in data.get("thresholds", [])]
 
-    return LoadedProfile(
+    profile = LoadedProfile(
         profile_id=profile_id,
         vendor=meta.get("vendor", "Generic"),
         device_type=meta.get("device_type", "Network"),
@@ -94,9 +199,17 @@ def load_profile_from_file(path: Path) -> LoadedProfile:
         scenarios=scenarios,
         traps=traps,
         thresholds=thresholds,
-        raw_oids=list(data.get("oids", [])),
+        raw_oids=list(raw_oids),
         raw_yaml=raw_text,
     )
+    # Validate OID value types & generators can construct an OidStore cleanly
+    profile.build_oid_store()
+    return profile
+
+
+def load_profile_from_file(path: Path) -> LoadedProfile:
+    raw_text = path.read_text(encoding="utf-8")
+    return parse_profile_yaml(raw_text, default_profile_id=path.stem)
 
 
 def load_all_profiles(profiles_dir: Path) -> dict[str, LoadedProfile]:
@@ -109,16 +222,30 @@ def load_all_profiles(profiles_dir: Path) -> dict[str, LoadedProfile]:
     return profiles
 
 
-def save_profile_yaml(profiles_dir: Path, profile_id: str, yaml_text: str) -> LoadedProfile:
-    # Validate YAML before saving
-    parsed = yaml.safe_load(yaml_text)
-    if not isinstance(parsed, dict) or "metadata" not in parsed or "oids" not in parsed:
-        raise ValueError("Profile YAML must contain 'metadata' and 'oids' top-level sections")
+def sanitize_profile_id(profile_id: str) -> str:
+    safe_id = "".join(c for c in profile_id.strip() if c.isalnum() or c in ("_", "-"))
+    if not safe_id or safe_id != profile_id.strip():
+        raise ValueError("Profile ID must contain only letters, digits, '_' or '-'")
+    return safe_id
 
-    profiles_dir.mkdir(parents=True, exist_ok=True)
-    safe_id = "".join(c for c in profile_id if c.isalnum() or c in ("_", "-"))
-    if not safe_id:
-        raise ValueError("Invalid profile ID")
+
+def save_profile_yaml(profiles_dir: Path, profile_id: str, yaml_text: str) -> LoadedProfile:
+    safe_id = sanitize_profile_id(profile_id)
+    # Validate YAML & Pydantic schemas completely in memory BEFORE touching disk
+    loaded = parse_profile_yaml(yaml_text, default_profile_id=safe_id)
+    if loaded.profile_id != safe_id:
+        raise ValueError(
+            f"metadata.profile ('{loaded.profile_id}') must match target profile ID ('{safe_id}')"
+        )
     target = profiles_dir / f"{safe_id}.yaml"
-    target.write_text(yaml_text, encoding="utf-8")
-    return load_profile_from_file(target)
+    atomic_write_text(target, yaml_text)
+    return loaded
+
+
+def delete_profile_yaml(profiles_dir: Path, profile_id: str) -> bool:
+    safe_id = sanitize_profile_id(profile_id)
+    target = profiles_dir / f"{safe_id}.yaml"
+    if not target.exists():
+        return False
+    target.unlink()
+    return True

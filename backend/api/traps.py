@@ -21,7 +21,10 @@ async def list_destinations(request: Request):
 
 @router.put("/destinations")
 async def upsert_destination(request: Request, body: TrapDestination):
-    return _mgr(request).upsert_destination(body)
+    try:
+        return _mgr(request).upsert_destination(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.delete("/destinations/{dest_id}")
@@ -45,6 +48,8 @@ async def send_template_trap(request: Request, body: TrapSendRequest):
         return await _mgr(request).send_template_trap(body)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/send/custom")

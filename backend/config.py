@@ -27,6 +27,26 @@ SIM_HUB_AGENTS = [
     u.strip() for u in os.getenv("SIM_HUB_AGENTS", "").split(",") if u.strip()
 ]
 
+# Control-plane security & CORS configuration
+# When SIM_ADMIN_TOKEN is non-empty, all /api/* (except /api/health & /api/auth/status)
+# and /ws connections require Authorization: Bearer <token>, X-API-Key: <token>, or ?token=<token>.
+SIM_ADMIN_TOKEN = os.getenv("SIM_ADMIN_TOKEN", "").strip()
+# Optional dedicated shared secret for hub <-> agent control traffic (falls back to SIM_ADMIN_TOKEN)
+SIM_AGENT_TOKEN = os.getenv("SIM_AGENT_TOKEN", "").strip()
+# Comma-separated CORS allowlist (defaults to local dashboard/dev origins; never '*' + credentials)
+_DEFAULT_CORS_ORIGINS = [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+_RAW_CORS_ORIGINS = os.getenv("SIM_CORS_ORIGINS", "").strip()
+SIM_CORS_ORIGINS = (
+    [o.strip() for o in _RAW_CORS_ORIGINS.split(",") if o.strip()]
+    if _RAW_CORS_ORIGINS
+    else list(_DEFAULT_CORS_ORIGINS)
+)
+
 TELEMETRY_INTERVAL_SEC = float(os.getenv("SIM_TELEMETRY_INTERVAL", "1.0"))
 MAX_POLL_LOG_SIZE = int(os.getenv("SIM_MAX_POLL_LOG", "500"))
 MAX_TRAP_LOG_SIZE = int(os.getenv("SIM_MAX_TRAP_LOG", "500"))

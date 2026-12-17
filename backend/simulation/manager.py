@@ -26,13 +26,16 @@ from backend.models.device import (
     DeviceCredentialsUpdate,
     DeviceDetail,
     DeviceSummary,
+    DeviceUpdateRequest,
     OidEntryModel,
     OidUpsertRequest,
     PollEvent,
+    SECRET_MASK,
     SelfPollRequest,
     SelfPollResponse,
     SnmpV2Config,
     SnmpV3User,
+    is_masked_secret,
 )
 from backend.models.scenario import (
     ScenarioDefinition,
@@ -52,6 +55,9 @@ from backend.models.trap import (
 from backend.simulation.profile_loader import (
     HeadlineMetricSpec,
     LoadedProfile,
+    atomic_write_text,
+    delete_profile_yaml,
+    file_lock,
     load_all_profiles,
     save_profile_yaml,
 )
@@ -114,6 +120,7 @@ class SimulatedDevice:
     threshold_last_fired_mono: dict[str, float] = field(default_factory=dict)
     active_scenarios: set[str] = field(default_factory=set)
     scenario_automations: dict[str, ScenarioAutomationState] = field(default_factory=dict)
+    auto_start: bool = True
     poll_count: int = 0
     trap_count: int = 0
 
@@ -147,7 +154,13 @@ class SimulatedDevice:
                 vals[ctrl.id] = self.store.get_live_value(entry)
         return vals
 
-    def to_summary(self) -> DeviceSummary:
+    def to_summary(self, redact_secrets: bool = True) -> DeviceSummary:
+        snmp_v2 = self.agent.snmp_v2.redacted() if redact_secrets else self.agent.snmp_v2
+        snmp_v3 = (
+            [u.redacted() for u in self.agent.snmp_v3_users]
+            if redact_secrets
+            else list(self.agent.snmp_v3_users)
+        )
         return DeviceSummary(
             id=self.id,
             name=self.name,
@@ -158,10 +171,12 @@ class SimulatedDevice:
             bind_ip=self.bind_ip,
             display_ip=self.display_ip,
             port=self.port,
+            auto_start=self.auto_start,
             running=self.agent.running,
+            reachable=True,
             engine_id=self.agent.engine_id,
-            snmp_v2=self.agent.snmp_v2,
-            snmp_v3_users=self.agent.snmp_v3_users,
+            snmp_v2=snmp_v2,
+            snmp_v3_users=snmp_v3,
             active_scenarios=sorted(self.active_scenarios | set(self.scenario_automations.keys())),
             oid_count=len(self.store),
             poll_count=self.poll_count,
@@ -170,8 +185,8 @@ class SimulatedDevice:
             metrics=self.compute_headline_metrics(),
         )
 
-    def to_detail(self) -> DeviceDetail:
-        base = self.to_summary().model_dump()
+    def to_detail(self, redact_secrets: bool = True) -> DeviceDetail:
+        base = self.to_summary(redact_secrets=redact_secrets).model_dump()
         return DeviceDetail(
             **base,
             description=self.description,
@@ -191,10 +206,17 @@ class SimulatorManager:
         sim_mode: Optional[str] = None,
         enable_trap_receiver: Optional[bool] = None,
         trap_receiver_port: Optional[int] = None,
+        hub_agents: Optional[list[str]] = None,
+        agent_token: Optional[str] = None,
+        agent_device_id: Optional[str] = None,
+        hub_transport: Optional[httpx.AsyncBaseTransport] = None,
     ) -> None:
         self.profiles_dir = profiles_dir or app_cfg.PROFILES_DIR
         self.config_dir = config_dir or app_cfg.CONFIG_DIR
         self.sim_mode = (sim_mode or app_cfg.SIM_MODE).lower()
+        self.agent_device_id = (
+            app_cfg.SIM_AGENT_DEVICE_ID if agent_device_id is None else agent_device_id.strip()
+        )
         self.enable_trap_receiver = (
             app_cfg.SIM_TRAP_RECEIVER_ENABLED
             if enable_trap_receiver is None
@@ -205,10 +227,21 @@ class SimulatorManager:
             if trap_receiver_port is None
             else trap_receiver_port
         )
+        self.hub_agents: list[str] = (
+            list(app_cfg.SIM_HUB_AGENTS) if hub_agents is None else [u.rstrip("/") for u in hub_agents if u.strip()]
+        )
+        self.agent_token: str = (
+            (app_cfg.SIM_AGENT_TOKEN or app_cfg.SIM_ADMIN_TOKEN)
+            if agent_token is None
+            else agent_token.strip()
+        )
+        self._hub_transport = hub_transport
 
         self.profiles: dict[str, LoadedProfile] = {}
         self.local_devices: dict[str, SimulatedDevice] = {}
         self.remote_agent_urls: dict[str, str] = {}  # device_id -> http://172.28.0.x:9000
+        self._remote_agent_cache: dict[str, list[DeviceSummary]] = {}
+        self._remote_agent_status: dict[str, dict[str, Any]] = {}
         self.trap_destinations: dict[str, TrapDestination] = {}
 
         self.poll_logs: deque[PollEvent] = deque(maxlen=app_cfg.MAX_POLL_LOG_SIZE)
@@ -224,6 +257,7 @@ class SimulatorManager:
 
         self._ws_queues: set[asyncio.Queue[dict[str, Any]]] = set()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._hub_telemetry_task: Optional[asyncio.Task[Any]] = None
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -235,6 +269,9 @@ class SimulatorManager:
 
         if self.sim_mode == "hub":
             await self._discover_remote_agents()
+            self._hub_telemetry_task = asyncio.create_task(
+                self._hub_telemetry_loop(), name="snmp-hub-telemetry"
+            )
         else:
             await self._load_configured_devices()
 
@@ -245,6 +282,13 @@ class SimulatorManager:
             self.telemetry.start()
 
     async def shutdown(self) -> None:
+        if self._hub_telemetry_task is not None:
+            self._hub_telemetry_task.cancel()
+            try:
+                await self._hub_telemetry_task
+            except asyncio.CancelledError:
+                pass
+            self._hub_telemetry_task = None
         await self.telemetry.stop()
         if self.trap_receiver.running:
             await self.trap_receiver.stop()
@@ -252,26 +296,34 @@ class SimulatorManager:
             self._cancel_all_scenario_automations(dev)
             await dev.agent.stop()
 
-    async def _start_trap_receiver(self) -> None:
+    def _collect_trap_receiver_credentials(
+        self,
+    ) -> tuple[list[str], list[tuple[SnmpV3User, Optional[str]]]]:
         communities = {"public", "private"}
         v3_entries: list[tuple[SnmpV3User, Optional[str]]] = []
+
+        remote_engine_ids: set[str] = set()
+        for cached_list in self._remote_agent_cache.values():
+            for rdev in cached_list:
+                if rdev.snmp_v2.read_community:
+                    communities.add(rdev.snmp_v2.read_community)
+                if rdev.engine_id:
+                    remote_engine_ids.add(rdev.engine_id.lower())
 
         for dest in self.trap_destinations.values():
             if dest.community:
                 communities.add(dest.community)
-            if dest.version == "v3":
-                v3_entries.append(
-                    (
-                        SnmpV3User(
-                            username=dest.v3_username,
-                            auth_protocol=dest.v3_auth_protocol,
-                            auth_key=dest.v3_auth_key,
-                            priv_protocol=dest.v3_priv_protocol,
-                            priv_key=dest.v3_priv_key,
-                        ),
-                        None,
-                    )
+            if dest.version == "v3" and dest.v3_username:
+                dest_user = SnmpV3User(
+                    username=dest.v3_username,
+                    auth_protocol=dest.v3_auth_protocol,
+                    auth_key=dest.v3_auth_key,
+                    priv_protocol=dest.v3_priv_protocol,
+                    priv_key=dest.v3_priv_key,
                 )
+                v3_entries.append((dest_user, None))
+                for r_eid in sorted(remote_engine_ids):
+                    v3_entries.append((dest_user, r_eid))
 
         for dev in self.local_devices.values():
             if dev.agent.snmp_v2.read_community:
@@ -282,9 +334,13 @@ class SimulatorManager:
                 v3_entries.append((u, dev.agent.engine_id))
                 v3_entries.append((u, None))
 
+        return sorted(communities), v3_entries
+
+    async def _start_trap_receiver(self) -> None:
+        communities, v3_entries = self._collect_trap_receiver_credentials()
         try:
             await self.trap_receiver.start(
-                communities=sorted(communities),
+                communities=communities,
                 v3_users=v3_entries,
             )
         except Exception as exc:
@@ -294,24 +350,25 @@ class SimulatorManager:
                 exc,
             )
 
-    def _register_device_with_trap_receiver(self, dev: SimulatedDevice) -> None:
+    def _sync_trap_receiver_credentials(self) -> None:
         if not self.trap_receiver.running:
             return
-        if dev.agent.snmp_v2.read_community:
-            self.trap_receiver.register_community(dev.agent.snmp_v2.read_community)
-        for u in dev.agent.snmp_v3_users:
-            self.trap_receiver.register_v3_user(u, dev.agent.engine_id)
-            self.trap_receiver.register_v3_user(u, None)
+        communities, v3_entries = self._collect_trap_receiver_credentials()
+        self.trap_receiver.sync_credentials(communities=communities, v3_users=v3_entries)
+
+    def _register_device_with_trap_receiver(self, dev: SimulatedDevice) -> None:
+        self._sync_trap_receiver_credentials()
 
     async def _load_configured_devices(self) -> None:
         cfg_file = self.config_dir / "devices.yaml"
         if not cfg_file.exists():
             return
-        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        with file_lock(self.config_dir / ".devices.yaml.lock"):
+            data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
         for item in data.get("devices", []):
             dev_id = item["id"]
             if self.sim_mode == "agent":
-                if app_cfg.SIM_AGENT_DEVICE_ID and dev_id != app_cfg.SIM_AGENT_DEVICE_ID:
+                if self.agent_device_id and dev_id != self.agent_device_id:
                     continue
                 # In Docker agent mode, each container owns standard UDP port 161
                 item = dict(item)
@@ -326,6 +383,7 @@ class SimulatorManager:
                 bind_ip=item.get("bind_ip", "0.0.0.0"),
                 display_ip=item.get("display_ip", "127.0.0.1"),
                 auto_start=bool(item.get("auto_start", True)),
+                engine_id=item.get("engine_id") or None,
                 snmp_v2=SnmpV2Config(**(item.get("snmp_v2") or {})),
                 snmp_v3_users=[
                     SnmpV3User(**u) for u in (item.get("snmp_v3_users") or [{}])
@@ -336,57 +394,200 @@ class SimulatorManager:
             except Exception as exc:
                 logger.error("Failed loading device %s: %s", dev_id, exc)
 
-    async def _discover_remote_agents(self) -> None:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            for base_url in app_cfg.SIM_HUB_AGENTS:
-                try:
-                    resp = await client.get(f"{base_url}/api/devices")
-                    if resp.status_code == 200:
-                        for d in resp.json():
-                            self.remote_agent_urls[d["id"]] = base_url
-                except Exception as exc:
-                    logger.warning("Hub could not reach agent %s: %s", base_url, exc)
+    def _make_hub_client(self, timeout: float = 5.0) -> httpx.AsyncClient:
+        headers = {"X-API-Key": self.agent_token} if self.agent_token else {}
+        kwargs: dict[str, Any] = {"timeout": timeout, "headers": headers}
+        if self._hub_transport is not None:
+            kwargs["transport"] = self._hub_transport
+        return httpx.AsyncClient(**kwargs)
+
+    async def _fetch_single_agent_devices(
+        self, client: httpx.AsyncClient, base_url: str
+    ) -> list[DeviceSummary]:
+        clean_url = base_url.rstrip("/")
+        try:
+            resp = await client.get(f"{clean_url}/api/devices")
+            resp.raise_for_status()
+            raw_list = resp.json()
+            devices = [DeviceSummary(**d) for d in raw_list]
+            for d in devices:
+                self.remote_agent_urls[d.id] = clean_url
+            self._remote_agent_cache[clean_url] = devices
+            self._remote_agent_status[clean_url] = {
+                "url": clean_url,
+                "reachable": True,
+                "device_ids": [d.id for d in devices],
+                "error": None,
+            }
+            return devices
+        except Exception as exc:
+            err_msg = str(exc) or exc.__class__.__name__
+            logger.warning("Hub could not reach agent %s: %s", clean_url, err_msg)
+            cached = self._remote_agent_cache.get(clean_url, [])
+            self._remote_agent_status[clean_url] = {
+                "url": clean_url,
+                "reachable": False,
+                "device_ids": [d.id for d in cached],
+                "error": err_msg,
+            }
+            if cached:
+                return [
+                    d.model_copy(
+                        update={
+                            "running": False,
+                            "reachable": False,
+                            "error": f"Agent unreachable ({clean_url}): {err_msg}",
+                        }
+                    )
+                    for d in cached
+                ]
+            # Never reached before: return an explicit unreachable placeholder so it stays visible
+            slug = clean_url.split("://")[-1].replace(":", "-").replace("/", "-")
+            return [
+                DeviceSummary(
+                    id=f"unreachable-{slug}",
+                    name=f"Unreachable Agent ({clean_url})",
+                    vendor="Unknown",
+                    device_type="Agent",
+                    platform=clean_url,
+                    profile="unknown",
+                    bind_ip="0.0.0.0",
+                    display_ip=clean_url,
+                    port=161,
+                    running=False,
+                    reachable=False,
+                    error=f"Agent unreachable: {err_msg}",
+                )
+            ]
+
+    async def _discover_remote_agents(self) -> list[DeviceSummary]:
+        if not self.hub_agents:
+            return []
+        async with self._make_hub_client(timeout=3.0) as client:
+            results = await asyncio.gather(
+                *(self._fetch_single_agent_devices(client, u) for u in self.hub_agents),
+                return_exceptions=False,
+            )
+        out: list[DeviceSummary] = []
+        for batch in results:
+            out.extend(batch)
+        if self.trap_receiver.running:
+            self._sync_trap_receiver_credentials()
+        return out
+
+    async def _hub_telemetry_loop(self) -> None:
+        while True:
+            try:
+                await asyncio.sleep(max(2.0, app_cfg.TELEMETRY_INTERVAL_SEC * 2))
+                if not self._ws_queues:
+                    continue
+                devices = await self.list_devices()
+                self._publish_event("telemetry", [d.model_dump() for d in devices])
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.debug("Hub telemetry broadcast error: %s", exc)
+
+    def _read_trap_destinations_unlocked(self) -> dict[str, TrapDestination]:
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        if not cfg_file.exists():
+            return {}
+        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        loaded: dict[str, TrapDestination] = {}
+        for item in data.get("destinations", []):
+            dest = TrapDestination(**item)
+            loaded[dest.id] = dest
+        return loaded
 
     def _load_trap_destinations(self) -> None:
         cfg_file = self.config_dir / "trap_destinations.yaml"
         if not cfg_file.exists():
             return
-        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        for item in data.get("destinations", []):
-            dest = TrapDestination(**item)
-            self.trap_destinations[dest.id] = dest
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            loaded = self._read_trap_destinations_unlocked()
+        self.trap_destinations = loaded
 
     def _save_trap_destinations(self) -> None:
-        self.config_dir.mkdir(parents=True, exist_ok=True)
         cfg_file = self.config_dir / "trap_destinations.yaml"
-        payload = {
-            "destinations": [d.model_dump() for d in self.trap_destinations.values()]
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            payload = {
+                "destinations": [d.model_dump() for d in self.trap_destinations.values()]
+            }
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+
+    def _serialize_local_device(self, dev: SimulatedDevice) -> dict[str, Any]:
+        return {
+            "id": dev.id,
+            "name": dev.name,
+            "profile": dev.profile_id,
+            "bind_ip": dev.bind_ip,
+            "display_ip": dev.display_ip,
+            "port": dev.port,
+            "auto_start": dev.auto_start,
+            "engine_id": dev.agent.engine_id,
+            "snmp_v2": dev.agent.snmp_v2.model_dump(),
+            "snmp_v3_users": [u.model_dump() for u in dev.agent.snmp_v3_users],
         }
-        cfg_file.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
 
     def _save_devices_config(self) -> None:
-        if self.sim_mode != "standalone":
+        if self.sim_mode == "hub":
             return
-        self.config_dir.mkdir(parents=True, exist_ok=True)
         cfg_file = self.config_dir / "devices.yaml"
-        items = []
-        for dev in self.local_devices.values():
-            items.append(
-                {
-                    "id": dev.id,
-                    "name": dev.name,
-                    "profile": dev.profile_id,
-                    "bind_ip": dev.bind_ip,
-                    "display_ip": dev.display_ip,
-                    "port": dev.port,
-                    "auto_start": dev.agent.running,
-                    "snmp_v2": dev.agent.snmp_v2.model_dump(),
-                    "snmp_v3_users": [u.model_dump() for u in dev.agent.snmp_v3_users],
+        with file_lock(self.config_dir / ".devices.yaml.lock"):
+            if self.sim_mode == "agent":
+                # Serialize read-modify-write across sibling Docker agent containers
+                existing: list[dict[str, Any]] = []
+                if cfg_file.exists():
+                    raw = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+                    existing = list(raw.get("devices", []))
+                by_id = {
+                    item["id"]: dict(item)
+                    for item in existing
+                    if isinstance(item, dict) and "id" in item
                 }
-            )
-        cfg_file.write_text(
-            yaml.safe_dump({"devices": items}, sort_keys=False), encoding="utf-8"
-        )
+                for dev in self.local_devices.values():
+                    prev = by_id.get(dev.id, {})
+                    updated = self._serialize_local_device(dev)
+                    # Container endpoints are fixed by docker-compose.yml; preserve existing YAML endpoint fields
+                    if "bind_ip" in prev:
+                        updated["bind_ip"] = prev["bind_ip"]
+                    if "port" in prev:
+                        updated["port"] = prev["port"]
+                    if "docker_port" in prev:
+                        updated["docker_port"] = prev["docker_port"]
+                    by_id[dev.id] = updated
+                atomic_write_text(
+                    cfg_file,
+                    yaml.safe_dump({"devices": list(by_id.values())}, sort_keys=False),
+                )
+                return
+
+            items = [self._serialize_local_device(dev) for dev in self.local_devices.values()]
+            atomic_write_text(cfg_file, yaml.safe_dump({"devices": items}, sort_keys=False))
+
+    async def get_health(self) -> dict[str, Any]:
+        if self.sim_mode == "hub":
+            devices = await self.list_devices()
+            reachable_agents = sum(1 for a in self._remote_agent_status.values() if a.get("reachable"))
+            total_agents = len(self.hub_agents)
+            overall = "ok" if reachable_agents == total_agents else "degraded"
+            return {
+                "status": overall,
+                "mode": self.sim_mode,
+                "device_count": len(devices),
+                "running_count": sum(1 for d in devices if d.running),
+                "trap_receiver_running": self.trap_receiver.running,
+                "trap_receiver_port": self.trap_receiver_port,
+                "agents": list(self._remote_agent_status.values()),
+            }
+        return {
+            "status": "ok",
+            "mode": self.sim_mode,
+            "device_count": len(self.local_devices),
+            "running_count": sum(1 for d in self.local_devices.values() if d.agent.running),
+            "trap_receiver_running": self.trap_receiver.running,
+            "trap_receiver_port": self.trap_receiver_port,
+        }
 
     # ------------------------------------------------------------------
     # Event Streaming (WebSocket Pub/Sub)
@@ -431,17 +632,35 @@ class SimulatorManager:
     # ------------------------------------------------------------------
     # Hub Proxy Helper (when SIM_MODE=hub)
     # ------------------------------------------------------------------
-    async def _hub_proxy(self, device_id: str, method: str, path: str, json_body: Any = None):
+    async def _hub_proxy(
+        self,
+        device_id: str,
+        method: str,
+        path: str,
+        json_body: Any = None,
+        params: Optional[dict[str, Any]] = None,
+    ):
         base = self.remote_agent_urls.get(device_id)
         if not base:
             await self._discover_remote_agents()
             base = self.remote_agent_urls.get(device_id)
         if not base:
             raise KeyError(f"Device '{device_id}' not found")
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.request(method, f"{base}{path}", json=json_body)
+        async with self._make_hub_client(timeout=10.0) as client:
+            resp = await client.request(
+                method, f"{base}{path}", json=json_body, params=params
+            )
             if resp.status_code >= 400:
-                raise ValueError(resp.text)
+                detail = resp.text
+                try:
+                    detail = resp.json().get("detail", detail)
+                except Exception:
+                    pass
+                if resp.status_code == 404:
+                    raise KeyError(str(detail))
+                if resp.status_code == 409:
+                    raise OSError(str(detail))
+                raise ValueError(str(detail))
             return resp.json()
 
     # ------------------------------------------------------------------
@@ -449,18 +668,7 @@ class SimulatorManager:
     # ------------------------------------------------------------------
     async def list_devices(self) -> list[DeviceSummary]:
         if self.sim_mode == "hub":
-            out: list[DeviceSummary] = []
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                for base_url in app_cfg.SIM_HUB_AGENTS:
-                    try:
-                        resp = await client.get(f"{base_url}/api/devices")
-                        if resp.status_code == 200:
-                            for d in resp.json():
-                                self.remote_agent_urls[d["id"]] = base_url
-                                out.append(DeviceSummary(**d))
-                    except Exception:
-                        pass
-            return out
+            return await self._discover_remote_agents()
         return [d.to_summary() for d in self.local_devices.values()]
 
     async def get_device_detail(self, device_id: str) -> DeviceDetail:
@@ -478,11 +686,27 @@ class SimulatorManager:
     async def create_device(
         self, req: CreateDeviceRequest, persist: bool = True
     ) -> DeviceDetail:
+        if self.sim_mode == "hub":
+            raise ValueError(
+                "Dynamic device creation is only supported in standalone mode; "
+                "in Docker hub mode, add or remove device containers via docker-compose.yml."
+            )
         if req.id in self.local_devices:
             raise ValueError(f"Device '{req.id}' already exists")
         prof = self.profiles.get(req.profile)
         if prof is None:
             raise ValueError(f"Profile '{req.profile}' not found")
+
+        # Reject duplicate UDP port before constructing/binding
+        for existing in self.local_devices.values():
+            if existing.port == req.port and (
+                existing.bind_ip == req.bind_ip
+                or existing.bind_ip == "0.0.0.0"
+                or req.bind_ip == "0.0.0.0"
+            ):
+                raise OSError(
+                    f"UDP port {req.port} is already assigned to device '{existing.id}'"
+                )
 
         store = prof.build_oid_store()
         # Keep sysName aligned with device id/name if default
@@ -491,7 +715,7 @@ class SimulatorManager:
             sys_name.value = f"{req.id}.corp.local"
             sys_name.baseline_value = sys_name.value
 
-        engine_id = make_engine_id_hex(req.id)
+        engine_id = req.engine_id or make_engine_id_hex(req.id)
         agent = SnmpDeviceAgent(
             device_id=req.id,
             device_name=req.name,
@@ -522,29 +746,97 @@ class SimulatorManager:
             scenarios={s.id: copy.deepcopy(s) for s in prof.scenarios},
             traps={t.id: copy.deepcopy(t) for t in prof.traps},
             thresholds={r.id: copy.deepcopy(r) for r in prof.thresholds},
+            auto_start=req.auto_start,
         )
-        self.local_devices[req.id] = dev
-        self._register_device_with_trap_receiver(dev)
 
+        # Bind UDP socket BEFORE registering in local_devices so bind failures leave no zombie device
         if req.auto_start:
             await dev.agent.start()
+
+        self.local_devices[req.id] = dev
+        self._register_device_with_trap_receiver(dev)
 
         if persist:
             self._save_devices_config()
         self._publish_event("device_updated", dev.to_summary().model_dump())
         return dev.to_detail()
 
+    async def update_device(
+        self, device_id: str, req: DeviceUpdateRequest
+    ) -> DeviceDetail:
+        if self.sim_mode == "hub":
+            data = await self._hub_proxy(
+                device_id,
+                "PATCH",
+                f"/api/devices/{device_id}",
+                req.model_dump(exclude_none=True),
+            )
+            detail = DeviceDetail(**data)
+            self._publish_event("device_updated", DeviceSummary(**detail.model_dump()).model_dump())
+            return detail
+
+        dev = self._require_local(device_id)
+        new_name = req.name.strip() if req.name is not None else dev.name
+        if not new_name:
+            raise ValueError("Device name cannot be empty")
+        new_bind_ip = req.bind_ip.strip() if req.bind_ip is not None else dev.bind_ip
+        new_display_ip = req.display_ip.strip() if req.display_ip is not None else dev.display_ip
+        new_port = req.port if req.port is not None else dev.port
+
+        if self.sim_mode == "agent" and (new_bind_ip != dev.bind_ip or new_port != dev.port):
+            raise ValueError(
+                "Cannot change bind_ip or UDP port in Docker agent mode; "
+                "container listening endpoints are managed via docker-compose.yml."
+            )
+
+        # Check port conflicts against other devices
+        for other in self.local_devices.values():
+            if other.id == dev.id:
+                continue
+            if other.port == new_port and (
+                other.bind_ip == new_bind_ip
+                or other.bind_ip == "0.0.0.0"
+                or new_bind_ip == "0.0.0.0"
+            ):
+                raise OSError(
+                    f"UDP port {new_port} is already assigned to device '{other.id}'"
+                )
+
+        await dev.agent.reconfigure_endpoint(
+            bind_ip=new_bind_ip,
+            port=new_port,
+            device_name=new_name,
+        )
+        dev.name = new_name
+        dev.bind_ip = new_bind_ip
+        dev.display_ip = new_display_ip
+        dev.port = new_port
+        if req.auto_start is not None:
+            dev.auto_start = req.auto_start
+
+        self._save_devices_config()
+        self._publish_event("device_updated", dev.to_summary().model_dump())
+        return dev.to_detail()
+
     async def delete_device(self, device_id: str) -> None:
+        if self.sim_mode == "hub":
+            raise ValueError(
+                "Dynamic device deletion is only supported in standalone mode; "
+                "in Docker hub mode, manage device containers via docker-compose.yml."
+            )
         dev = self._require_local(device_id)
         self._cancel_all_scenario_automations(dev)
         await dev.agent.stop()
         del self.local_devices[device_id]
+        self._sync_trap_receiver_credentials()
         self._save_devices_config()
         self._publish_event("device_deleted", {"id": device_id})
 
     async def start_device(self, device_id: str) -> DeviceSummary:
         if self.sim_mode == "hub":
-            return DeviceSummary(**(await self._hub_proxy(device_id, "POST", f"/api/devices/{device_id}/start")))
+            summary = DeviceSummary(**(await self._hub_proxy(device_id, "POST", f"/api/devices/{device_id}/start")))
+            self._publish_event("device_updated", summary.model_dump())
+            return summary
         dev = self._require_local(device_id)
         await dev.agent.start()
         summary = dev.to_summary()
@@ -553,7 +845,9 @@ class SimulatorManager:
 
     async def stop_device(self, device_id: str) -> DeviceSummary:
         if self.sim_mode == "hub":
-            return DeviceSummary(**(await self._hub_proxy(device_id, "POST", f"/api/devices/{device_id}/stop")))
+            summary = DeviceSummary(**(await self._hub_proxy(device_id, "POST", f"/api/devices/{device_id}/stop")))
+            self._publish_event("device_updated", summary.model_dump())
+            return summary
         dev = self._require_local(device_id)
         await dev.agent.stop()
         summary = dev.to_summary()
@@ -564,13 +858,50 @@ class SimulatorManager:
         self, device_id: str, req: DeviceCredentialsUpdate
     ) -> DeviceSummary:
         if self.sim_mode == "hub":
-            return DeviceSummary(
+            summary = DeviceSummary(
                 **(await self._hub_proxy(device_id, "PUT", f"/api/devices/{device_id}/credentials", req.model_dump()))
             )
+            await self._discover_remote_agents()
+            self._publish_event("device_updated", summary.model_dump())
+            return summary
         dev = self._require_local(device_id)
+
+        # Preserve existing stored secrets when callers submit the redacted mask placeholder
+        resolved_v2 = req.snmp_v2
+        if resolved_v2 is not None and is_masked_secret(resolved_v2.write_community):
+            resolved_v2 = resolved_v2.model_copy(
+                update={"write_community": dev.agent.snmp_v2.write_community}
+            )
+
+        resolved_v3: Optional[list[SnmpV3User]] = None
+        if req.snmp_v3_users is not None:
+            existing_by_name = {u.username: u for u in dev.agent.snmp_v3_users}
+            resolved_v3 = []
+            for u in req.snmp_v3_users:
+                prev = existing_by_name.get(u.username)
+                auth_key = u.auth_key
+                priv_key = u.priv_key
+                if is_masked_secret(auth_key):
+                    if prev is not None:
+                        auth_key = prev.auth_key
+                    elif u.auth_protocol != "NONE":
+                        raise ValueError(
+                            f"New SNMPv3 user '{u.username}' requires a valid auth_key"
+                        )
+                if is_masked_secret(priv_key):
+                    if prev is not None:
+                        priv_key = prev.priv_key
+                    elif u.priv_protocol != "NONE":
+                        raise ValueError(
+                            f"New SNMPv3 user '{u.username}' requires a valid priv_key"
+                        )
+                resolved_v3.append(
+                    u.model_copy(update={"auth_key": auth_key, "priv_key": priv_key})
+                )
+
         await dev.agent.reload_credentials(
-            snmp_v2=req.snmp_v2,
-            snmp_v3_users=req.snmp_v3_users,
+            snmp_v2=resolved_v2,
+            snmp_v3_users=resolved_v3,
             engine_id=req.engine_id,
         )
         logger.info(
@@ -580,11 +911,71 @@ class SimulatorManager:
             len(dev.agent.snmp_v3_users),
             dev.agent.engine_id,
         )
-        self._register_device_with_trap_receiver(dev)
+        self._sync_trap_receiver_credentials()
         self._save_devices_config()
         summary = dev.to_summary()
         self._publish_event("device_updated", summary.model_dump())
         return summary
+
+    async def get_poll_logs(
+        self, device_id: str = "", status: str = "", limit: int = 200
+    ) -> list[PollEvent]:
+        if self.sim_mode == "hub":
+            if not self.hub_agents:
+                return []
+            params: dict[str, Any] = {"limit": limit}
+            if device_id:
+                params["device_id"] = device_id
+            if status:
+                params["status"] = status
+
+            async def _fetch_polls(client: httpx.AsyncClient, base_url: str) -> list[PollEvent]:
+                try:
+                    resp = await client.get(f"{base_url.rstrip('/')}/api/devices/logs/polls", params=params)
+                    if resp.status_code == 200:
+                        return [PollEvent(**item) for item in resp.json()]
+                except Exception:
+                    pass
+                return []
+
+            async with self._make_hub_client(timeout=4.0) as client:
+                batches = await asyncio.gather(
+                    *(_fetch_polls(client, u) for u in self.hub_agents)
+                )
+            merged: list[PollEvent] = []
+            for batch in batches:
+                merged.extend(batch)
+            merged.sort(key=lambda e: e.timestamp, reverse=True)
+            return merged[:limit]
+
+        logs = list(self.poll_logs)
+        if device_id:
+            logs = [e for e in logs if e.device_id == device_id]
+        if status:
+            logs = [e for e in logs if e.status == status]
+        return logs[:limit]
+
+    async def clear_poll_logs(self) -> None:
+        self.poll_logs.clear()
+        if self.sim_mode == "hub" and self.hub_agents:
+            async def _clear_one(client: httpx.AsyncClient, base_url: str) -> None:
+                try:
+                    await client.delete(f"{base_url.rstrip('/')}/api/devices/logs/polls")
+                except Exception:
+                    pass
+
+            async with self._make_hub_client(timeout=4.0) as client:
+                await asyncio.gather(*(_clear_one(client, u) for u in self.hub_agents))
+
+    async def tail_agent_log(
+        self, agent_id: str, file: str = "snmp_traffic", lines: int = 200
+    ) -> dict[str, Any]:
+        return await self._hub_proxy(
+            agent_id,
+            "GET",
+            "/api/logs/tail",
+            params={"file": file, "lines": lines},
+        )
 
     async def update_chaos(self, device_id: str, req: DeviceChaosUpdate) -> DeviceDetail:
         if self.sim_mode == "hub":
@@ -926,12 +1317,17 @@ class SimulatorManager:
         self, device_id: str, scenario_id: str, req: ScenarioTriggerRequest
     ) -> dict[str, Any]:
         if self.sim_mode == "hub":
-            return await self._hub_proxy(
+            res = await self._hub_proxy(
                 device_id,
                 "POST",
                 f"/api/devices/{device_id}/scenarios/{scenario_id}/trigger",
                 req.model_dump(),
             )
+            for t in res.get("traps_sent", []):
+                entry = TrapLogEntry(**t)
+                self.trap_logs.appendleft(entry)
+                self._publish_event("trap", entry.model_dump())
+            return res
         dev = self._require_local(device_id)
         sc = dev.scenarios.get(scenario_id)
         if sc is None:
@@ -1010,12 +1406,17 @@ class SimulatorManager:
         self, device_id: str, scenario_id: str, req: ScenarioTriggerRequest
     ) -> dict[str, Any]:
         if self.sim_mode == "hub":
-            return await self._hub_proxy(
+            res = await self._hub_proxy(
                 device_id,
                 "POST",
                 f"/api/devices/{device_id}/scenarios/{scenario_id}/recover",
                 req.model_dump(),
             )
+            for t in res.get("traps_sent", []):
+                entry = TrapLogEntry(**t)
+                self.trap_logs.appendleft(entry)
+                self._publish_event("trap", entry.model_dump())
+            return res
         dev = self._require_local(device_id)
         sc = dev.scenarios.get(scenario_id)
         if sc is None:
@@ -1220,33 +1621,59 @@ class SimulatorManager:
     # ------------------------------------------------------------------
     # Traps & Destinations
     # ------------------------------------------------------------------
-    def list_destinations(self) -> list[TrapDestination]:
+    def list_destinations(self, redact_secrets: bool = True) -> list[TrapDestination]:
+        if redact_secrets:
+            return [d.redacted() for d in self.trap_destinations.values()]
         return list(self.trap_destinations.values())
 
     def upsert_destination(self, dest: TrapDestination) -> TrapDestination:
-        self.trap_destinations[dest.id] = dest
-        self._save_trap_destinations()
-        if self.trap_receiver.running:
-            if dest.community:
-                self.trap_receiver.register_community(dest.community)
-            if dest.version == "v3":
-                self.trap_receiver.register_v3_user(
-                    SnmpV3User(
-                        username=dest.v3_username,
-                        auth_protocol=dest.v3_auth_protocol,
-                        auth_key=dest.v3_auth_key,
-                        priv_protocol=dest.v3_priv_protocol,
-                        priv_key=dest.v3_priv_key,
-                    ),
-                    None,
-                )
-        return dest
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            current = (
+                self._read_trap_destinations_unlocked()
+                if cfg_file.exists()
+                else dict(self.trap_destinations)
+            )
+            existing = current.get(dest.id)
+            auth_key = dest.v3_auth_key
+            priv_key = dest.v3_priv_key
+            if is_masked_secret(auth_key):
+                if existing is not None:
+                    auth_key = existing.v3_auth_key
+                elif dest.version == "v3" and dest.v3_auth_protocol != "NONE":
+                    raise ValueError("New SNMPv3 trap destination requires a valid v3_auth_key")
+            if is_masked_secret(priv_key):
+                if existing is not None:
+                    priv_key = existing.v3_priv_key
+                elif dest.version == "v3" and dest.v3_priv_protocol != "NONE":
+                    raise ValueError("New SNMPv3 trap destination requires a valid v3_priv_key")
+
+            stored = dest.model_copy(update={"v3_auth_key": auth_key, "v3_priv_key": priv_key})
+            current[stored.id] = stored
+            payload = {"destinations": [d.model_dump() for d in current.values()]}
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            self.trap_destinations = current
+
+        self._sync_trap_receiver_credentials()
+        return stored.redacted()
 
     def delete_destination(self, dest_id: str) -> bool:
-        if dest_id not in self.trap_destinations:
-            return False
-        del self.trap_destinations[dest_id]
-        self._save_trap_destinations()
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            current = (
+                self._read_trap_destinations_unlocked()
+                if cfg_file.exists()
+                else dict(self.trap_destinations)
+            )
+            if dest_id not in current:
+                self.trap_destinations = current
+                return False
+            del current[dest_id]
+            payload = {"destinations": [d.model_dump() for d in current.values()]}
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            self.trap_destinations = current
+
+        self._sync_trap_receiver_credentials()
         return True
 
     async def list_device_trap_templates(self, device_id: str) -> list[TrapTemplate]:
@@ -1257,8 +1684,15 @@ class SimulatorManager:
         return list(dev.traps.values())
 
     def _resolve_destinations(
-        self, destination_ids: Optional[list[str]]
+        self,
+        destination_ids: Optional[list[str]],
+        resolved_destinations: Optional[list[TrapDestination]] = None,
     ) -> list[TrapDestination]:
+        if resolved_destinations is not None:
+            return list(resolved_destinations)
+        if self.sim_mode == "agent":
+            # Reload shared trap_destinations.yaml so agent containers pick up hub edits
+            self._load_trap_destinations()
         if destination_ids:
             return [
                 self.trap_destinations[did]
@@ -1268,13 +1702,27 @@ class SimulatorManager:
         return [d for d in self.trap_destinations.values() if d.enabled]
 
     async def send_template_trap(self, req: TrapSendRequest) -> list[TrapLogEntry]:
+        if self.sim_mode == "hub":
+            dests = self._resolve_destinations(req.destination_ids, req.resolved_destinations)
+            if not dests:
+                return []
+            forward = req.model_copy(update={"resolved_destinations": dests})
+            raw = await self._hub_proxy(
+                req.device_id, "POST", "/api/traps/send", forward.model_dump()
+            )
+            logs = [TrapLogEntry(**item) for item in raw]
+            for entry in logs:
+                self.trap_logs.appendleft(entry)
+                self._publish_event("trap", entry.model_dump())
+            return logs
+
         dev = self._require_local(req.device_id)
         tpl = dev.traps.get(req.template_id)
         if tpl is None:
             raise KeyError(
                 f"Trap template '{req.template_id}' not found on {req.device_id}"
             )
-        dests = self._resolve_destinations(req.destination_ids)
+        dests = self._resolve_destinations(req.destination_ids, req.resolved_destinations)
         if not dests:
             return []
 
@@ -1301,8 +1749,22 @@ class SimulatorManager:
         return logs
 
     async def send_custom_trap(self, req: CustomTrapRequest) -> list[TrapLogEntry]:
+        if self.sim_mode == "hub":
+            dests = self._resolve_destinations(req.destination_ids, req.resolved_destinations)
+            if not dests:
+                return []
+            forward = req.model_copy(update={"resolved_destinations": dests})
+            raw = await self._hub_proxy(
+                req.device_id, "POST", "/api/traps/send/custom", forward.model_dump()
+            )
+            logs = [TrapLogEntry(**item) for item in raw]
+            for entry in logs:
+                self.trap_logs.appendleft(entry)
+                self._publish_event("trap", entry.model_dump())
+            return logs
+
         dev = self._require_local(req.device_id)
-        dests = self._resolve_destinations(req.destination_ids)
+        dests = self._resolve_destinations(req.destination_ids, req.resolved_destinations)
         if not dests:
             return []
 
@@ -1393,13 +1855,93 @@ class SimulatorManager:
             raise KeyError(f"Profile '{profile_id}' not found")
         return prof.raw_yaml
 
-    def save_profile(self, profile_id: str, yaml_text: str) -> dict[str, Any]:
+    def _apply_profile_to_device(self, dev: SimulatedDevice, prof: LoadedProfile) -> None:
+        self._cancel_all_scenario_automations(dev)
+        new_store = prof.build_oid_store()
+        sys_name = new_store.get_entry("1.3.6.1.2.1.1.5.0")
+        if sys_name is not None:
+            sys_name.value = f"{dev.id}.corp.local"
+            sys_name.baseline_value = sys_name.value
+        dev.vendor = prof.vendor
+        dev.device_type = prof.device_type
+        dev.platform = prof.platform
+        dev.description = prof.description
+        dev.sys_object_id = prof.sys_object_id
+        dev.store = new_store
+        dev.agent.store = new_store
+        dev.headline_metrics = copy.deepcopy(prof.headline_metrics)
+        dev.controls = copy.deepcopy(prof.controls)
+        dev.scenarios = {s.id: copy.deepcopy(s) for s in prof.scenarios}
+        dev.traps = {t.id: copy.deepcopy(t) for t in prof.traps}
+        dev.thresholds = {r.id: copy.deepcopy(r) for r in prof.thresholds}
+        dev.active_scenarios.clear()
+
+    async def reload_profile_devices(self, profile_id: str) -> list[str]:
+        if self.sim_mode == "hub":
+            reloaded: list[str] = []
+            async def _reload_agent(client: httpx.AsyncClient, base_url: str) -> list[str]:
+                try:
+                    resp = await client.post(f"{base_url.rstrip('/')}/api/profiles/{profile_id}/reload")
+                    if resp.status_code == 200:
+                        return list(resp.json().get("reloaded_devices", []))
+                except Exception:
+                    pass
+                return []
+
+            async with self._make_hub_client(timeout=10.0) as client:
+                batches = await asyncio.gather(
+                    *(_reload_agent(client, u) for u in self.hub_agents)
+                )
+            for b in batches:
+                reloaded.extend(b)
+            return reloaded
+
+        # Refresh profile from disk if present so agents pick up shared volume edits
+        self.profiles = load_all_profiles(self.profiles_dir)
+        prof = self.profiles.get(profile_id)
+        if prof is None:
+            raise KeyError(f"Profile '{profile_id}' not found")
+
+        reloaded_ids: list[str] = []
+        for dev in self.local_devices.values():
+            if dev.profile_id != profile_id:
+                continue
+            was_running = dev.agent.running
+            if was_running:
+                await dev.agent.stop()
+            self._apply_profile_to_device(dev, prof)
+            if was_running:
+                await dev.agent.start()
+            reloaded_ids.append(dev.id)
+            self._publish_event("device_updated", dev.to_summary().model_dump())
+        return reloaded_ids
+
+    async def save_profile(
+        self, profile_id: str, yaml_text: str, reload_devices: bool = False
+    ) -> dict[str, Any]:
         loaded = save_profile_yaml(self.profiles_dir, profile_id, yaml_text)
         self.profiles[loaded.profile_id] = loaded
+        reloaded: list[str] = []
+        if reload_devices:
+            reloaded = await self.reload_profile_devices(loaded.profile_id)
         return {
             "id": loaded.profile_id,
             "vendor": loaded.vendor,
             "device_type": loaded.device_type,
             "platform": loaded.platform,
             "oid_count": len(loaded.raw_oids),
+            "reloaded_devices": reloaded,
         }
+
+    async def delete_profile(self, profile_id: str) -> bool:
+        if profile_id not in self.profiles:
+            raise KeyError(f"Profile '{profile_id}' not found")
+        devices = await self.list_devices()
+        in_use = [d.id for d in devices if d.profile == profile_id]
+        if in_use:
+            raise ValueError(
+                f"Cannot delete profile '{profile_id}' while in use by device(s): {', '.join(in_use)}"
+            )
+        deleted = delete_profile_yaml(self.profiles_dir, profile_id)
+        self.profiles.pop(profile_id, None)
+        return deleted
