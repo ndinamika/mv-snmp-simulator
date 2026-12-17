@@ -1,10 +1,23 @@
-import React, { useEffect, useState } from "react";
-import { Copy, FileCode2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Copy,
+  FileCode2,
+  Info,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 import { api, type ProfileSummary } from "../api/client";
+import type { ConfirmDialogOptions } from "./ConfirmDialog";
 
 interface Props {
   onNotify: (msg: string) => void;
   onProfilesChanged?: () => void;
+  onRequestConfirm?: (opts: ConfirmDialogOptions, action: () => Promise<void>) => void;
 }
 
 const STARTER_PROFILE = (id: string) => `metadata:
@@ -42,51 +55,77 @@ oids:
     value: "${id}.corp.local"
 `;
 
-export const ProfileEditor: React.FC<Props> = ({ onNotify, onProfilesChanged }) => {
+export const ProfileEditor: React.FC<Props> = ({
+  onNotify,
+  onProfilesChanged,
+  onRequestConfirm,
+}) => {
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [yamlText, setYamlText] = useState("");
   const [savedYaml, setSavedYaml] = useState("");
+  const [yamlText, setYamlText] = useState("");
+  const [loadingYaml, setLoadingYaml] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadDevices, setReloadDevices] = useState(true);
-  const [newProfileId, setNewProfileId] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  // Create / clone profile bar
   const [showNewBar, setShowNewBar] = useState(false);
+  const [newProfileId, setNewProfileId] = useState("");
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
 
   const isDirty = yamlText !== savedYaml;
+  const lineCount = useMemo(() => Math.max(1, yamlText.split("\n").length), [yamlText]);
+  const selectedProfile = useMemo(
+    () => profiles.find((p) => p.id === selectedId) ?? null,
+    [profiles, selectedId]
+  );
 
-  const load = async (selectId?: string) => {
+  const loadProfiles = useCallback(async (selectId?: string) => {
     const list = await api.listProfiles();
     setProfiles(list);
     if (selectId) {
       setSelectedId(selectId);
-    } else if (!selectedId && list.length > 0) {
-      setSelectedId(list[0].id);
+    } else {
+      setSelectedId((cur) => cur || list[0]?.id || "");
     }
-  };
-
-  useEffect(() => {
-    load();
   }, []);
 
   useEffect(() => {
+    loadProfiles();
+  }, [loadProfiles]);
+
+  useEffect(() => {
     if (!selectedId) return;
-    api.getProfileYaml(selectedId).then((res) => {
-      setYamlText(res.yaml_content);
-      setSavedYaml(res.yaml_content);
-    });
+    let cancelled = false;
+    setLoadingYaml(true);
+    setValidationError(null);
+    api
+      .getProfileYaml(selectedId)
+      .then((res) => {
+        if (cancelled) return;
+        setSavedYaml(res.yaml_content);
+        setYamlText(res.yaml_content);
+        if (textareaRef.current) textareaRef.current.scrollTop = 0;
+        if (gutterRef.current) gutterRef.current.scrollTop = 0;
+      })
+      .catch((e) => {
+        if (!cancelled) setValidationError((e as Error).message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingYaml(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
-  const handleSelectProfile = (id: string) => {
-    if (id === selectedId) return;
-    if (isDirty && !confirm("You have unsaved YAML edits. Discard changes and switch profiles?")) {
-      return;
-    }
-    setSelectedId(id);
-  };
-
-  const handleSave = async () => {
-    if (!selectedId) return;
+  const handleSave = useCallback(async () => {
+    if (!selectedId || saving) return;
     setSaving(true);
+    setValidationError(null);
     try {
       const res = await api.saveProfileYaml(selectedId, yamlText, reloadDevices);
       setSavedYaml(yamlText);
@@ -96,45 +135,88 @@ export const ProfileEditor: React.FC<Props> = ({ onNotify, onProfilesChanged }) 
           ? `Saved '${selectedId}' & hot-reloaded ${reloadedCount} device(s)`
           : `Saved YAML profile '${selectedId}'`
       );
-      await load();
+      await loadProfiles();
       onProfilesChanged?.();
     } catch (e) {
-      onNotify(`YAML validation error: ${(e as Error).message}`);
+      const msg = (e as Error).message;
+      setValidationError(msg);
+      onNotify(`YAML validation error: ${msg}`);
     } finally {
       setSaving(false);
+    }
+  }, [selectedId, saving, yamlText, reloadDevices, onNotify, loadProfiles, onProfilesChanged]);
+
+  // Global Ctrl+S / Cmd+S shortcut while ProfileEditor is mounted
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (isDirty) {
+          handleSave();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleSave, isDirty]);
+
+  const handleSelectProfile = (nextId: string) => {
+    if (nextId === selectedId) return;
+    if (!isDirty) {
+      setSelectedId(nextId);
+      return;
+    }
+    if (onRequestConfirm) {
+      onRequestConfirm(
+        {
+          title: `Discard unsaved changes to "${selectedId}.yaml"?`,
+          description:
+            "You have unsaved YAML edits. Switching profiles now will discard your changes.",
+          confirmLabel: "Discard & Switch",
+          variant: "warning",
+        },
+        async () => {
+          setSelectedId(nextId);
+        }
+      );
+    } else {
+      setSelectedId(nextId);
     }
   };
 
   const handleCreateOrClone = async (cloneCurrent: boolean) => {
     const slug = newProfileId.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(slug)) {
-      onNotify("Profile ID must use only letters, digits, '_' or '-'");
+      onNotify("Error: Profile ID must use only letters, digits, '_' or '-'");
       return;
     }
-    const content = cloneCurrent && yamlText
-      ? yamlText.replace(/^(\s*profile:\s*).+$/m, `$1${slug}`)
-      : STARTER_PROFILE(slug);
+    const content =
+      cloneCurrent && yamlText
+        ? yamlText.replace(/^(\s*profile:\s*).+$/m, `$1${slug}`)
+        : STARTER_PROFILE(slug);
     setSaving(true);
+    setValidationError(null);
     try {
       await api.saveProfileYaml(slug, content, false);
       setNewProfileId("");
       setShowNewBar(false);
-      await load(slug);
+      await loadProfiles(slug);
       setYamlText(content);
       setSavedYaml(content);
       onProfilesChanged?.();
       onNotify(`Created profile '${slug}'`);
     } catch (e) {
-      onNotify(`Profile create failed: ${(e as Error).message}`);
+      const msg = (e as Error).message;
+      setValidationError(msg);
+      onNotify(`Profile create failed: ${msg}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!selectedId) return;
-    if (!confirm(`Delete YAML profile '${selectedId}'?`)) return;
-    try {
+    const doDelete = async () => {
       await api.deleteProfile(selectedId);
       onNotify(`Deleted profile '${selectedId}'`);
       const list = await api.listProfiles();
@@ -146,122 +228,252 @@ export const ProfileEditor: React.FC<Props> = ({ onNotify, onProfilesChanged }) 
         setSavedYaml("");
       }
       onProfilesChanged?.();
-    } catch (e) {
-      onNotify(`Delete failed: ${(e as Error).message}`);
+    };
+    if (onRequestConfirm) {
+      onRequestConfirm(
+        {
+          title: `Delete YAML profile "${selectedId}.yaml"?`,
+          description:
+            "This permanently removes the profile file from disk. Existing devices referencing it cannot be reloaded from it.",
+          confirmLabel: "Delete Profile",
+          variant: "danger",
+        },
+        doDelete
+      );
+    } else {
+      doDelete();
+    }
+  };
+
+  const handleKeyDownTextarea = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const next = `${yamlText.slice(0, start)}  ${yamlText.slice(end)}`;
+      setYamlText(next);
+      requestAnimationFrame(() => {
+        el.selectionStart = el.selectionEnd = start + 2;
+      });
+    }
+  };
+
+  const syncGutterScroll = () => {
+    if (textareaRef.current && gutterRef.current) {
+      gutterRef.current.scrollTop = textareaRef.current.scrollTop;
     }
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-      <div className="space-y-2">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      {/* Left: Profile List + New/Clone Creator */}
+      <div className="lg:col-span-3 space-y-2">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Vendor YAML Profiles
+            Vendor YAML Profiles ({profiles.length})
           </h3>
           <button
+            type="button"
             onClick={() => setShowNewBar((v) => !v)}
-            className="flex items-center gap-1 rounded bg-sky-600/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-600/30"
+            className="inline-flex items-center gap-1 rounded-md bg-sky-600/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-600/30 transition"
           >
-            <Plus className="w-3 h-3" /> New
+            {showNewBar ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+            {showNewBar ? "Close" : "New"}
           </button>
         </div>
 
         {showNewBar && (
-          <div className="rounded-xl border border-sky-500/40 bg-[#111827] p-3 space-y-2 text-xs">
+          <div className="rounded-xl border border-sky-500/40 bg-noc-surface p-3 space-y-2 text-xs">
             <input
               value={newProfileId}
               onChange={(e) => setNewProfileId(e.target.value)}
               placeholder="new_profile_id"
-              className="w-full rounded border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 font-mono text-slate-100"
+              className="w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100 placeholder:text-slate-500"
             />
             <div className="flex gap-1.5">
               <button
+                type="button"
                 onClick={() => handleCreateOrClone(false)}
                 disabled={saving}
-                className="flex-1 rounded bg-sky-600 px-2 py-1 font-semibold text-white hover:bg-sky-500"
+                className="flex-1 rounded-lg bg-sky-600 px-2 py-1.5 font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
               >
                 Blank
               </button>
               <button
+                type="button"
                 onClick={() => handleCreateOrClone(true)}
                 disabled={saving || !selectedId}
-                className="flex-1 flex items-center justify-center gap-1 rounded bg-slate-800 border border-slate-700 px-2 py-1 text-slate-200 hover:bg-slate-700"
+                className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-noc-inset border border-noc-borderStrong px-2 py-1.5 text-slate-200 hover:bg-noc-elevated disabled:opacity-50"
               >
-                <Copy className="w-3 h-3" /> Clone Current
+                <Copy className="w-3 h-3" /> Clone
               </button>
             </div>
           </div>
         )}
 
-        {profiles.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => handleSelectProfile(p.id)}
-            className={`w-full text-left rounded-xl border p-3 transition ${
-              selectedId === p.id
-                ? "border-sky-500/60 bg-sky-950/25"
-                : "border-[#233047] bg-[#111827] hover:border-slate-600"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-100">{p.id}</span>
-              <span className="text-[10px] rounded bg-slate-800 px-1.5 py-0.5 text-sky-300">
-                {p.vendor}
-              </span>
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5">{p.device_type}</div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {p.oid_count} OIDs · {p.scenario_count} scenarios · {p.trap_count} traps
-            </div>
-          </button>
-        ))}
+        {profiles.map((p) => {
+          const active = selectedId === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => handleSelectProfile(p.id)}
+              className={`w-full text-left rounded-xl border p-3 transition ${
+                active
+                  ? "border-sky-500/60 bg-sky-950/25"
+                  : "border-noc-border bg-noc-surface hover:border-noc-borderStrong"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-100 truncate flex items-center gap-1.5">
+                  {p.id}
+                  {active && isDirty && (
+                    <span
+                      title="Unsaved changes"
+                      className="h-2 w-2 rounded-full bg-amber-400 shrink-0"
+                    />
+                  )}
+                </span>
+                <span className="shrink-0 text-[10px] rounded bg-slate-800 px-1.5 py-0.5 text-sky-300 font-medium">
+                  {p.vendor}
+                </span>
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">{p.device_type}</div>
+              <div className="text-[11px] font-mono text-slate-500 mt-1 tabular-nums">
+                {p.oid_count} OIDs · {p.scenario_count} scen · {p.trap_count} traps
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="lg:col-span-3 rounded-xl border border-[#233047] bg-[#111827] p-4 flex flex-col space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-            <FileCode2 className="w-4 h-4 text-sky-400" />
-            profiles/{selectedId}.yaml
-            {isDirty && (
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                Unsaved
-              </span>
+      {/* Right: YAML Editor Workspace */}
+      <div className="lg:col-span-9 rounded-xl border border-noc-border bg-noc-surface p-4 flex flex-col space-y-3">
+        {/* Editor Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-100">
+              <FileCode2 className="w-4 h-4 text-sky-400 shrink-0" />
+              <span className="font-mono">profiles/{selectedId}.yaml</span>
+              {isDirty && (
+                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Unsaved changes
+                </span>
+              )}
+            </div>
+            {selectedProfile && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400">
+                <span>{selectedProfile.platform}</span>
+                <span className="font-mono text-slate-500">
+                  sysObjectID: .{selectedProfile.sys_object_id}
+                </span>
+                <span className="font-mono text-slate-500 tabular-nums">{lineCount} lines</span>
+              </div>
             )}
           </div>
+
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-slate-400">
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1">
               <input
                 type="checkbox"
                 checked={reloadDevices}
                 onChange={(e) => setReloadDevices(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-800 text-sky-500"
               />
-              <RefreshCw className="w-3 h-3" /> Hot-reload matching devices
+              <RefreshCw className="w-3 h-3 text-sky-400" />
+              Hot-reload devices
             </label>
+            {isDirty && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setYamlText(savedYaml);
+                  setValidationError(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Revert
+              </button>
+            )}
             <button
+              type="button"
               onClick={handleDelete}
               disabled={!selectedId}
-              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:text-rose-400 disabled:opacity-40"
               title="Delete Profile"
+              className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400 transition disabled:opacity-40"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
             <button
+              type="button"
               onClick={handleSave}
-              disabled={saving || !selectedId}
-              className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              disabled={saving || !isDirty || loadingYaml || !selectedId}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
-              {saving ? "Validating & Saving..." : "Save Profile YAML"}
+              {saving ? "Validating & Saving..." : "Save YAML (Ctrl+S)"}
             </button>
           </div>
         </div>
 
-        <textarea
-          value={yamlText}
-          onChange={(e) => setYamlText(e.target.value)}
-          spellCheck={false}
-          className="h-[600px] w-full rounded-lg border border-[#1f2c44] bg-[#080c14] p-3 font-mono text-xs text-slate-200 leading-relaxed focus:border-sky-500 focus:outline-none"
-        />
+        {/* Inline Validation Error Banner */}
+        {validationError && (
+          <div className="flex items-start justify-between gap-2.5 rounded-lg border border-rose-500/45 bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="font-semibold text-rose-300">YAML Validation Error</div>
+                <pre className="mt-0.5 font-mono text-[11px] whitespace-pre-wrap break-words text-rose-200/90">
+                  {validationError}
+                </pre>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setValidationError(null)}
+              aria-label="Dismiss validation error"
+              className="rounded p-0.5 text-rose-300/70 hover:text-white shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Synchronized Line-Numbered YAML Editor */}
+        <div className="relative flex h-[calc(100vh-16rem)] min-h-[460px] rounded-lg border border-noc-border bg-noc-code overflow-hidden focus-within:border-sky-500/70">
+          <div
+            ref={gutterRef}
+            aria-hidden="true"
+            className="select-none overflow-hidden border-r border-noc-border/80 bg-noc-sidebar/80 px-2.5 py-3 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums shrink-0"
+          >
+            {Array.from({ length: lineCount }, (_, i) => (
+              <div key={i}>{i + 1}</div>
+            ))}
+          </div>
+          <textarea
+            ref={textareaRef}
+            aria-label={`YAML editor for ${selectedId}`}
+            value={yamlText}
+            disabled={loadingYaml}
+            onChange={(e) => setYamlText(e.target.value)}
+            onKeyDown={handleKeyDownTextarea}
+            onScroll={syncGutterScroll}
+            spellCheck={false}
+            wrap="off"
+            className="flex-1 h-full resize-none bg-transparent p-3 font-mono text-xs leading-6 text-slate-200 focus:outline-none focus-visible:ring-0 overflow-auto"
+          />
+        </div>
+
+        {/* Helpful Footer Hint */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span className="inline-flex items-center gap-1.5">
+            <Info className="w-3.5 h-3.5 text-slate-500" />
+            Enable &quot;Hot-reload devices&quot; to apply saved profile updates immediately to running devices.
+          </span>
+          <span className="font-mono">Tab: 2 spaces · Ctrl/Cmd+S: Save</span>
+        </div>
       </div>
     </div>
   );

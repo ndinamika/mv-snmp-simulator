@@ -486,24 +486,37 @@ export const api = {
     ),
 };
 
-export interface WsHandle {
+export type WsStatus = "connecting" | "connected" | "reconnecting" | "offline";
+
+export interface WsConnectionHandle {
   close: () => void;
+  reconnect: () => void;
 }
 
 export function connectWs(
   onMessage: (msg: { type: string; data?: unknown }) => void,
   opts?: {
-    onStatusChange?: (connected: boolean) => void;
+    onStatusChange?: (status: WsStatus) => void;
     onAuthError?: () => void;
   }
-): WsHandle {
+): WsConnectionHandle {
   let closed = false;
   let retryDelayMs = 1000;
   let socket: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const open = () => {
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const open = (isRetry: boolean) => {
     if (closed) return;
+    clearTimer();
+    opts?.onStatusChange?.(isRetry ? "reconnecting" : "connecting");
+
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const token = getAdminToken();
     const qs = token ? `?token=${encodeURIComponent(token)}` : "";
@@ -511,11 +524,13 @@ export function connectWs(
     socket = ws;
 
     ws.onopen = () => {
+      if (socket !== ws) return;
       retryDelayMs = 1000;
-      opts?.onStatusChange?.(true);
+      opts?.onStatusChange?.("connected");
     };
 
     ws.onmessage = (ev) => {
+      if (socket !== ws) return;
       try {
         onMessage(JSON.parse(ev.data));
       } catch {
@@ -524,15 +539,21 @@ export function connectWs(
     };
 
     ws.onclose = (ev) => {
-      opts?.onStatusChange?.(false);
-      if (closed) return;
+      if (socket !== ws) return;
+      socket = null;
+      if (closed) {
+        opts?.onStatusChange?.("offline");
+        return;
+      }
       if (ev.code === 4401) {
+        opts?.onStatusChange?.("offline");
         opts?.onAuthError?.();
         return;
       }
+      opts?.onStatusChange?.("reconnecting");
       timer = setTimeout(() => {
         retryDelayMs = Math.min(retryDelayMs * 2, 15000);
-        open();
+        open(true);
       }, retryDelayMs);
     };
 
@@ -541,13 +562,29 @@ export function connectWs(
     };
   };
 
-  open();
+  open(false);
 
   return {
     close: () => {
       closed = true;
-      if (timer) clearTimeout(timer);
-      if (socket) socket.close();
+      clearTimer();
+      if (socket) {
+        const old = socket;
+        socket = null;
+        old.close();
+      }
+      opts?.onStatusChange?.("offline");
+    },
+    reconnect: () => {
+      if (closed) return;
+      clearTimer();
+      retryDelayMs = 1000;
+      if (socket) {
+        const old = socket;
+        socket = null;
+        old.close();
+      }
+      open(true);
     },
   };
 }

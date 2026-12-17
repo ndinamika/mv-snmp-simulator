@@ -1,0 +1,234 @@
+import React, { useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Copy,
+  Play,
+  Radio,
+  Square,
+  Terminal,
+} from "lucide-react";
+import type { DeviceSummary } from "../api/client";
+import { analyzeMetric, buildSnmpWalkCommand, copyToClipboard } from "../utils/snmpCli";
+import { DeviceIcon } from "./DeviceCard";
+
+interface Props {
+  devices: DeviceSummary[];
+  onSelect: (id: string) => void;
+  onToggleRun: (device: DeviceSummary) => void;
+  onNotify?: (msg: string) => void;
+}
+
+export const DeviceTable: React.FC<Props> = ({
+  devices,
+  onSelect,
+  onToggleRun,
+  onNotify,
+}) => {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopy = async (e: React.MouseEvent, key: string, text: string, label: string) => {
+    e.stopPropagation();
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedId(key);
+      onNotify?.(label);
+      setTimeout(() => setCopiedId((cur) => (cur === key ? null : cur)), 1500);
+    }
+  };
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-noc-border bg-noc-surface">
+      <table className="w-full text-left text-xs">
+        <thead className="border-b border-noc-border bg-noc-inset text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <tr>
+            <th className="px-3 py-2.5">Device</th>
+            <th className="px-2.5 py-2.5">Endpoint</th>
+            <th className="px-2.5 py-2.5">Live Metrics</th>
+            <th className="px-2.5 py-2.5">Traffic</th>
+            <th className="px-2.5 py-2.5">Health</th>
+            <th className="px-3 py-2.5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-noc-border/70">
+          {devices.map((d) => {
+            const hasFault = d.active_scenarios.length > 0;
+            const isUnreachable = d.reachable === false;
+            const hasBlackhole = Boolean(d.chaos?.blackhole);
+            const endpoint = `${d.display_ip}:${d.port}`;
+            return (
+              <tr
+                key={d.id}
+                onClick={() => {
+                  if (!isUnreachable) onSelect(d.id);
+                }}
+                className={`transition-colors ${
+                  isUnreachable
+                    ? "cursor-not-allowed bg-rose-950/15 opacity-80"
+                    : "cursor-pointer hover:bg-noc-elevated/80"
+                } ${hasFault ? "bg-amber-950/10" : ""}`}
+              >
+                <td className="px-3 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-[175px] max-w-[220px]">
+                    <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-noc-border bg-noc-inset text-slate-300">
+                      <DeviceIcon role={d.device_type} className="w-4 h-4" />
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-noc-surface ${
+                          d.running ? "bg-emerald-400" : "bg-slate-500"
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-100 truncate" title={d.name}>
+                        {d.name}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate" title={`${d.vendor} · ${d.device_type} — ${d.platform}`}>
+                        {d.vendor} · {d.device_type}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td className="px-2.5 py-2.5 whitespace-nowrap">
+                  <div className="flex flex-col items-start gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleCopy(e, `ep:${d.id}`, endpoint, `Copied endpoint ${endpoint}`)
+                      }
+                      title="Copy endpoint"
+                      className="inline-flex items-center gap-1 rounded border border-noc-border bg-noc-code px-1.5 py-0.5 font-mono text-[11px] text-sky-300 hover:border-sky-500/40"
+                    >
+                      {endpoint}
+                      {copiedId === `ep:${d.id}` ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-2.5 h-2.5 text-slate-500" />
+                      )}
+                    </button>
+                    <div className="flex gap-1 text-[10px] font-mono">
+                      {d.snmp_v2.enabled && (
+                        <span className="rounded bg-slate-800 px-1 text-slate-400">v2c</span>
+                      )}
+                      {d.snmp_v3_users.length > 0 && (
+                        <span className="rounded bg-indigo-500/15 px-1 text-indigo-300">v3</span>
+                      )}
+                    </div>
+                  </div>
+                </td>
+
+                <td className="px-2.5 py-2.5">
+                  <div className="grid grid-cols-2 gap-1 min-w-[240px] max-w-[330px]">
+                    {Object.entries(d.metrics).map(([k, m]) => {
+                      const sem = analyzeMetric(m.display);
+                      const cls =
+                        sem.tone === "critical"
+                          ? "border-rose-500/35 bg-rose-500/10 text-rose-300"
+                          : sem.tone === "warning"
+                          ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+                          : sem.tone === "healthy" && sem.hasStatusDot
+                          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                          : "border-noc-border bg-noc-inset text-slate-200";
+                      return (
+                        <span
+                          key={k}
+                          title={`${m.label}: ${m.display}`}
+                          className={`inline-flex items-center justify-between gap-1 rounded border px-1.5 py-0.5 text-[10px] font-mono tabular-nums min-w-0 ${cls}`}
+                        >
+                          <span className="font-sans text-slate-400 truncate">{m.label}</span>
+                          <span className="shrink-0 font-semibold">{m.display}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </td>
+
+                <td className="px-2.5 py-2.5 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-300">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="inline-flex items-center gap-1" title="SNMP Polls">
+                      <Activity className="w-3 h-3 text-sky-400" /> {d.poll_count}
+                    </span>
+                    <span className="inline-flex items-center gap-1" title="SNMP Traps">
+                      <Radio className="w-3 h-3 text-amber-400" /> {d.trap_count}
+                    </span>
+                  </div>
+                </td>
+
+                <td className="px-2.5 py-2.5 whitespace-nowrap">
+                  {isUnreachable ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/35 px-2 py-0.5 text-[11px] font-medium text-rose-300">
+                      <AlertTriangle className="w-3 h-3" /> Unreachable
+                    </span>
+                  ) : hasBlackhole ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                      BLACKHOLE
+                    </span>
+                  ) : hasFault ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                      <AlertTriangle className="w-3 h-3" />
+                      {d.active_scenarios.length} fault{d.active_scenarios.length > 1 ? "s" : ""}
+                    </span>
+                  ) : d.running ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Healthy
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-500">Stopped</span>
+                  )}
+                </td>
+
+                <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        handleCopy(
+                          e,
+                          `cli:${d.id}`,
+                          buildSnmpWalkCommand(d),
+                          `Copied snmpwalk command for ${d.name}`
+                        )
+                      }
+                      title="Copy snmpwalk CLI test command"
+                      className="rounded-lg border border-noc-border bg-noc-inset p-1.5 text-slate-400 hover:border-sky-500/40 hover:text-sky-300 transition"
+                    >
+                      {copiedId === `cli:${d.id}` ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Terminal className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleRun(d);
+                      }}
+                      title={d.running ? "Stop Agent" : "Start Agent"}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                        d.running
+                          ? "border-noc-borderStrong bg-noc-inset text-slate-300 hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-300"
+                          : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                      }`}
+                    >
+                      {d.running ? (
+                        <>
+                          <Square className="w-3 h-3 fill-current" /> Stop
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3 h-3 fill-current" /> Start
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};
