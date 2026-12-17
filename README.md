@@ -19,22 +19,55 @@ An interactive **SNMPv2c & SNMPv3 (USM authPriv)** simulator with a live Web Das
 - **SNMPv3**: User `snmpadmin`, Auth `SHA` (`AuthPass123!`), Priv `AES128` (`PrivPass123!`)
 - All credentials and EngineIDs can be modified live in the Web UI or `config/devices.yaml`.
 
-## Quick Start (Windows Local)
+## Supported Platforms & System Requirements
+
+Runs natively on **Windows**, **Linux**, and **macOS** (pure Python `asyncio` backend + static React build, no database required).
+
+### Hardware Specs
+
+| Mode | Minimum | Recommended | Typical Runtime Footprint |
+|---|---|---|---|
+| **Native (Windows / Linux)** — 6 default devices in 1 process | **1 vCPU**, **512 MB RAM**, **1 GB disk** | **2 vCPU**, **1 GB RAM**, **2 GB disk** | ~80–150 MB RAM, <2% CPU idle *(one-time `npm run build` peaks at ~400 MB RAM)* |
+| **Docker Compose (Multi-IP)** — 1 hub + 6 device containers | **2 vCPU**, **1 GB RAM**, **2 GB disk** | **2 vCPU**, **2 GB RAM**, **4 GB disk** | ~450–650 MB RAM total (~65–90 MB per container) |
+
+### Software Prerequisites
+- **Native**: Python **3.11+** (tested on 3.13) and Node.js **18+** (Node is only needed once to build `frontend/dist`, not at runtime).
+- **Docker Mode**: Docker Engine + Docker Compose v2 (no local Python or Node installation needed).
+
+### Scaling Notes
+- **Native mode**: Each additional simulated device uses ~5–10 MB RAM (**50+ devices** run comfortably on a 2 vCPU / 2 GB RAM Linux VM).
+- **SNMPv3 (`authPriv` AES/SHA)** uses slightly more CPU than SNMPv2c under heavy polling bursts; allocate **2+ vCPUs** if your NMS polls dozens of devices every few seconds over SNMPv3.
+
+## Quick Start (Windows)
 
 ```powershell
 .\start.ps1
 ```
 
-Then open **http://localhost:8080** in your browser.
-API docs (Swagger UI): **http://localhost:8080/docs**.
+Then open **http://localhost:8080** in your browser (Swagger API docs at **http://localhost:8080/docs**).
+
+## Quick Start (Linux)
+
+```bash
+git clone https://github.com/ndinamika/mv-snmp-simulator.git
+cd mv-snmp-simulator
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+npm --prefix frontend install && npm --prefix frontend run build
+python -m backend.main
+```
+
+Then open **http://localhost:8080** (or `http://<server-ip>:8080`).
 
 ## Optional Multi-IP Docker Mode (Port 161 per Device)
 
-```powershell
-docker compose up --build
+```bash
+docker compose up -d --build
 ```
 
 Each simulated device runs on its own IP (`172.28.0.11` – `172.28.0.16`) listening on standard **UDP port 161**, controlled centrally via `http://localhost:8080`.
+
+> **Tip**: Linux is recommended for Docker Multi-IP mode when testing with an external NMS (Zabbix, SolarWinds, PRTG, LibreNMS), because the Docker bridge subnet is natively routable from the host and can also be switched to `macvlan` for direct LAN IPs. On Windows Docker Desktop, container IPs are isolated inside the WSL2 VM unless your NMS also runs in Docker.
 
 ## Example `snmpwalk` Commands
 
