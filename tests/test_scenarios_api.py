@@ -75,6 +75,17 @@ destinations:
             devs = (await client.get("/api/devices")).json()
             assert {d["id"] for d in devs} == {"cp-fw-01", "f5-lb-01"}
 
+            # Verify scenarios include target OID metadata and trap OIDs
+            scens = (await client.get("/api/devices/cp-fw-01/scenarios")).json()
+            failover = next(s for s in scens if s["id"] == "clusterxl_failover")
+            assert failover["trap_oid"] == "1.3.6.1.4.1.2620.1.2000.6.6"
+            assert failover["recovery_trap_oid"] == "1.3.6.1.4.1.2620.1.2000.6.1"
+            assert len(failover["actions"]) == 3
+            assert failover["actions"][0]["oid"] == "1.3.6.1.4.1.2620.1.5.6.0"
+            assert failover["actions"][0]["name"] == "haState.0"
+            assert failover["actions"][0]["mib"] == "CHECKPOINT-MIB"
+            assert failover["actions"][0]["value"] == "standby"
+
             # Trigger Check Point ClusterXL Failover scenario
             trig = await client.post(
                 "/api/devices/cp-fw-01/scenarios/clusterxl_failover/trigger",

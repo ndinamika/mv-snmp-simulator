@@ -88,14 +88,26 @@ export interface OidEntry {
   generator?: { kind: string; rate_per_sec?: number; min_val?: number; max_val?: number } | null;
 }
 
+export interface ScenarioAction {
+  oid: string;
+  value: unknown;
+  pin: boolean;
+  rate_per_sec?: number | null;
+  name?: string | null;
+  mib?: string | null;
+}
+
 export interface ScenarioDefinition {
   id: string;
   name: string;
   category: string;
   severity: "critical" | "major" | "warning" | "info";
   description: string;
+  actions: ScenarioAction[];
   trap_template_id?: string | null;
+  trap_oid?: string | null;
   recovery_trap_template_id?: string | null;
+  recovery_trap_oid?: string | null;
   active: boolean;
 }
 

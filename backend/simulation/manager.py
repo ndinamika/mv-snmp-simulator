@@ -673,6 +673,15 @@ class SimulatorManager:
         for s in dev.scenarios.values():
             sc = copy.deepcopy(s)
             sc.active = s.id in dev.active_scenarios
+            for action in sc.actions:
+                entry = dev.store.get_entry(action.oid)
+                if entry is not None:
+                    action.name = entry.name or None
+                    action.mib = entry.mib or None
+            if sc.trap_template_id and sc.trap_template_id in dev.traps:
+                sc.trap_oid = dev.traps[sc.trap_template_id].trap_oid
+            if sc.recovery_trap_template_id and sc.recovery_trap_template_id in dev.traps:
+                sc.recovery_trap_oid = dev.traps[sc.recovery_trap_template_id].trap_oid
             out.append(sc)
         return out
 
