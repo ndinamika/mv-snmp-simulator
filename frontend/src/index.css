@@ -3,8 +3,26 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    @apply font-sans bg-noc-bg text-slate-100;
+  }
+
+  .font-mono,
+  code,
+  pre {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    @apply outline-none ring-2 ring-sky-500/70 ring-offset-1 ring-offset-noc-bg;
   }
 
   ::-webkit-scrollbar {
@@ -12,13 +30,22 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0d1320;
+    background: #0b101b;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27354f;
+    background: #24324a;
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3b4f73;
+    background: #364b6e;
+  }
+}
+
+@layer components {
+  .noc-card {
+    @apply rounded-xl border border-noc-border bg-noc-surface;
+  }
+  .noc-inset {
+    @apply rounded-lg border border-noc-border/80 bg-noc-inset;
   }
 }
