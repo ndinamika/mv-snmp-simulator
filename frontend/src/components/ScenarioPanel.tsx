@@ -4,6 +4,8 @@ import {
   BellRing,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Copy,
   Flame,
@@ -11,9 +13,11 @@ import {
   Radio,
   Repeat,
   RotateCcw,
+  Search,
   ShieldAlert,
   Trash2,
   WifiOff,
+  X,
   Zap,
 } from "lucide-react";
 import type {
@@ -26,6 +30,7 @@ import type {
   ThresholdRuleUpsertRequest,
   TrapTemplate,
 } from "../api/client";
+import { copyToClipboard } from "../utils/snmpCli";
 
 const SEV_BADGE: Record<string, string> = {
   critical: "bg-rose-500/20 text-rose-300 border-rose-500/40",
@@ -88,6 +93,12 @@ export const ScenarioPanel: React.FC<Props> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  // Filters & OID disclosure state
+  const [search, setSearch] = useState("");
+  const [activeOnly, setActiveOnly] = useState(false);
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
+
   // Local draft state for network chaos inputs
   const [latencyMs, setLatencyMs] = useState<number>(chaos?.latency_ms ?? 0);
   const [jitterMs, setJitterMs] = useState<number>(chaos?.jitter_ms ?? 0);
@@ -95,10 +106,7 @@ export const ScenarioPanel: React.FC<Props> = ({
   const [chaosBusy, setChaosBusy] = useState(false);
 
   // Add threshold rule form state
-  const numericOids = useMemo(
-    () => oids.filter((o) => NUMERIC_TYPES.has(o.type)),
-    [oids]
-  );
+  const numericOids = useMemo(() => oids.filter((o) => NUMERIC_TYPES.has(o.type)), [oids]);
   const [showAddRule, setShowAddRule] = useState(false);
   const [ruleName, setRuleName] = useState("");
   const [ruleOid, setRuleOid] = useState("");
@@ -133,6 +141,38 @@ export const ScenarioPanel: React.FC<Props> = ({
     return () => window.clearInterval(id);
   }, [hasTimers]);
 
+  const activeScenarios = useMemo(
+    () => scenarios.filter((s) => s.active || Boolean(s.flapping)),
+    [scenarios]
+  );
+
+  const severitiesPresent = useMemo(() => {
+    const order = ["critical", "major", "warning", "info"];
+    const present = new Set(scenarios.map((s) => s.severity));
+    return order.filter((sev) => present.has(sev as ScenarioDefinition["severity"]));
+  }, [scenarios]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...scenarios]
+      .filter((sc) => {
+        const running = sc.active || Boolean(sc.flapping);
+        if (activeOnly && !running) return false;
+        if (severityFilter !== "all" && sc.severity !== severityFilter) return false;
+        if (q) {
+          const oidsText = [
+            ...(sc.actions ?? []).map((a) => `${a.oid} ${a.name ?? ""} ${a.mib ?? ""}`),
+            sc.trap_oid ?? "",
+            sc.recovery_trap_oid ?? "",
+          ].join(" ");
+          const hay = `${sc.name} ${sc.category} ${sc.description} ${sc.id} ${oidsText}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => Number(b.active || Boolean(b.flapping)) - Number(a.active || Boolean(a.flapping)));
+  }, [scenarios, search, activeOnly, severityFilter]);
+
   const run = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
     try {
@@ -142,13 +182,20 @@ export const ScenarioPanel: React.FC<Props> = ({
     }
   };
 
+  const handleRecoverAllActive = async () => {
+    if (activeScenarios.length === 0) return;
+    await run("__recover_all", async () => {
+      for (const sc of activeScenarios) {
+        await onRecover(sc.id, emitTrap);
+      }
+    });
+  };
+
   const copyOid = async (key: string, oid: string) => {
-    try {
-      await navigator.clipboard.writeText(oid);
+    const ok = await copyToClipboard(oid);
+    if (ok) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1500);
-    } catch {
-      // Clipboard API may be unavailable in insecure contexts
     }
   };
 
@@ -181,13 +228,30 @@ export const ScenarioPanel: React.FC<Props> = ({
     setShowAddRule(false);
   };
 
+  const isOidsExpanded = (sc: ScenarioDefinition) => {
+    if (sc.id in expandedMap) return expandedMap[sc.id];
+    const totalItems =
+      (sc.actions?.length ?? 0) + (sc.trap_oid ? 1 : 0) + (sc.recovery_trap_oid ? 1 : 0);
+    return totalItems <= 3;
+  };
+
+  const toggleAllOids = (expand: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const sc of scenarios) {
+      next[sc.id] = expand;
+    }
+    setExpandedMap(next);
+  };
+
+  const anyCollapsed = filtered.some((sc) => !isOidsExpanded(sc));
+
   const chaosActive =
     Boolean(chaos?.blackhole) ||
     (chaos?.latency_ms ?? 0) > 0 ||
     (chaos?.packet_loss_pct ?? 0) > 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* 1. Network Chaos & Timeout Simulation */}
       <div
         className={`rounded-xl border p-4 space-y-3 transition-all ${
@@ -195,7 +259,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             ? "border-rose-500/60 bg-rose-950/20"
             : chaosActive
             ? "border-amber-500/50 bg-amber-950/15"
-            : "border-[#233047] bg-[#111827]"
+            : "border-noc-border bg-noc-surface"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -219,7 +283,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-400">
             <span>
               Delayed: <strong className="text-amber-300">{chaos?.delayed_packets ?? 0}</strong>
             </span>
@@ -238,7 +302,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                   reset_counters: true,
                 })
               }
-              className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition disabled:opacity-50"
             >
               Clear Impairments
             </button>
@@ -246,13 +310,14 @@ export const ScenarioPanel: React.FC<Props> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div className="rounded-lg border border-[#1d293e] bg-[#0c121e] p-2.5 space-y-1.5">
+          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Response Latency</span>
-              <span className="font-mono text-sky-300">{latencyMs} ms</span>
+              <span className="font-mono tabular-nums text-sky-300">{latencyMs} ms</span>
             </div>
             <input
               type="range"
+              aria-label="Response Latency"
               min={0}
               max={5000}
               step={50}
@@ -262,13 +327,14 @@ export const ScenarioPanel: React.FC<Props> = ({
             />
           </div>
 
-          <div className="rounded-lg border border-[#1d293e] bg-[#0c121e] p-2.5 space-y-1.5">
+          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Latency Jitter (±)</span>
-              <span className="font-mono text-sky-300">{jitterMs} ms</span>
+              <span className="font-mono tabular-nums text-sky-300">{jitterMs} ms</span>
             </div>
             <input
               type="range"
+              aria-label="Latency Jitter"
               min={0}
               max={2000}
               step={25}
@@ -278,13 +344,14 @@ export const ScenarioPanel: React.FC<Props> = ({
             />
           </div>
 
-          <div className="rounded-lg border border-[#1d293e] bg-[#0c121e] p-2.5 space-y-1.5">
+          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Packet Loss</span>
-              <span className="font-mono text-amber-300">{lossPct}%</span>
+              <span className="font-mono tabular-nums text-amber-300">{lossPct}%</span>
             </div>
             <input
               type="range"
+              aria-label="Packet Loss"
               min={0}
               max={100}
               step={5}
@@ -294,7 +361,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             />
           </div>
 
-          <div className="flex flex-col justify-between gap-2 rounded-lg border border-[#1d293e] bg-[#0c121e] p-2.5">
+          <div className="flex flex-col justify-between gap-2 rounded-lg border border-noc-border/80 bg-noc-inset p-2.5">
             <button
               type="button"
               disabled={chaosBusy}
@@ -305,7 +372,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                   packet_loss_pct: lossPct,
                 })
               }
-              className="w-full rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="w-full rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
             >
               Apply Latency / Loss
             </button>
@@ -313,7 +380,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               type="button"
               disabled={chaosBusy}
               onClick={() => applyChaos({ blackhole: !chaos?.blackhole })}
-              className={`w-full flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+              className={`w-full flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                 chaos?.blackhole
                   ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500"
                   : "bg-rose-600/20 border-rose-500/50 text-rose-300 hover:bg-rose-600 hover:text-white"
@@ -326,292 +393,432 @@ export const ScenarioPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. Fault Scenario Execution Toolbar (Traps, Auto-Recover, Flap Mode) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#233047] bg-[#111827] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={emitTrap}
-              onChange={(e) => setEmitTrap(e.target.checked)}
-              className="rounded border-slate-600 bg-slate-800 text-sky-500"
-            />
-            <Radio className="w-4 h-4 text-amber-400" />
-            Emit coupled SNMP Trap(s)
-          </label>
+      {/* 2. Active Faults Summary Banner */}
+      {activeScenarios.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/45 bg-rose-950/25 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <div>
+              <span className="font-semibold text-rose-200">
+                {activeScenarios.length} active fault scenario
+                {activeScenarios.length === 1 ? "" : "s"} running:
+              </span>{" "}
+              <span className="text-rose-300/90">
+                {activeScenarios.map((s) => s.name).join(" · ")}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busyId !== null}
+            onClick={handleRecoverAllActive}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition disabled:opacity-50"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {busyId === "__recover_all" ? "Recovering..." : "Recover All Active"}
+          </button>
+        </div>
+      )}
 
-          <label className="flex items-center gap-1.5 text-slate-300">
-            <Clock className="w-3.5 h-3.5 text-sky-400" />
-            <span>Auto-recover:</span>
-            <select
-              value={durationSec}
-              onChange={(e) => setDurationSec(Number(e.target.value))}
-              className="rounded-md border border-[#2a3954] bg-[#0c121e] px-2 py-1 text-xs text-slate-100"
-            >
-              <option value={0}>Manual</option>
-              <option value={15}>15 sec</option>
-              <option value={30}>30 sec</option>
-              <option value={60}>1 min</option>
-              <option value={120}>2 min</option>
-              <option value={300}>5 min</option>
-            </select>
-          </label>
+      {/* 3. Execution Options & Scenario Filter Toolbar */}
+      <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <label className="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={emitTrap}
+                onChange={(e) => setEmitTrap(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-800 text-sky-500"
+              />
+              <Radio className="w-3.5 h-3.5 text-amber-400" />
+              Emit coupled SNMP Trap(s)
+            </label>
 
-          <label className="flex items-center gap-1.5 text-slate-300">
-            <Repeat className="w-3.5 h-3.5 text-amber-400" />
-            <span>Flap interval:</span>
-            <select
-              value={flapIntervalSec}
-              onChange={(e) => setFlapIntervalSec(Number(e.target.value))}
-              className="rounded-md border border-[#2a3954] bg-[#0c121e] px-2 py-1 text-xs text-slate-100"
+            <label className="flex items-center gap-1.5 text-slate-300">
+              <Clock className="w-3.5 h-3.5 text-sky-400" />
+              <span>Auto-recover:</span>
+              <select
+                value={durationSec}
+                onChange={(e) => setDurationSec(Number(e.target.value))}
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1 text-xs text-slate-100"
+              >
+                <option value={0}>Manual</option>
+                <option value={15}>15 sec</option>
+                <option value={30}>30 sec</option>
+                <option value={60}>1 min</option>
+                <option value={120}>2 min</option>
+                <option value={300}>5 min</option>
+              </select>
+            </label>
+
+            <label className="flex items-center gap-1.5 text-slate-300">
+              <Repeat className="w-3.5 h-3.5 text-amber-400" />
+              <span>Flap interval:</span>
+              <select
+                value={flapIntervalSec}
+                onChange={(e) => setFlapIntervalSec(Number(e.target.value))}
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1 text-xs text-slate-100"
+              >
+                <option value={0}>Off</option>
+                <option value={5}>Every 5s</option>
+                <option value={10}>Every 10s</option>
+                <option value={15}>Every 15s</option>
+                <option value={30}>Every 30s</option>
+                <option value={60}>Every 60s</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleAllOids(anyCollapsed)}
+              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-noc-elevated hover:text-white transition"
             >
-              <option value={0}>Off</option>
-              <option value={5}>Every 5s</option>
-              <option value={10}>Every 10s</option>
-              <option value={15}>Every 15s</option>
-              <option value={30}>Every 30s</option>
-              <option value={60}>Every 60s</option>
-            </select>
-          </label>
+              {anyCollapsed ? "Expand All OIDs" : "Collapse All OIDs"}
+            </button>
+            <button
+              type="button"
+              onClick={() => run("__reset", onResetAll)}
+              disabled={busyId !== null}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-noc-elevated transition disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset All OIDs to Baseline
+            </button>
+          </div>
         </div>
 
-        <button
-          onClick={() => run("__reset", onResetAll)}
-          disabled={busyId !== null}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset All OIDs to Baseline
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-noc-border/70 text-xs">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter scenarios by name, category, or OID..."
+              className="w-full rounded-lg border border-noc-borderStrong bg-noc-inset pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear scenario search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              activeOnly
+                ? "border-rose-500/50 bg-rose-500/20 text-rose-200"
+                : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <AlertTriangle className="w-3 h-3" />
+            Active Only ({activeScenarios.length})
+          </button>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {["all", ...severitiesPresent].map((sev) => (
+              <button
+                key={sev}
+                type="button"
+                onClick={() => setSeverityFilter(sev)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition ${
+                  severityFilter === sev
+                    ? "bg-sky-600 text-white"
+                    : "bg-noc-inset border border-noc-border text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {sev}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* 3. Fault Scenario Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {scenarios.map((sc) => {
-          const actions = sc.actions ?? [];
-          const hasOids =
-            actions.length > 0 || Boolean(sc.trap_oid) || Boolean(sc.recovery_trap_oid);
-          const isRunning = sc.active || Boolean(sc.flapping);
-          const remainingSec = sc.auto_recover_at
-            ? Math.max(0, Math.ceil((new Date(sc.auto_recover_at).getTime() - nowMs) / 1000))
-            : null;
+      {/* 4. Fault Scenario Cards */}
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-noc-borderStrong bg-noc-surface/60 px-6 py-10 text-center space-y-2">
+          <p className="text-sm font-medium text-slate-200">No scenarios match your filters</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setActiveOnly(false);
+              setSeverityFilter("all");
+            }}
+            className="text-xs text-sky-400 hover:underline"
+          >
+            Clear scenario filters
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map((sc) => {
+            const actions = sc.actions ?? [];
+            const hasOids =
+              actions.length > 0 || Boolean(sc.trap_oid) || Boolean(sc.recovery_trap_oid);
+            const isRunning = sc.active || Boolean(sc.flapping);
+            const remainingSec = sc.auto_recover_at
+              ? Math.max(0, Math.ceil((new Date(sc.auto_recover_at).getTime() - nowMs) / 1000))
+              : null;
+            const expanded = isOidsExpanded(sc);
+            const trapCount = (sc.trap_oid ? 1 : 0) + (sc.recovery_trap_oid ? 1 : 0);
 
-          return (
-            <div
-              key={sc.id}
-              className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
-                isRunning
-                  ? "border-rose-500/60 bg-rose-950/20"
-                  : "border-[#233047] bg-[#111827]"
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                          SEV_BADGE[sc.severity] || SEV_BADGE.info
-                        }`}
-                      >
-                        {sc.severity}
-                      </span>
-                      <span className="text-xs text-slate-400">{sc.category}</span>
-                    </div>
-                    <h4 className="mt-1.5 text-base font-semibold text-slate-100">{sc.name}</h4>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-1 shrink-0">
-                    {sc.flapping ? (
-                      <span className="flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
-                        <Repeat className="w-3 h-3 animate-spin" />
-                        Flap {sc.flap_interval_sec}s · #{sc.flap_count ?? 0}
-                      </span>
-                    ) : sc.active ? (
-                      <span className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs font-medium text-rose-300">
-                        <AlertTriangle className="w-3.5 h-3.5" /> Active
-                      </span>
-                    ) : null}
-
-                    {remainingSec !== null && (
-                      <span className="flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 font-mono text-[10px] text-sky-300">
-                        <Clock className="w-3 h-3" /> {remainingSec}s left
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <p className="mt-2 text-xs leading-relaxed text-slate-400">{sc.description}</p>
-
-                {hasOids && (
-                  <div className="mt-3 rounded-lg border border-[#1d293e] bg-[#0c121e] p-2.5 space-y-1.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      OIDs Used
-                    </div>
-
-                    {actions.map((act, idx) => {
-                      const copyKey = `${sc.id}:act:${idx}`;
-                      const valueText =
-                        act.rate_per_sec != null
-                          ? `${String(act.value)} (${act.rate_per_sec.toLocaleString()}/s)`
-                          : String(act.value);
-                      return (
-                        <div
-                          key={`${act.oid}-${idx}`}
-                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]"
+            return (
+              <div
+                key={sc.id}
+                className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
+                  isRunning
+                    ? "border-rose-500/60 bg-rose-950/20 shadow-[0_0_24px_-12px_rgba(244,63,94,0.45)]"
+                    : "border-noc-border bg-noc-surface hover:border-noc-borderStrong"
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                            SEV_BADGE[sc.severity] || SEV_BADGE.info
+                          }`}
                         >
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="shrink-0 rounded bg-sky-500/15 border border-sky-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-sky-300">
-                              POLL
-                            </span>
-                            <code className="font-mono text-sky-300 break-all">.{act.oid}</code>
-                            <button
-                              type="button"
-                              onClick={() => copyOid(copyKey, act.oid)}
-                              title={`Copy OID ${act.oid}`}
-                              className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                            >
-                              {copiedKey === copyKey ? (
-                                <Check className="w-3 h-3 text-emerald-400" />
-                              ) : (
-                                <Copy className="w-3 h-3" />
-                              )}
-                            </button>
-                            {act.name && (
-                              <span
-                                className="text-slate-400 truncate"
-                                title={act.mib ? `${act.mib}::${act.name}` : act.name}
+                          {sc.severity}
+                        </span>
+                        <span className="text-xs text-slate-400">{sc.category}</span>
+                      </div>
+                      <h4 className="mt-1.5 text-sm font-semibold text-slate-100">{sc.name}</h4>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {sc.flapping ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 font-mono tabular-nums">
+                          <Repeat className="w-3 h-3 animate-spin" />
+                          Flap {sc.flap_interval_sec}s · #{sc.flap_count ?? 0}
+                        </span>
+                      ) : sc.active ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/35 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+                          <AlertTriangle className="w-3 h-3" /> Active
+                        </span>
+                      ) : null}
+
+                      {remainingSec !== null && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 font-mono text-[10px] tabular-nums text-sky-300">
+                          <Clock className="w-3 h-3" /> {remainingSec}s left
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">{sc.description}</p>
+
+                  {hasOids && (
+                    <div className="mt-3 rounded-lg border border-noc-border/80 bg-noc-inset overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedMap((prev) => ({ ...prev, [sc.id]: !expanded }))
+                        }
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-noc-elevated/50 hover:text-slate-200 transition"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {expanded ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                          )}
+                          OIDs Used
+                        </span>
+                        <span className="font-mono text-[10px] font-normal normal-case text-slate-500">
+                          {actions.length} poll{actions.length === 1 ? "" : "s"}
+                          {trapCount > 0 ? ` · ${trapCount} trap${trapCount === 1 ? "" : "s"}` : ""}
+                        </span>
+                      </button>
+
+                      {expanded && (
+                        <div className="border-t border-noc-border/70 px-2.5 py-2 space-y-1.5">
+                          {actions.map((act, idx) => {
+                            const copyKey = `${sc.id}:act:${idx}`;
+                            const valueText =
+                              act.rate_per_sec != null
+                                ? `${String(act.value)} (${act.rate_per_sec.toLocaleString()}/s)`
+                                : String(act.value);
+                            return (
+                              <div
+                                key={`${act.oid}-${idx}`}
+                                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]"
                               >
-                                {act.name}
-                              </span>
-                            )}
-                          </div>
-                          <span
-                            className="font-mono text-rose-300 max-w-[180px] truncate"
-                            title={valueText}
-                          >
-                            → {valueText}
-                          </span>
-                        </div>
-                      );
-                    })}
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="shrink-0 rounded bg-sky-500/15 border border-sky-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-sky-300">
+                                    POLL
+                                  </span>
+                                  <code className="font-mono text-sky-300 break-all">
+                                    .{act.oid}
+                                  </code>
+                                  <button
+                                    type="button"
+                                    onClick={() => copyOid(copyKey, act.oid)}
+                                    title={`Copy OID ${act.oid}`}
+                                    className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                                  >
+                                    {copiedKey === copyKey ? (
+                                      <Check className="w-3 h-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="w-3 h-3" />
+                                    )}
+                                  </button>
+                                  {act.name && (
+                                    <span
+                                      className="text-slate-400 truncate"
+                                      title={act.mib ? `${act.mib}::${act.name}` : act.name}
+                                    >
+                                      {act.name}
+                                    </span>
+                                  )}
+                                </div>
+                                <span
+                                  className="font-mono text-rose-300 max-w-[180px] truncate"
+                                  title={valueText}
+                                >
+                                  → {valueText}
+                                </span>
+                              </div>
+                            );
+                          })}
 
-                    {sc.trap_oid && (
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="shrink-0 rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-amber-300">
-                            TRAP
-                          </span>
-                          <code className="font-mono text-amber-300 break-all">.{sc.trap_oid}</code>
-                          <button
-                            type="button"
-                            onClick={() => copyOid(`${sc.id}:trap`, sc.trap_oid!)}
-                            title={`Copy Trap OID ${sc.trap_oid}`}
-                            className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                          >
-                            {copiedKey === `${sc.id}:trap` ? (
-                              <Check className="w-3 h-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-                        {sc.trap_template_id && (
-                          <span className="font-mono text-slate-400 truncate">
-                            {sc.trap_template_id}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                          {sc.trap_oid && (
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="shrink-0 rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-amber-300">
+                                  TRAP
+                                </span>
+                                <code className="font-mono text-amber-300 break-all">
+                                  .{sc.trap_oid}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() => copyOid(`${sc.id}:trap`, sc.trap_oid!)}
+                                  title={`Copy Trap OID ${sc.trap_oid}`}
+                                  className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                                >
+                                  {copiedKey === `${sc.id}:trap` ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                              {sc.trap_template_id && (
+                                <span className="font-mono text-slate-400 truncate">
+                                  {sc.trap_template_id}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
-                    {sc.recovery_trap_oid && (
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="shrink-0 rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-emerald-300">
-                            RECV
-                          </span>
-                          <code className="font-mono text-emerald-300 break-all">
-                            .{sc.recovery_trap_oid}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => copyOid(`${sc.id}:recv`, sc.recovery_trap_oid!)}
-                            title={`Copy Recovery Trap OID ${sc.recovery_trap_oid}`}
-                            className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                          >
-                            {copiedKey === `${sc.id}:recv` ? (
-                              <Check className="w-3 h-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
+                          {sc.recovery_trap_oid && (
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="shrink-0 rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-emerald-300">
+                                  RECV
+                                </span>
+                                <code className="font-mono text-emerald-300 break-all">
+                                  .{sc.recovery_trap_oid}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() => copyOid(`${sc.id}:recv`, sc.recovery_trap_oid!)}
+                                  title={`Copy Recovery Trap OID ${sc.recovery_trap_oid}`}
+                                  className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                                >
+                                  {copiedKey === `${sc.id}:recv` ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                              {sc.recovery_trap_template_id && (
+                                <span className="font-mono text-slate-400 truncate">
+                                  {sc.recovery_trap_template_id}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        {sc.recovery_trap_template_id && (
-                          <span className="font-mono text-slate-400 truncate">
-                            {sc.recovery_trap_template_id}
-                          </span>
-                        )}
-                      </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-noc-border">
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                    {sc.trap_template_id ? (
+                      <>
+                        <Radio className="w-3 h-3 text-amber-400" />
+                        <span>
+                          {emitTrap ? "Will emit coupled trap" : "Coupled trap muted"}
+                        </span>
+                      </>
+                    ) : (
+                      <span>Polling state mutation only</span>
                     )}
                   </div>
-                )}
-              </div>
 
-              <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-[#1e2a40]">
-                <div className="text-[11px] text-slate-500">
-                  {sc.trap_template_id ? (
-                    <span>
-                      Trap: <code className="text-amber-300">{sc.trap_template_id}</code>
-                    </span>
-                  ) : (
-                    <span>Polling state mutation only</span>
-                  )}
-                </div>
-
-                <div className="flex gap-2">
-                  {isRunning ? (
-                    <button
-                      disabled={busyId === sc.id}
-                      onClick={() => run(sc.id, () => onRecover(sc.id, emitTrap))}
-                      className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {sc.flapping ? "Stop & Recover" : "Recover"}
-                    </button>
-                  ) : (
-                    <button
-                      disabled={busyId === sc.id}
-                      onClick={() =>
-                        run(sc.id, () =>
-                          onTrigger(sc.id, {
-                            emit_trap: emitTrap,
-                            duration_sec: durationSec > 0 ? durationSec : null,
-                            flap_interval_sec: flapIntervalSec > 0 ? flapIntervalSec : null,
-                          })
-                        )
-                      }
-                      className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
-                    >
-                      {flapIntervalSec > 0 ? (
-                        <>
-                          <Repeat className="w-3.5 h-3.5" /> Start Flap
-                        </>
-                      ) : (
-                        <>
-                          <Flame className="w-3.5 h-3.5" /> Inject Fault
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <div className="flex gap-2">
+                    {isRunning ? (
+                      <button
+                        type="button"
+                        disabled={busyId === sc.id}
+                        onClick={() => run(sc.id, () => onRecover(sc.id, emitTrap))}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {sc.flapping ? "Stop & Recover" : "Recover"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyId === sc.id}
+                        onClick={() =>
+                          run(sc.id, () =>
+                            onTrigger(sc.id, {
+                              emit_trap: emitTrap,
+                              duration_sec: durationSec > 0 ? durationSec : null,
+                              flap_interval_sec: flapIntervalSec > 0 ? flapIntervalSec : null,
+                            })
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 transition disabled:opacity-50"
+                      >
+                        {flapIntervalSec > 0 ? (
+                          <>
+                            <Repeat className="w-3.5 h-3.5" /> Start Flap
+                          </>
+                        ) : (
+                          <>
+                            <Flame className="w-3.5 h-3.5" /> Inject Fault
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* 4. Threshold-Triggered Traps */}
-      <div className="rounded-xl border border-[#233047] bg-[#111827] p-4 space-y-3">
+      {/* 5. Threshold-Triggered Traps */}
+      <div className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
@@ -625,27 +832,28 @@ export const ScenarioPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setShowAddRule((v) => !v)}
-            className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Threshold Rule
+            {showAddRule ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            {showAddRule ? "Close" : "Add Threshold Rule"}
           </button>
         </div>
 
         {showAddRule && (
           <form
             onSubmit={handleSaveRule}
-            className="grid grid-cols-1 md:grid-cols-12 gap-2 rounded-lg border border-sky-500/40 bg-[#0c121e] p-3 text-xs"
+            className="grid grid-cols-1 md:grid-cols-12 gap-2 rounded-lg border border-sky-500/40 bg-noc-inset p-3 text-xs"
           >
             <input
               value={ruleName}
               onChange={(e) => setRuleName(e.target.value)}
               placeholder="Rule name (optional)"
-              className="md:col-span-3 rounded border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-slate-100"
+              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
             />
             <select
               value={ruleOid}
               onChange={(e) => setRuleOid(e.target.value)}
-              className="md:col-span-3 rounded border border-[#2a3954] bg-[#111827] px-2 py-1.5 font-mono text-slate-100"
+              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
             >
               {numericOids.map((o) => (
                 <option key={o.oid} value={o.oid}>
@@ -656,7 +864,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             <select
               value={ruleOp}
               onChange={(e) => setRuleOp(e.target.value as ThresholdOperator)}
-              className="md:col-span-1 rounded border border-[#2a3954] bg-[#111827] px-2 py-1.5 font-mono text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 font-mono text-slate-100"
             >
               {(Object.keys(OP_LABELS) as ThresholdOperator[]).map((op) => (
                 <option key={op} value={op}>
@@ -671,12 +879,12 @@ export const ScenarioPanel: React.FC<Props> = ({
               value={ruleThreshold}
               onChange={(e) => setRuleThreshold(e.target.value)}
               placeholder="Threshold"
-              className="md:col-span-1 rounded border border-[#2a3954] bg-[#111827] px-2 py-1.5 font-mono text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 font-mono text-slate-100"
             />
             <select
               value={ruleTrapId}
               onChange={(e) => setRuleTrapId(e.target.value)}
-              className="md:col-span-2 rounded border border-[#2a3954] bg-[#111827] px-2 py-1.5 text-slate-100"
+              className="md:col-span-2 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 text-slate-100"
             >
               {traps.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -687,7 +895,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             <select
               value={ruleRecTrapId}
               onChange={(e) => setRuleRecTrapId(e.target.value)}
-              className="md:col-span-1 rounded border border-[#2a3954] bg-[#111827] px-2 py-1.5 text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 text-slate-100"
               title="Optional Recovery Trap"
             >
               <option value="">No Recv</option>
@@ -705,11 +913,11 @@ export const ScenarioPanel: React.FC<Props> = ({
                 onChange={(e) => setRuleCooldown(e.target.value)}
                 title="Cooldown seconds"
                 placeholder="CD(s)"
-                className="w-14 rounded border border-[#2a3954] bg-[#111827] px-1.5 py-1.5 font-mono text-slate-100"
+                className="w-14 rounded-lg border border-noc-borderStrong bg-noc-surface px-1.5 py-1.5 font-mono text-slate-100"
               />
               <button
                 type="submit"
-                className="flex-1 rounded bg-emerald-600 px-2 py-1.5 font-semibold text-white hover:bg-emerald-500"
+                className="flex-1 rounded-lg bg-emerald-600 px-2 py-1.5 font-semibold text-white hover:bg-emerald-500"
               >
                 Save
               </button>
@@ -718,7 +926,7 @@ export const ScenarioPanel: React.FC<Props> = ({
         )}
 
         {thresholds.length === 0 ? (
-          <div className="rounded-lg border border-[#1d293e] bg-[#0c121e] py-5 text-center text-xs text-slate-500">
+          <div className="rounded-lg border border-noc-border bg-noc-inset py-5 text-center text-xs text-slate-500">
             No threshold rules configured for this device. Click &quot;Add Threshold Rule&quot; to auto-fire traps on metric breaches.
           </div>
         ) : (
@@ -729,7 +937,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                 className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs ${
                   rule.breached
                     ? "border-rose-500/50 bg-rose-950/20"
-                    : "border-[#1d293e] bg-[#0c121e]"
+                    : "border-noc-border bg-noc-inset"
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
@@ -800,16 +1008,16 @@ export const ScenarioPanel: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0 text-[11px] text-slate-400">
-                  <span className="font-mono">
-                    Fired: <strong className="text-slate-200">{rule.trigger_count}</strong>
+                <div className="flex items-center gap-2 shrink-0 text-[11px] font-mono text-slate-400">
+                  <span title="Total trap triggers">
+                    fires: <strong className="text-slate-200">{rule.trigger_count}</strong>
                   </span>
-                  <span className="font-mono text-slate-500">CD: {rule.cooldown_sec}s</span>
+                  <span title="Cooldown seconds">cd: {rule.cooldown_sec}s</span>
                   <button
                     type="button"
                     onClick={() => onDeleteThreshold(rule.id)}
                     title="Delete threshold rule"
-                    className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                    className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
