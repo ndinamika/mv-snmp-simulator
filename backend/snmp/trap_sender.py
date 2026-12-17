@@ -20,6 +20,7 @@ from pysnmp.hlapi.v3arch.asyncio import (
 )
 from pysnmp.proto.api import v2c
 
+from backend.logging_config import get_traffic_logger
 from backend.models.trap import TrapDestination, TrapLogEntry, TrapVarBind
 from backend.snmp.types import (
     HL_AUTH_PROTOCOL_MAP,
@@ -28,6 +29,8 @@ from backend.snmp.types import (
     parse_oid,
     to_pysnmp_value,
 )
+
+traffic_logger = get_traffic_logger()
 
 
 class SnmpTrapSender:
@@ -54,6 +57,19 @@ class SnmpTrapSender:
             snmp_engine = SnmpEngine(snmpEngineID=v2c.OctetString(bytes.fromhex(engine_id_hex)))
         else:
             snmp_engine = SnmpEngine()
+
+        effective_engine_id = engine_id_hex or snmp_engine.snmpEngineID.asOctets().hex()
+        if destination.version == "v3":
+            security_name = destination.v3_username
+            if destination.v3_auth_protocol == "NONE":
+                security_level = "noAuthNoPriv"
+            elif destination.v3_priv_protocol == "NONE":
+                security_level = "authNoPriv"
+            else:
+                security_level = "authPriv"
+        else:
+            security_name = destination.community
+            security_level = "noAuthNoPriv"
 
         try:
             if destination.version == "v3":
@@ -150,7 +166,7 @@ class SnmpTrapSender:
             except Exception:
                 pass
 
-        return TrapLogEntry(
+        entry = TrapLogEntry(
             id=str(uuid.uuid4())[:8],
             timestamp=ts,
             direction="outbound",
@@ -166,7 +182,41 @@ class SnmpTrapSender:
             varbinds=vb_log,
             status=status,
             error=err_msg,
+            security_name=security_name,
+            security_level=security_level,
+            engine_id=effective_engine_id if destination.version == "v3" else "",
         )
+        if status == "error":
+            traffic_logger.error(
+                "[TRAP_OUT_ERR] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s error=%s",
+                device_id or "simulator",
+                destination.host,
+                destination.port,
+                destination.name,
+                destination.version,
+                destination.pdu_type,
+                security_name,
+                security_level,
+                entry.engine_id or "-",
+                clean_trap_oid,
+                err_msg,
+            )
+        else:
+            traffic_logger.info(
+                "[TRAP_OUT] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s varbinds=%d status=sent",
+                device_id or "simulator",
+                destination.host,
+                destination.port,
+                destination.name,
+                destination.version,
+                destination.pdu_type,
+                security_name,
+                security_level,
+                entry.engine_id or "-",
+                clean_trap_oid,
+                len(vb_log),
+            )
+        return entry
 
     async def send_burst(
         self,

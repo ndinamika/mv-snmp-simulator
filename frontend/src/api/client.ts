@@ -148,6 +148,9 @@ export interface TrapLogEntry {
   varbinds: { oid: string; name: string; type: string; value: string }[];
   status: "sent" | "received" | "error";
   error?: string | null;
+  security_name?: string;
+  security_level?: string;
+  engine_id?: string;
 }
 
 export interface PollEvent {
@@ -158,6 +161,19 @@ export interface PollEvent {
   requested_oids: string[];
   results: { oid: string; type: string; value: string }[];
   latency_ms: number;
+  source?: string;
+  version?: string;
+  security_name?: string;
+  security_level?: string;
+  status?: "ok" | "error";
+  error?: string | null;
+}
+
+export interface LogTailResponse {
+  file: "snmp_traffic" | "simulator";
+  path: string;
+  count: number;
+  lines: string[];
 }
 
 export interface SelfPollResponse {
@@ -281,6 +297,9 @@ export const api = {
   getProfileYaml: (id: string) => req<{ id: string; yaml_content: string }>(`/api/profiles/${id}`),
   saveProfileYaml: (id: string, yaml_content: string) =>
     req(`/api/profiles/${id}`, { method: "PUT", body: JSON.stringify({ yaml_content }) }),
+
+  tailLogFile: (file: "snmp_traffic" | "simulator" = "snmp_traffic", lines = 150) =>
+    req<LogTailResponse>(`/api/logs/tail?file=${file}&lines=${lines}`),
 };
 
 export function connectWs(onMessage: (msg: { type: string; data?: unknown }) => void): WebSocket {

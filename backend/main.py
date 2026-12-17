@@ -15,15 +15,14 @@ import uvicorn
 
 from backend import config as app_cfg
 from backend.api import devices as devices_router
+from backend.api import logs as logs_router
 from backend.api import profiles as profiles_router
 from backend.api import traps as traps_router
 from backend.api import ws as ws_router
+from backend.logging_config import setup_logging
 from backend.simulation.manager import SimulatorManager
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
+setup_logging()
 
 
 def create_app(
@@ -77,6 +76,7 @@ def create_app(
     app.include_router(devices_router.router)
     app.include_router(traps_router.router)
     app.include_router(profiles_router.router)
+    app.include_router(logs_router.router)
     app.include_router(ws_router.router)
 
     # Serve compiled React frontend when present

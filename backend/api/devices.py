@@ -37,10 +37,14 @@ async def create_device(request: Request, body: CreateDeviceRequest):
 
 
 @router.get("/logs/polls")
-async def get_poll_logs(request: Request, device_id: str = "", limit: int = 200):
+async def get_poll_logs(
+    request: Request, device_id: str = "", status: str = "", limit: int = 200
+):
     logs = list(_mgr(request).poll_logs)
     if device_id:
         logs = [e for e in logs if e.device_id == device_id]
+    if status:
+        logs = [e for e in logs if e.status == status]
     return logs[:limit]
 
 

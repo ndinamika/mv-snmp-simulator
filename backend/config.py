@@ -30,3 +30,12 @@ SIM_HUB_AGENTS = [
 TELEMETRY_INTERVAL_SEC = float(os.getenv("SIM_TELEMETRY_INTERVAL", "1.0"))
 MAX_POLL_LOG_SIZE = int(os.getenv("SIM_MAX_POLL_LOG", "500"))
 MAX_TRAP_LOG_SIZE = int(os.getenv("SIM_MAX_TRAP_LOG", "500"))
+
+# Logging & NMS troubleshooting configuration
+LOG_DIR = Path(os.getenv("SIM_LOG_DIR", str(BASE_DIR / "logs")))
+LOG_LEVEL = os.getenv("SIM_LOG_LEVEL", "INFO").upper()
+LOG_TO_FILE = os.getenv("SIM_LOG_TO_FILE", "true").lower() == "true"
+LOG_MAX_BYTES = int(os.getenv("SIM_LOG_MAX_BYTES", str(10 * 1024 * 1024)))
+LOG_BACKUP_COUNT = int(os.getenv("SIM_LOG_BACKUP_COUNT", "5"))
+# Optional comma-separated PySNMP debug flags (e.g. "secmod,msgproc,dsp,io" or "all")
+PYSNMP_DEBUG = os.getenv("SIM_PYSNMP_DEBUG", "").strip()

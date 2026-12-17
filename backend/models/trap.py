@@ -75,3 +75,6 @@ class TrapLogEntry(BaseModel):
     varbinds: list[dict[str, str]] = Field(default_factory=list)
     status: Literal["sent", "received", "error"] = "sent"
     error: Optional[str] = None
+    security_name: str = ""
+    security_level: str = ""
+    engine_id: str = ""

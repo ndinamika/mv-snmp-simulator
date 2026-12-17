@@ -13,6 +13,7 @@ from pysnmp.proto.api import v2c
 
 from backend.models.device import PollEvent, SnmpV2Config, SnmpV3User
 from backend.snmp.instrum import DynamicMibInstrumController
+from backend.snmp.observer import register_agent_observers
 from backend.snmp.oid_store import OidStore
 from backend.snmp.types import AUTH_PROTOCOL_MAP, PRIV_PROTOCOL_MAP, make_engine_id_hex
 
@@ -145,9 +146,19 @@ class SnmpDeviceAgent:
             device_name=self.device_name,
             store=self.store,
             on_poll=self._on_poll,
+            snmp_engine=snmp_engine,
         )
         snmp_context.unregister_context_name(v2c.OctetString(""))
         snmp_context.register_context_name(v2c.OctetString(""), instrum_ctrl)
+
+        register_agent_observers(
+            snmp_engine=snmp_engine,
+            device_id=self.device_id,
+            device_name=self.device_name,
+            port=self.port,
+            engine_id=self.engine_id,
+            on_poll=self._on_poll,
+        )
 
         cmdrsp.GetCommandResponder(snmp_engine, snmp_context)
         cmdrsp.NextCommandResponder(snmp_engine, snmp_context)
@@ -157,13 +168,19 @@ class SnmpDeviceAgent:
         self._engine = snmp_engine
         self._transport = transport
         self._running = True
+        v3_summary = [
+            f"{u.username}({u.auth_protocol}/{u.priv_protocol}{',rw' if u.writable else ',ro'})"
+            for u in self.snmp_v3_users
+        ]
         logger.info(
-            "Started SNMP agent %s (%s) on %s:%d (EngineID=%s)",
+            "Started SNMP agent %s (%s) on %s:%d (EngineID=%s, v2c=%s, v3_users=%s)",
             self.device_id,
             self.device_name,
             self.bind_ip,
             self.port,
             self.engine_id,
+            self.snmp_v2.enabled,
+            v3_summary,
         )
 
     async def stop(self) -> None:

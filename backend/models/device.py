@@ -161,10 +161,18 @@ class PollEvent(BaseModel):
     timestamp: str
     device_id: str
     device_name: str
-    operation: Literal["GET", "GETNEXT", "GETBULK", "SET"]
-    requested_oids: list[str]
-    results: list[dict[str, str]]
+    operation: Literal[
+        "GET", "GETNEXT", "GETBULK", "SET", "AUTH_FAIL", "ACCESS_DENIED", "SNMP_ERROR"
+    ]
+    requested_oids: list[str] = Field(default_factory=list)
+    results: list[dict[str, str]] = Field(default_factory=list)
     latency_ms: float = 0.0
+    source: str = ""
+    version: str = ""
+    security_name: str = ""
+    security_level: str = ""
+    status: Literal["ok", "error"] = "ok"
+    error: Optional[str] = None
 
 
 class SelfPollRequest(BaseModel):

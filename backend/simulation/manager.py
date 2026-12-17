@@ -530,6 +530,13 @@ class SimulatorManager:
             snmp_v3_users=req.snmp_v3_users,
             engine_id=req.engine_id,
         )
+        logger.info(
+            "Reloaded SNMP credentials for %s (v2c=%s, v3_users=%d, EngineID=%s)",
+            device_id,
+            dev.agent.snmp_v2.enabled,
+            len(dev.agent.snmp_v3_users),
+            dev.agent.engine_id,
+        )
         self._register_device_with_trap_receiver(dev)
         self._save_devices_config()
         summary = dev.to_summary()

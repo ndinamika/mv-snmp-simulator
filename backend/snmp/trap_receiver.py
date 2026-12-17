@@ -13,11 +13,14 @@ from pysnmp.entity import config, engine
 from pysnmp.entity.rfc3413 import ntfrcv
 from pysnmp.proto.api import v2c
 
+from backend.logging_config import get_traffic_logger
 from backend.models.device import SnmpV3User
 from backend.models.trap import TrapLogEntry
+from backend.snmp.observer import extract_request_context, register_trap_receiver_observers
 from backend.snmp.types import AUTH_PROTOCOL_MAP, PRIV_PROTOCOL_MAP, format_oid, parse_oid
 
 logger = logging.getLogger(__name__)
+traffic_logger = get_traffic_logger()
 
 SNMP_TRAP_OID = "1.3.6.1.6.3.1.1.4.1.0"
 
@@ -71,6 +74,12 @@ class BuiltInTrapReceiver:
         for user, eng_id_hex in v3_users or []:
             self.register_v3_user(user, eng_id_hex)
 
+        register_trap_receiver_observers(
+            snmp_engine=snmp_engine,
+            bind_ip=self.bind_ip,
+            port=self.port,
+            on_trap=self._on_trap,
+        )
         ntfrcv.NotificationReceiver(snmp_engine, self._cb_fun)
         self._running = True
         logger.info("Built-in SNMP Trap Receiver listening on %s:%d", self.bind_ip, self.port)
@@ -126,17 +135,13 @@ class BuiltInTrapReceiver:
         varBinds,
         cbCtx,
     ) -> None:
-        try:
-            exec_ctx = snmpEngine.observer.get_execution_context(
-                "rfc3412.receiveMessage:request"
-            )
-            transport_addr = exec_ctx.get("transportAddress", ("unknown", 0))
-            sec_model = exec_ctx.get("securityModel", 2)
-            source_str = f"{transport_addr[0]}:{transport_addr[1]}"
-            version = "v3" if sec_model == 3 else "v2c"
-        except Exception:
-            source_str = "unknown"
-            version = "v2c"
+        req_ctx = extract_request_context(snmpEngine)
+        source_str = req_ctx.get("source") or "unknown"
+        version = req_ctx.get("version") or "v2c"
+        security_name = req_ctx.get("security_name", "")
+        security_level = req_ctx.get("security_level", "")
+        engine_id = req_ctx.get("engine_id", "")
+        pdu_type = "inform" if req_ctx.get("pdu_op") == "INFORM" else "trap"
 
         trap_oid = ""
         vb_list: list[dict[str, str]] = []
@@ -161,12 +166,27 @@ class BuiltInTrapReceiver:
             source=source_str,
             destination=f"{self.bind_ip}:{self.port} (Built-In Receiver)",
             version=version,
-            pdu_type="trap",
+            pdu_type=pdu_type,
             trap_oid=trap_oid or "unknown",
             trap_name=trap_oid or "Incoming Trap",
             severity="info",
             varbinds=vb_list,
             status="received",
+            security_name=security_name,
+            security_level=security_level,
+            engine_id=engine_id,
+        )
+        traffic_logger.info(
+            "[TRAP_IN] port=%d src=%s ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s varbinds=%d",
+            self.port,
+            source_str,
+            version,
+            pdu_type,
+            security_name,
+            security_level or "-",
+            engine_id or "-",
+            entry.trap_oid,
+            len(vb_list),
         )
         if self._on_trap:
             try:

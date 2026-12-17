@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Optional
 
@@ -24,6 +25,8 @@ from backend.snmp.types import (
     format_oid,
     parse_oid,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def run_self_poll(
@@ -112,6 +115,16 @@ async def run_self_poll(
                     break
 
         duration_ms = round((time.perf_counter() - start_ts) * 1000.0, 2)
+        logger.debug(
+            "Self-poll OK: device=%s target=%s op=%s ver=%s oid=.%s results=%d latency=%.2fms",
+            device_id,
+            target_str,
+            operation,
+            version,
+            clean_oid,
+            len(results),
+            duration_ms,
+        )
         return SelfPollResponse(
             ok=True,
             device_id=device_id,
@@ -123,6 +136,16 @@ async def run_self_poll(
         )
     except Exception as exc:
         duration_ms = round((time.perf_counter() - start_ts) * 1000.0, 2)
+        logger.warning(
+            "Self-poll FAILED: device=%s target=%s op=%s ver=%s oid=.%s error=%s latency=%.2fms",
+            device_id,
+            target_str,
+            operation,
+            version,
+            clean_oid,
+            exc,
+            duration_ms,
+        )
         return SelfPollResponse(
             ok=False,
             device_id=device_id,

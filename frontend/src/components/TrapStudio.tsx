@@ -515,10 +515,14 @@ export const TrapStudio: React.FC<Props> = ({
             visibleLogs.map((t) => (
               <div
                 key={t.id + t.timestamp}
-                className="rounded-lg border border-[#1d293e] bg-[#0c121e] p-3 text-xs space-y-1.5"
+                className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                  t.status === "error"
+                    ? "border-rose-500/40 bg-rose-950/20"
+                    : "border-[#1d293e] bg-[#0c121e]"
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {t.direction === "outbound" ? (
                       <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                         <ArrowUpRight className="w-3 h-3" /> OUTBOUND
@@ -531,19 +535,30 @@ export const TrapStudio: React.FC<Props> = ({
                     <span className="font-semibold text-slate-100">{t.trap_name}</span>
                     <span className="font-mono text-sky-400">.{t.trap_oid}</span>
                     <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300 uppercase">
-                      {t.version}
+                      {t.version} {t.pdu_type}
                     </span>
+                    {t.security_name && (
+                      <span className="rounded bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        {t.security_name}
+                        {t.version === "v3" && t.security_level ? ` (${t.security_level})` : ""}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-400">
                     {new Date(t.timestamp).toLocaleTimeString()} ·{" "}
-                    <span className={t.status === "error" ? "text-rose-400" : "text-emerald-400"}>
+                    <span className={t.status === "error" ? "text-rose-400 font-semibold" : "text-emerald-400"}>
                       {t.status.toUpperCase()}
                     </span>
                   </div>
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  {t.source} → {t.destination}
-                  {t.error && <span className="ml-2 text-rose-400">({t.error})</span>}
+                <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2">
+                  <span>{t.source} → {t.destination}</span>
+                  {t.engine_id && (
+                    <span className="font-mono text-[10px] text-slate-500">
+                      EngineID: {t.engine_id}
+                    </span>
+                  )}
+                  {t.error && <span className="text-rose-400">({t.error})</span>}
                 </div>
                 {t.varbinds.length > 0 && (
                   <div className="mt-1 rounded bg-[#080c14] p-2 font-mono text-[11px] space-y-0.5">
