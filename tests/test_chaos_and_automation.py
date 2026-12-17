@@ -271,3 +271,65 @@ async def test_threshold_triggered_traps_and_recovery(tmp_path):
             del_resp = await client.delete("/api/devices/cp-fw-01/thresholds/custom_disk_rule")
             assert del_resp.status_code == 200
             assert del_resp.json()["deleted"] is True
+
+
+@pytest.mark.asyncio
+async def test_scenario_recovery_fires_threshold_recovery_trap(tmp_path):
+    """Regression: recovering a scenario that breached a threshold must emit the threshold's recovery trap."""
+    app = _make_isolated_app(tmp_path)
+
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # Attach a recovery trap to cp_high_cpu (drop_attack_surge has no scenario recovery trap)
+            upd = await client.put(
+                "/api/devices/cp-fw-01/thresholds",
+                json={
+                    "id": "cp_high_cpu",
+                    "name": "High Overall CPU (>= 85%)",
+                    "oid": "1.3.6.1.4.1.2620.1.6.7.2.4.0",
+                    "operator": "gte",
+                    "threshold": 85,
+                    "trap_template_id": "cpu_core_util_trap",
+                    "recovery_trap_template_id": "cluster_state_active",
+                    "cooldown_sec": 0,
+                    "enabled": True,
+                },
+            )
+            assert upd.status_code == 200
+            assert upd.json()["breached"] is False
+
+            await client.delete("/api/traps/logs")
+
+            # Trigger drop_attack_surge (pushes procUsage.0 to 94 >= 85)
+            trig = await client.post(
+                "/api/devices/cp-fw-01/scenarios/drop_attack_surge/trigger",
+                json={"emit_trap": True},
+            )
+            assert trig.status_code == 200
+
+            rules_breached = (await client.get("/api/devices/cp-fw-01/thresholds")).json()
+            cpu_rule = next(r for r in rules_breached if r["id"] == "cp_high_cpu")
+            assert cpu_rule["breached"] is True
+
+            # Recover scenario -> evaluate_thresholds must clear breach and fire cluster_state_active
+            rec = await client.post(
+                "/api/devices/cp-fw-01/scenarios/drop_attack_surge/recover",
+                json={"emit_trap": True},
+            )
+            assert rec.status_code == 200
+            assert any(
+                t["trap_oid"] == "1.3.6.1.4.1.2620.1.2000.6.1"
+                for t in rec.json()["traps_sent"]
+            )
+
+            rules_cleared = (await client.get("/api/devices/cp-fw-01/thresholds")).json()
+            cpu_rule_after = next(r for r in rules_cleared if r["id"] == "cp_high_cpu")
+            assert cpu_rule_after["breached"] is False
+
+            traps = (await client.get("/api/traps/logs")).json()
+            assert any(
+                t["direction"] == "outbound" and t["trap_oid"] == "1.3.6.1.4.1.2620.1.2000.6.1"
+                for t in traps
+            )

@@ -759,21 +759,13 @@ class SimulatorManager:
                         except (TypeError, ValueError):
                             pass
 
-    def _apply_scenario_recovery_state(self, dev: SimulatedDevice, sc: ScenarioDefinition) -> None:
+    async def _apply_scenario_recovery_state(
+        self, dev: SimulatedDevice, sc: ScenarioDefinition
+    ) -> list[TrapLogEntry]:
         for action in sc.actions:
             dev.store.restore_oid_baseline(action.oid)
         dev.active_scenarios.discard(sc.id)
-        for rule in dev.thresholds.values():
-            if rule.enabled and rule.breached:
-                entry = dev.store.get_entry(rule.oid)
-                if entry is not None:
-                    try:
-                        val = float(dev.store.get_live_value(entry))
-                        if not _compare_threshold(val, rule.operator, rule.threshold):
-                            rule.breached = False
-                            rule.last_value = val
-                    except (TypeError, ValueError):
-                        pass
+        return await self.evaluate_thresholds(dev.id)
 
     async def _run_auto_recover(
         self,
@@ -792,7 +784,7 @@ class SimulatorManager:
             if sc is None:
                 return
             dev.scenario_automations.pop(scenario_id, None)
-            self._apply_scenario_recovery_state(dev, sc)
+            await self._apply_scenario_recovery_state(dev, sc)
             if (
                 emit_trap
                 and sc.recovery_trap_template_id
@@ -847,7 +839,7 @@ class SimulatorManager:
 
                 if scenario_id in dev.active_scenarios:
                     # Transition fault -> recovered
-                    self._apply_scenario_recovery_state(dev, sc)
+                    await self._apply_scenario_recovery_state(dev, sc)
                     auto.flap_count += 1
                     if (
                         emit_trap
@@ -864,6 +856,7 @@ class SimulatorManager:
                 else:
                     # Transition recovered -> fault
                     self._apply_scenario_fault_state(dev, sc)
+                    await self.evaluate_thresholds(dev.id)
                     auto.flap_count += 1
                     if emit_trap and sc.trap_template_id and sc.trap_template_id in dev.traps:
                         await self.send_template_trap(
@@ -882,7 +875,7 @@ class SimulatorManager:
                 sc = dev.scenarios.get(scenario_id)
                 if sc is not None:
                     was_active = scenario_id in dev.active_scenarios
-                    self._apply_scenario_recovery_state(dev, sc)
+                    await self._apply_scenario_recovery_state(dev, sc)
                     if (
                         was_active
                         and emit_trap
@@ -946,14 +939,17 @@ class SimulatorManager:
 
         self._cancel_scenario_automation(dev, scenario_id)
         self._apply_scenario_fault_state(dev, sc)
+        threshold_traps = await self.evaluate_thresholds(device_id)
 
-        trap_logs: list[TrapLogEntry] = []
+        trap_logs: list[TrapLogEntry] = list(threshold_traps)
         if req.emit_trap and sc.trap_template_id and sc.trap_template_id in dev.traps:
-            trap_logs = await self.send_template_trap(
-                TrapSendRequest(
-                    device_id=device_id,
-                    template_id=sc.trap_template_id,
-                    destination_ids=req.destination_ids,
+            trap_logs.extend(
+                await self.send_template_trap(
+                    TrapSendRequest(
+                        device_id=device_id,
+                        template_id=sc.trap_template_id,
+                        destination_ids=req.destination_ids,
+                    )
                 )
             )
 
@@ -1026,19 +1022,21 @@ class SimulatorManager:
             raise KeyError(f"Scenario '{scenario_id}' not found on {device_id}")
 
         self._cancel_scenario_automation(dev, scenario_id)
-        self._apply_scenario_recovery_state(dev, sc)
+        threshold_traps = await self._apply_scenario_recovery_state(dev, sc)
 
-        trap_logs: list[TrapLogEntry] = []
+        trap_logs: list[TrapLogEntry] = list(threshold_traps)
         if (
             req.emit_trap
             and sc.recovery_trap_template_id
             and sc.recovery_trap_template_id in dev.traps
         ):
-            trap_logs = await self.send_template_trap(
-                TrapSendRequest(
-                    device_id=device_id,
-                    template_id=sc.recovery_trap_template_id,
-                    destination_ids=req.destination_ids,
+            trap_logs.extend(
+                await self.send_template_trap(
+                    TrapSendRequest(
+                        device_id=device_id,
+                        template_id=sc.recovery_trap_template_id,
+                        destination_ids=req.destination_ids,
+                    )
                 )
             )
 
