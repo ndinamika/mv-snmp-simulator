@@ -82,6 +82,48 @@ snmpwalk -v3 -u snmpadmin -l authPriv -a SHA -A "AuthPass123!" -x AES -X "PrivPa
 snmpget -v2c -c public 127.0.0.1:1166 1.3.6.1.4.1.2620.1.5.6.0
 ```
 
+## Updating an Existing Installation
+
+The helper scripts automatically stash and restore local edits (such as `config/devices.yaml` or custom `profiles/`), pull the latest changes, update Python dependencies, and rebuild the React UI:
+
+**Windows (Native):**
+```powershell
+.\update.ps1        # Update only
+.\update.ps1 -Start # Update and launch immediately
+```
+
+**Linux / macOS (Native):**
+```bash
+chmod +x update.sh
+./update.sh
+```
+
+**Docker Compose (Multi-IP):**
+```bash
+./update.sh --docker
+# Or manually:
+git pull && docker compose up -d --build
+```
+
+## Logging & NMS Troubleshooting
+
+The simulator writes both console logs and rotating log files (default `logs/`, 10 MB × 5 backups; mounted per-container under `./logs/<service>/` in Docker Compose):
+
+- **`logs/snmp_traffic.log`**: Focused NMS ↔ Simulator traffic stream including source IP:port, SNMP version, community/USM username, security level, `GET`/`GETNEXT`/`GETBULK`/`SET` operations, OID misses (`NoSuchObject`/`NoSuchInstance`), failed `SET`s, outbound/inbound traps (with EngineID), VACM `ACCESS_DENIED`, and silent auth/USM `AUTH_FAIL` packets (wrong community, unknown v3 user, auth digest mismatch, priv decryption error).
+- **`logs/simulator.log`**: Full application, API, device lifecycle, and SNMP logs.
+- **Web UI & REST API**: Inspect live errors in **Poll Monitor** (with **Errors & Misses** filter and inline **Log File** tail viewer) or via `GET /api/logs/status` and `GET /api/logs/tail?file=snmp_traffic&lines=200`.
+
+### Logging Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `SIM_LOG_DIR` | `./logs` | Directory for rotating log files |
+| `SIM_LOG_LEVEL` | `INFO` | Log verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `SIM_LOG_TO_FILE` | `true` | Set to `false` to disable rotating file output |
+| `SIM_LOG_MAX_BYTES` | `10485760` | Max size per log file before rotation (10 MB) |
+| `SIM_LOG_BACKUP_COUNT` | `5` | Number of rotated backup files to retain |
+| `SIM_PYSNMP_DEBUG` | *(empty)* | Optional PySNMP protocol debug flags (e.g. `secmod,msgproc,io` or `all`) |
+
 ## Running Automated Tests
 
 ```powershell
