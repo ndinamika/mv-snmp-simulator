@@ -43,229 +43,254 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
 
   const opBadgeClass = (ev: PollEvent) => {
     if (ev.status === "error" || ev.operation === "AUTH_FAIL" || ev.operation === "ACCESS_DENIED") {
-      return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      return "bg-rose-500/15 text-rose-300 border border-rose-500/35";
     }
-    if (ev.operation === "SET") return "bg-amber-500/20 text-amber-300";
-    if (ev.operation === "GETBULK") return "bg-indigo-500/20 text-indigo-300";
-    return "bg-sky-500/20 text-sky-300";
+    if (ev.operation === "SET") return "bg-amber-500/15 text-amber-300 border border-amber-500/30";
+    if (ev.operation === "GETBULK") return "bg-teal-500/15 text-teal-300 border border-teal-500/30";
+    return "bg-sky-500/15 text-sky-300 border border-sky-400/25";
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#233047] bg-[#111827] px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-          <Activity className="w-4 h-4 text-sky-400" />
-          Live Incoming SNMP Polling Stream ({filtered.length} recent events)
+    <div className="space-y-5">
+      <div className="surface-panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium text-slate-100">
+          <Activity className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+          <span className="font-mono tabular-nums">
+            {filtered.length} recent {filtered.length === 1 ? "event" : "events"}
+          </span>
           {errorCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-300">
-              <AlertTriangle className="w-3 h-3" /> {errorCount} error{errorCount === 1 ? "" : "s"}
+            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 border border-rose-500/35 px-2 py-0.5 text-xs font-medium text-rose-300">
+              <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+              {errorCount} error{errorCount === 1 ? "" : "s"}
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="poll-device-filter" className="sr-only">
+            Filter events by device
+          </label>
           <select
+            id="poll-device-filter"
             value={deviceFilter}
             onChange={(e) => setDeviceFilter(e.target.value)}
-            className="rounded-lg border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 text-slate-100"
+            className="input-field w-auto min-w-[160px]"
           >
-            <option value="">All Devices</option>
+            <option value="">All devices</option>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
           </select>
+
           <button
+            type="button"
+            aria-pressed={errorsOnly}
             onClick={() => setErrorsOnly((v) => !v)}
-            className={`rounded-lg px-3 py-1.5 font-medium ${
-              errorsOnly
-                ? "bg-rose-600 text-white"
-                : "bg-slate-800 text-slate-300 hover:text-slate-100"
-            }`}
+            className={`btn ${errorsOnly ? "btn-danger" : "btn-secondary"}`}
           >
-            Errors &amp; Misses
+            Errors and misses
           </button>
+
           <button
+            type="button"
+            aria-expanded={showLogFile}
             onClick={() => {
               const next = !showLogFile;
               setShowLogFile(next);
               if (next) loadLogTail(logFileType);
             }}
-            className={`flex items-center gap-1 rounded-lg px-3 py-1.5 font-medium ${
-              showLogFile
-                ? "bg-sky-600 text-white"
-                : "bg-slate-800 text-slate-300 hover:text-sky-300"
+            className={`btn ${
+              showLogFile ? "bg-sky-400/15 text-sky-200 border border-sky-400/40" : "btn-secondary"
             }`}
           >
-            <FileText className="w-3.5 h-3.5" /> Log File
+            <FileText className="w-4 h-4" aria-hidden="true" />
+            <span>Log file</span>
           </button>
+
           <button
+            type="button"
             onClick={async () => {
               await api.clearPollLogs();
               onRefresh();
             }}
-            className="flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-slate-300 hover:text-rose-300"
+            className="btn btn-secondary"
           >
-            <Trash2 className="w-3.5 h-3.5" /> Clear
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
+            <span>Clear</span>
           </button>
         </div>
       </div>
 
       {showLogFile && (
-        <div className="rounded-xl border border-[#233047] bg-[#111827] p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
+        <section className="surface-panel p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
+                aria-pressed={logFileType === "snmp_traffic"}
                 onClick={() => {
                   setLogFileType("snmp_traffic");
                   loadLogTail("snmp_traffic");
                 }}
-                className={`rounded px-2.5 py-1 font-medium ${
-                  logFileType === "snmp_traffic"
-                    ? "bg-sky-600 text-white"
-                    : "bg-slate-800 text-slate-300"
-                }`}
+                className={`filter-chip ${logFileType === "snmp_traffic" ? "filter-chip-active" : ""}`}
               >
                 snmp_traffic.log
               </button>
               <button
+                type="button"
+                aria-pressed={logFileType === "simulator"}
                 onClick={() => {
                   setLogFileType("simulator");
                   loadLogTail("simulator");
                 }}
-                className={`rounded px-2.5 py-1 font-medium ${
-                  logFileType === "simulator"
-                    ? "bg-sky-600 text-white"
-                    : "bg-slate-800 text-slate-300"
-                }`}
+                className={`filter-chip ${logFileType === "simulator" ? "filter-chip-active" : ""}`}
               >
                 simulator.log
               </button>
               {logTail && (
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono tabular-nums text-xs text-slate-400">
                   {logTail.path} ({logTail.count} lines)
                 </span>
               )}
             </div>
             <button
+              type="button"
               onClick={() => loadLogTail(logFileType)}
               disabled={loadingLog}
-              className="flex items-center gap-1 rounded bg-slate-800 px-2.5 py-1 text-slate-300 hover:text-white disabled:opacity-50"
+              className="btn btn-secondary"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingLog ? "animate-spin" : ""}`} /> Refresh
+              <RefreshCw
+                className={`w-4 h-4 ${loadingLog ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
             </button>
           </div>
+
           {logError ? (
-            <div className="rounded bg-rose-950/40 px-3 py-2 text-xs text-rose-300">{logError}</div>
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3.5 py-2.5 text-sm text-rose-200"
+            >
+              {logError}
+            </div>
           ) : (
-            <pre className="max-h-72 overflow-auto rounded-lg bg-[#080c14] p-3 font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap break-all">
+            <pre className="max-h-72 overflow-auto rounded-lg bg-noc-inset border border-[var(--border-subtle)] p-3.5 font-mono text-xs leading-relaxed text-slate-300 whitespace-pre-wrap break-all">
               {logTail && logTail.lines.length > 0
                 ? logTail.lines.join("\n")
                 : "Log file is currently empty."}
             </pre>
           )}
-        </div>
+        </section>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-[#233047] bg-[#111827]">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#233047] bg-[#0c121e] text-slate-400 uppercase text-[10px]">
-            <tr>
-              <th className="px-3 py-2.5">Time</th>
-              <th className="px-3 py-2.5">Source NMS</th>
-              <th className="px-3 py-2.5">Device</th>
-              <th className="px-3 py-2.5">Auth</th>
-              <th className="px-3 py-2.5">Op</th>
-              <th className="px-3 py-2.5">Requested OID(s)</th>
-              <th className="px-3 py-2.5">Result / Diagnostic</th>
-              <th className="px-3 py-2.5 text-right">Latency</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#1b2538] font-mono">
-            {filtered.length === 0 ? (
+      <div className="surface-panel overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-[var(--border-subtle)] bg-noc-rail text-slate-300 text-xs font-medium">
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center font-sans text-slate-500">
-                  Waiting for incoming SNMP GET / GETNEXT / GETBULK / SET traffic... Auth failures and VACM denials from your NMS will also appear here.
-                </td>
+                <th className="px-2.5 py-3">Time</th>
+                <th className="px-2.5 py-3">Source NMS</th>
+                <th className="px-2.5 py-3">Device</th>
+                <th className="px-2.5 py-3">Auth</th>
+                <th className="px-2.5 py-3">Op</th>
+                <th className="px-2.5 py-3">Requested OIDs</th>
+                <th className="px-2.5 py-3">Result or diagnostic</th>
+                <th className="px-2.5 py-3 text-right">Latency</th>
               </tr>
-            ) : (
-              filtered.map((ev, i) => {
-                const isError = ev.status === "error";
-                const isMiss = !isError && hasOidMiss(ev);
-                return (
-                  <tr
-                    key={i}
-                    className={
-                      isError
-                        ? "bg-rose-950/20 hover:bg-rose-950/30"
-                        : isMiss
-                        ? "bg-amber-950/10 hover:bg-amber-950/20"
-                        : "hover:bg-[#162033]"
-                    }
-                  >
-                    <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
-                      {new Date(ev.timestamp).toLocaleTimeString()}
-                    </td>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap">
-                      {ev.source || "—"}
-                    </td>
-                    <td className="px-3 py-2 font-sans text-slate-200 whitespace-nowrap">
-                      {ev.device_name}
-                    </td>
-                    <td className="px-3 py-2 text-slate-300 whitespace-nowrap">
-                      {ev.version ? (
-                        <span>
-                          <span className="uppercase text-slate-400">{ev.version}</span>
-                          {ev.security_name ? ` · ${ev.security_name}` : ""}
-                          {ev.version === "v3" && ev.security_level
-                            ? ` (${ev.security_level})`
-                            : ""}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${opBadgeClass(
-                          ev
-                        )}`}
-                      >
-                        {ev.operation}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-sky-300 max-w-xs truncate">
-                      {ev.requested_oids.length > 0
-                        ? ev.requested_oids.map((o) => `.${o}`).join(", ")
-                        : "—"}
-                    </td>
-                    <td
-                      className={`px-3 py-2 max-w-md truncate ${
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)] font-mono text-xs">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center font-sans text-sm text-slate-400">
+                    No SNMP polling traffic recorded yet. Incoming GET, GETNEXT, GETBULK, SET requests, and auth errors appear here live.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((ev, idx) => {
+                  const isError = ev.status === "error";
+                  const isMiss = !isError && hasOidMiss(ev);
+                  const rowKey = `${ev.timestamp}-${ev.device_id}-${ev.operation}-${ev.requested_oids[0] || "none"}-${idx}`;
+                  return (
+                    <tr
+                      key={rowKey}
+                      className={
                         isError
-                          ? "text-rose-300 font-sans"
+                          ? "bg-rose-950/20 hover:bg-rose-950/30"
                           : isMiss
-                          ? "text-amber-300"
-                          : "text-emerald-300"
-                      }`}
-                      title={
-                        isError
-                          ? ev.error || ""
-                          : ev.results.map((r) => `${r.oid}=${r.value} (${r.type})`).join(" | ")
+                          ? "bg-amber-950/15 hover:bg-amber-950/25"
+                          : "hover:bg-noc-hover/60"
                       }
                     >
-                      {isError
-                        ? ev.error || "SNMP error"
-                        : ev.results.map((r) => `${r.value} (${r.type})`).join(" | ")}
-                    </td>
-                    <td className="px-3 py-2 text-right text-slate-400 whitespace-nowrap">
-                      {ev.latency_ms}ms
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                      <td className="px-2.5 py-2.5 text-slate-400 whitespace-nowrap tabular-nums">
+                        {new Date(ev.timestamp).toLocaleTimeString()}
+                      </td>
+                      <td className="px-2.5 py-2.5 text-slate-300 whitespace-nowrap">
+                        {ev.source || "—"}
+                      </td>
+                      <td className="px-2.5 py-2.5 font-sans text-[13px] text-slate-100 whitespace-nowrap max-w-[155px] truncate" title={ev.device_name}>
+                        {ev.device_name}
+                      </td>
+                      <td className="px-2.5 py-2.5 text-slate-300 whitespace-nowrap max-w-[165px] truncate">
+                        {ev.version ? (
+                          <span>
+                            <span className="uppercase text-slate-400">{ev.version}</span>
+                            {ev.security_name ? ` · ${ev.security_name}` : ""}
+                            {ev.version === "v3" && ev.security_level
+                              ? ` (${ev.security_level})`
+                              : ""}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
+                        <span className={`rounded px-2 py-0.5 text-xs font-medium ${opBadgeClass(ev)}`}>
+                          {ev.operation}
+                        </span>
+                      </td>
+                      <td
+                        className="px-2.5 py-2.5 text-sky-300 max-w-[135px] truncate"
+                        title={
+                          ev.requested_oids.length > 0
+                            ? ev.requested_oids.map((o) => `.${o}`).join(", ")
+                            : ""
+                        }
+                      >
+                        {ev.requested_oids.length > 0
+                          ? ev.requested_oids.map((o) => `.${o}`).join(", ")
+                          : "—"}
+                      </td>
+                      <td
+                        className={`px-2.5 py-2.5 max-w-[180px] truncate ${
+                          isError
+                            ? "text-rose-300 font-sans text-[13px]"
+                            : isMiss
+                            ? "text-amber-300"
+                            : "text-emerald-300"
+                        }`}
+                        title={
+                          isError
+                            ? ev.error || ""
+                            : ev.results.map((r) => `${r.oid}=${r.value} (${r.type})`).join(" | ")
+                        }
+                      >
+                        {isError
+                          ? ev.error || "SNMP error"
+                          : ev.results.map((r) => `${r.value} (${r.type})`).join(" | ")}
+                      </td>
+                      <td className="px-2.5 py-2.5 text-right text-slate-300 whitespace-nowrap tabular-nums">
+                        {ev.latency_ms} ms
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

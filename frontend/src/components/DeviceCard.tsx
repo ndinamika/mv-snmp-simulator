@@ -2,6 +2,7 @@ import React from "react";
 import {
   Activity,
   AlertTriangle,
+  Network,
   Play,
   Radio,
   Router,
@@ -9,40 +10,30 @@ import {
   Shield,
   Square,
   Wifi,
-  Network,
 } from "lucide-react";
 import type { DeviceSummary } from "../api/client";
 
-const VENDOR_STYLES: Record<string, { badge: string; border: string }> = {
-  Cisco: {
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    border: "hover:border-sky-500/50",
-  },
-  F5: {
-    badge: "bg-rose-500/15 text-rose-300 border-rose-500/30",
-    border: "hover:border-rose-500/50",
-  },
-  "Check Point": {
-    badge: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
-    border: "hover:border-fuchsia-500/50",
-  },
+const VENDOR_BADGE: Record<string, string> = {
+  Cisco: "bg-sky-500/12 text-sky-300 border-sky-400/25",
+  F5: "bg-rose-500/12 text-rose-300 border-rose-400/25",
+  "Check Point": "bg-teal-500/12 text-teal-300 border-teal-400/25",
 };
 
 function DeviceIcon({ role }: { role: string }) {
   const cls = "w-5 h-5 text-slate-300";
   switch (role) {
     case "Firewall":
-      return <Shield className={cls} />;
+      return <Shield className={cls} aria-hidden="true" />;
     case "Router":
-      return <Router className={cls} />;
+      return <Router className={cls} aria-hidden="true" />;
     case "Switch":
-      return <Network className={cls} />;
+      return <Network className={cls} aria-hidden="true" />;
     case "WLC":
-      return <Wifi className={cls} />;
+      return <Wifi className={cls} aria-hidden="true" />;
     case "Load Balancer":
-      return <Server className={cls} />;
+      return <Server className={cls} aria-hidden="true" />;
     default:
-      return <Activity className={cls} />;
+      return <Activity className={cls} aria-hidden="true" />;
   }
 }
 
@@ -53,81 +44,89 @@ interface Props {
 }
 
 export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun }) => {
-  const style = VENDOR_STYLES[device.vendor] || {
-    badge: "bg-slate-500/15 text-slate-300 border-slate-500/30",
-    border: "hover:border-slate-500/50",
-  };
+  const vendorClass =
+    VENDOR_BADGE[device.vendor] || "bg-slate-700/40 text-slate-200 border-slate-600/40";
   const hasFault = device.active_scenarios.length > 0;
 
+  const protocols: string[] = [];
+  if (device.snmp_v2.enabled) protocols.push("v2c");
+  if (device.snmp_v3_users.length > 0) protocols.push("v3");
+
   return (
-    <div
-      onClick={() => onSelect(device.id)}
-      className={`group cursor-pointer rounded-xl border bg-[#111827] p-4 transition-all ${
+    <article
+      className={`group relative flex flex-col justify-between rounded-xl border bg-noc-surface p-5 transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#151c29] ${
         hasFault
-          ? "border-amber-500/60 shadow-[0_0_20px_-8px_rgba(245,158,11,0.35)]"
-          : "border-[#233047]"
-      } ${style.border}`}
+          ? "border-amber-500/40 border-l-2 border-l-amber-400 hover:border-amber-400/70"
+          : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+      }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#192338] border border-[#273652]">
+      {/* Top row: Icon, title button (stretched card trigger), explicit Start/Stop action */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-noc-inset border border-[var(--border-subtle)]">
             <DeviceIcon role={device.device_type} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-slate-100 group-hover:text-sky-300 transition-colors">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[15px] font-semibold text-slate-100 leading-snug">
+              <button
+                type="button"
+                onClick={() => onSelect(device.id)}
+                className="text-left group-hover:text-sky-300 transition-colors after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-sky-400 focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-noc-canvas"
+              >
                 {device.name}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-400 truncate max-w-[230px]">{device.platform}</p>
+              </button>
+            </h2>
+            <p className="text-[13px] text-slate-400 truncate mt-0.5" title={device.platform}>
+              {device.platform}
+            </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onToggleRun(device);
           }}
-          title={device.running ? "Stop SNMP Agent" : "Start SNMP Agent"}
-          className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border transition ${
+          aria-label={device.running ? `Stop ${device.name}` : `Start ${device.name}`}
+          className={`relative z-10 inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-[32px] rounded-lg px-3 text-xs font-medium border transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.98] shrink-0 ${
             device.running
-              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40"
-              : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-emerald-500/20 hover:text-emerald-300"
+              ? "bg-noc-inset text-slate-200 border-[var(--border-strong)] hover:bg-rose-500/15 hover:text-rose-200 hover:border-rose-500/40"
+              : "bg-emerald-500/12 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/20"
           }`}
         >
           {device.running ? (
             <>
-              <Square className="w-3 h-3 fill-current" /> Online
+              <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+              <span>Stop</span>
             </>
           ) : (
             <>
-              <Play className="w-3 h-3 fill-current" /> Stopped
+              <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+              <span>Start</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Vendor / Role / Endpoint Badges */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className={`rounded-md border px-2 py-0.5 font-medium ${style.badge}`}>
+      {/* Single compact metadata line */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-400">
+        <span className={`rounded-md border px-2 py-0.5 font-medium ${vendorClass}`}>
           {device.vendor}
         </span>
-        <span className="rounded-md border border-slate-700 bg-slate-800/80 px-2 py-0.5 text-slate-300">
-          {device.device_type}
-        </span>
-        <span className="rounded-md border border-slate-700/80 bg-[#0d1320] px-2 py-0.5 font-mono text-sky-300">
+        <span className="text-slate-300">{device.device_type}</span>
+        <span className="font-mono tabular-nums text-sky-300">
           {device.display_ip}:{device.port}
         </span>
-        {device.snmp_v2.enabled && (
-          <span className="rounded-md bg-slate-800/70 px-1.5 py-0.5 text-slate-400">v2c</span>
-        )}
-        {device.snmp_v3_users.length > 0 && (
-          <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-indigo-300">v3</span>
+        {protocols.length > 0 && (
+          <span className="font-mono text-slate-300 whitespace-nowrap rounded bg-noc-inset border border-[var(--border-subtle)] px-1.5 py-0.5">
+            {protocols.join(" · ")}
+          </span>
         )}
       </div>
 
-      {/* Live Metrics Grid */}
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      {/* Flat typographic 2x2 metric grid (no nested bordered boxes) */}
+      <dl className="mt-4 py-3.5 border-y border-[var(--border-subtle)] grid grid-cols-2 gap-x-4 gap-y-3">
         {Object.entries(device.metrics).map(([k, m]) => {
           const upper = m.display.toUpperCase();
           const isBad =
@@ -140,46 +139,55 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun }) =
             upper.includes("IDLE") ||
             upper.includes("FAILED");
           return (
-            <div
-              key={k}
-              className="rounded-lg bg-[#0c121e] border border-[#1d293e] px-2.5 py-1.5"
-            >
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                {m.label}
-              </div>
-              <div
-                className={`mt-0.5 text-sm font-semibold font-mono truncate ${
-                  isBad ? "text-amber-400" : "text-slate-100"
+            <div key={k} className="min-w-0">
+              <dt className="text-xs text-slate-400 truncate">{m.label}</dt>
+              <dd
+                className={`mt-0.5 text-[15px] font-medium font-mono tabular-nums truncate ${
+                  isBad ? "text-amber-300" : "text-slate-100"
                 }`}
+                title={m.display}
               >
                 {m.display}
-              </div>
+              </dd>
             </div>
           );
         })}
-      </div>
+      </dl>
 
-      {/* Footer stats & fault badge */}
-      <div className="mt-3 pt-2.5 border-t border-[#1e2a40] flex items-center justify-between text-xs text-slate-400">
-        <div className="flex items-center gap-3">
+      {/* Footer status & counters */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-3.5 text-slate-400 font-mono tabular-nums">
           <span title="Total OIDs">{device.oid_count} OIDs</span>
-          <span className="flex items-center gap-1" title="SNMP Poll Requests">
-            <Activity className="w-3.5 h-3.5 text-sky-400" /> {device.poll_count}
+          <span className="inline-flex items-center gap-1" title="SNMP poll requests">
+            <Activity className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            {device.poll_count}
           </span>
-          <span className="flex items-center gap-1" title="SNMP Traps Sent">
-            <Radio className="w-3.5 h-3.5 text-amber-400" /> {device.trap_count}
+          <span className="inline-flex items-center gap-1" title="SNMP traps sent">
+            <Radio className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            {device.trap_count}
           </span>
         </div>
 
-        {hasFault ? (
-          <span className="flex items-center gap-1 text-amber-400 font-medium">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            {device.active_scenarios.length} fault{device.active_scenarios.length > 1 ? "s" : ""}
-          </span>
-        ) : (
-          <span className="text-emerald-400/90 text-[11px]">Healthy</span>
-        )}
+        <div className="flex items-center gap-2">
+          {!device.running ? (
+            <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium">
+              <span className="h-2 w-2 rounded-full bg-slate-500" aria-hidden="true" />
+              Stopped
+            </span>
+          ) : hasFault ? (
+            <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
+              <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+              {device.active_scenarios.length} active fault
+              {device.active_scenarios.length > 1 ? "s" : ""}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              Online
+            </span>
+          )}
+        </div>
       </div>
-    </div>
+    </article>
   );
 };

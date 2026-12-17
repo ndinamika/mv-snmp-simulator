@@ -1,13 +1,5 @@
 import React, { useState } from "react";
-import {
-  Check,
-  Pin,
-  PinOff,
-  Play,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Check, Pin, PinOff, Play, Plus, Search, Trash2, X } from "lucide-react";
 import type { OidEntry, SelfPollResponse, SnmpValueType } from "../api/client";
 
 const VALUE_TYPES: SnmpValueType[] = [
@@ -39,6 +31,7 @@ export const OidBrowser: React.FC<Props> = ({
   const [search, setSearch] = useState("");
   const [editingOid, setEditingOid] = useState<string | null>(null);
   const [editVal, setEditVal] = useState("");
+  const [confirmDeleteOid, setConfirmDeleteOid] = useState<string | null>(null);
 
   // Add custom OID state
   const [showAdd, setShowAdd] = useState(false);
@@ -65,7 +58,8 @@ export const OidBrowser: React.FC<Props> = ({
     );
   });
 
-  const handleRunPoll = async () => {
+  const handleRunPoll = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setPollBusy(true);
     try {
       const res = await onSelfPoll(pollOp, pollOid, pollVer);
@@ -89,66 +83,100 @@ export const OidBrowser: React.FC<Props> = ({
     setShowAdd(false);
   };
 
+  const saveInlineEdit = async (o: OidEntry) => {
+    await onUpsert({
+      oid: o.oid,
+      name: o.name,
+      mib: o.mib,
+      type: o.type,
+      value: editVal,
+      writable: o.writable,
+      pinned: true,
+    });
+    setEditingOid(null);
+  };
+
   return (
-    <div className="space-y-4">
-      {/* Built-in Real UDP SNMP GET / WALK Tester */}
-      <div className="rounded-xl border border-sky-500/30 bg-[#0e1726] p-4 space-y-3">
+    <div className="space-y-5">
+      {/* UDP SNMP Poll Tester */}
+      <section className="surface-panel p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-sky-300">
-            Live UDP SNMP Poll Tester (sends real SNMP packets to this device)
-          </h3>
-          <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold text-slate-100">UDP SNMP poll tester</h2>
+          <span className="text-xs text-slate-400">Sends live UDP packets to this agent</span>
+        </div>
+
+        <form onSubmit={handleRunPoll} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div className="sm:col-span-3 lg:col-span-2">
+            <label htmlFor="poll-ver" className="field-label">
+              Version
+            </label>
             <select
+              id="poll-ver"
               value={pollVer}
               onChange={(e) => setPollVer(e.target.value as "v2c" | "v3")}
-              className="rounded-lg border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-xs text-slate-100"
+              className="input-field"
             >
               <option value="v2c">SNMPv2c</option>
               <option value="v3">SNMPv3 (authPriv)</option>
             </select>
+          </div>
+          <div className="sm:col-span-3 lg:col-span-2">
+            <label htmlFor="poll-op" className="field-label">
+              Operation
+            </label>
             <select
+              id="poll-op"
               value={pollOp}
               onChange={(e) => setPollOp(e.target.value as "GET" | "WALK")}
-              className="rounded-lg border border-[#2a3954] bg-[#111827] px-2.5 py-1.5 text-xs text-slate-100"
+              className="input-field"
             >
               <option value="WALK">SNMP WALK</option>
               <option value="GET">SNMP GET</option>
             </select>
+          </div>
+          <div className="sm:col-span-6 lg:col-span-6">
+            <label htmlFor="poll-oid" className="field-label">
+              Target OID
+            </label>
             <input
+              id="poll-oid"
               value={pollOid}
               onChange={(e) => setPollOid(e.target.value)}
-              placeholder="OID e.g. 1.3.6.1.2.1.1"
-              className="w-60 rounded-lg border border-[#2a3954] bg-[#111827] px-3 py-1.5 text-xs font-mono text-slate-100 focus:border-sky-500 focus:outline-none"
+              placeholder="1.3.6.1.2.1.1"
+              className="input-field font-mono"
             />
-            <button
-              onClick={handleRunPoll}
-              disabled={pollBusy}
-              className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              {pollBusy ? "Polling..." : "Run Poll"}
+          </div>
+          <div className="sm:col-span-12 lg:col-span-2">
+            <button type="submit" disabled={pollBusy} className="btn btn-primary w-full">
+              <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <span>{pollBusy ? "Polling…" : "Run poll"}</span>
             </button>
           </div>
-        </div>
+        </form>
 
         {pollRes && (
-          <div className="rounded-lg border border-[#1f2c44] bg-[#080c14] p-3 text-xs font-mono">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-noc-inset p-3.5 text-xs font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400 mb-2.5 pb-2 border-b border-[var(--border-subtle)]">
               <span>
-                Target: <strong className="text-slate-200">{pollRes.target}</strong> ({pollRes.version} {pollRes.operation})
+                Target: <strong className="text-slate-100">{pollRes.target}</strong> ({pollRes.version}{" "}
+                {pollRes.operation})
               </span>
-              <span className={pollRes.ok ? "text-emerald-400" : "text-rose-400"}>
+              <span
+                className={`tabular-nums font-medium ${
+                  pollRes.ok ? "text-emerald-300" : "text-rose-300"
+                }`}
+              >
                 {pollRes.ok
-                  ? `OK — ${pollRes.results.length} varbind(s) in ${pollRes.duration_ms}ms`
-                  : `ERROR: ${pollRes.error}`}
+                  ? `OK — ${pollRes.results.length} varbind${pollRes.results.length === 1 ? "" : "s"} in ${pollRes.duration_ms} ms`
+                  : `Error: ${pollRes.error}`}
               </span>
             </div>
             {pollRes.ok && (
-              <div className="max-h-48 overflow-y-auto space-y-1">
+              <div className="max-h-52 overflow-y-auto space-y-1.5">
                 {pollRes.results.map((r, i) => (
-                  <div key={i} className="flex gap-3 text-[11px]">
-                    <span className="text-sky-400 shrink-0">.{r.oid}</span>
-                    <span className="text-slate-500 shrink-0">[{r.type}]</span>
+                  <div key={`${r.oid}-${i}`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                    <span className="text-sky-300 shrink-0">.{r.oid}</span>
+                    <span className="text-slate-400 shrink-0">[{r.type}]</span>
                     <span className="text-emerald-300 break-all">{r.value}</span>
                   </div>
                 ))}
@@ -156,174 +184,257 @@ export const OidBrowser: React.FC<Props> = ({
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Search + Add Custom OID */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="relative flex-1">
+          <label htmlFor="oid-search" className="sr-only">
+            Filter OIDs by number, symbol, MIB, or value
+          </label>
+          <Search
+            className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
           <input
+            id="oid-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by OID, MIB symbol, or value..."
-            className="w-full rounded-lg border border-[#233047] bg-[#111827] pl-9 pr-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+            placeholder="Filter by OID, MIB symbol, or value…"
+            className="input-field pl-10"
           />
         </div>
         <button
+          type="button"
           onClick={() => setShowAdd((s) => !s)}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          aria-expanded={showAdd}
+          className="btn btn-secondary shrink-0"
         >
-          <Plus className="w-4 h-4" /> Add Custom OID
+          <Plus className="w-4 h-4" aria-hidden="true" />
+          <span>{showAdd ? "Close form" : "Add custom OID"}</span>
         </button>
       </div>
 
       {showAdd && (
-        <form
-          onSubmit={handleAddOid}
-          className="grid grid-cols-1 md:grid-cols-5 gap-2.5 rounded-xl border border-indigo-500/40 bg-[#111827] p-3"
-        >
-          <input
-            required
-            value={newOid}
-            onChange={(e) => setNewOid(e.target.value)}
-            placeholder="OID (e.g. 1.3.6.1.4.1.9999.1.0)"
-            className="rounded-lg border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 text-xs font-mono text-slate-100"
-          />
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Symbol Name"
-            className="rounded-lg border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 text-xs text-slate-100"
-          />
-          <select
-            value={newType}
-            onChange={(e) => setNewType(e.target.value as SnmpValueType)}
-            className="rounded-lg border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            {VALUE_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <input
-            required
-            value={newVal}
-            onChange={(e) => setNewVal(e.target.value)}
-            placeholder="Value"
-            className="rounded-lg border border-[#2a3954] bg-[#0c121e] px-2.5 py-1.5 text-xs font-mono text-slate-100"
-          />
-          <button
-            type="submit"
-            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            Save OID
-          </button>
+        <form onSubmit={handleAddOid} className="surface-panel p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-slate-100">Add custom OID</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="new-oid-num" className="field-label">
+                OID
+              </label>
+              <input
+                id="new-oid-num"
+                required
+                value={newOid}
+                onChange={(e) => setNewOid(e.target.value)}
+                placeholder="1.3.6.1.4.1.9999.1.0"
+                className="input-field font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-oid-name" className="field-label">
+                Symbol name
+              </label>
+              <input
+                id="new-oid-name"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="customMetric.0"
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-oid-type" className="field-label">
+                ASN.1 type
+              </label>
+              <select
+                id="new-oid-type"
+                value={newType}
+                onChange={(e) => setNewType(e.target.value as SnmpValueType)}
+                className="input-field"
+              >
+                {VALUE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="new-oid-val" className="field-label">
+                Initial value
+              </label>
+              <input
+                id="new-oid-val"
+                required
+                value={newVal}
+                onChange={(e) => setNewVal(e.target.value)}
+                placeholder="Value"
+                className="input-field font-mono"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowAdd(false)} className="btn btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Save OID
+            </button>
+          </div>
         </form>
       )}
 
       {/* OID Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#233047] bg-[#111827]">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#233047] bg-[#0c121e] text-slate-400 uppercase text-[10px]">
-            <tr>
-              <th className="px-3 py-2.5">OID</th>
-              <th className="px-3 py-2.5">Symbol / MIB</th>
-              <th className="px-3 py-2.5">Type</th>
-              <th className="px-3 py-2.5">Live Value</th>
-              <th className="px-3 py-2.5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#1b2538]">
-            {filtered.map((o) => {
-              const isEditing = editingOid === o.oid;
-              return (
-                <tr key={o.oid} className="hover:bg-[#162033]">
-                  <td className="px-3 py-2 font-mono text-sky-300 whitespace-nowrap">
-                    <button
-                      title="Click to load OID into Live Tester"
-                      onClick={() => {
-                        setPollOid(o.oid);
-                        setPollOp("GET");
-                      }}
-                      className="hover:underline"
-                    >
-                      .{o.oid}
-                    </button>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-slate-200">{o.name}</div>
-                    <div className="text-[10px] text-slate-500">{o.mib}</div>
-                  </td>
-                  <td className="px-3 py-2 font-mono text-slate-400">{o.type}</td>
-                  <td className="px-3 py-2 font-mono max-w-xs">
-                    {isEditing ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          value={editVal}
-                          onChange={(e) => setEditVal(e.target.value)}
-                          className="w-full rounded border border-sky-500 bg-[#090d16] px-2 py-1 text-xs text-slate-100"
-                          autoFocus
-                        />
-                        <button
-                          onClick={async () => {
-                            await onUpsert({
-                              oid: o.oid,
-                              name: o.name,
-                              mib: o.mib,
-                              type: o.type,
-                              value: editVal,
-                              writable: o.writable,
-                              pinned: true,
-                            });
-                            setEditingOid(null);
-                          }}
-                          className="rounded bg-emerald-600 p-1 text-white hover:bg-emerald-500"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => {
-                          setEditingOid(o.oid);
-                          setEditVal(String(o.value));
-                        }}
-                        title="Click to edit and pin value"
-                        className="cursor-pointer truncate text-emerald-300 hover:text-sky-300"
-                      >
-                        {String(o.value)}
-                        {o.pinned && (
-                          <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                            <Pin className="w-2.5 h-2.5" /> pinned
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
-                    {o.pinned && (
-                      <button
-                        onClick={() => onUnpin(o.oid)}
-                        title="Unpin (resume live telemetry)"
-                        className="rounded p-1 text-amber-400 hover:bg-slate-800"
-                      >
-                        <PinOff className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => onDelete(o.oid)}
-                      title="Delete OID"
-                      className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+      <div className="surface-panel overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-[var(--border-subtle)] bg-noc-rail text-slate-300 text-xs font-medium">
+              <tr>
+                <th className="px-4 py-3">OID</th>
+                <th className="px-4 py-3">Symbol and MIB</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Live value</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-400">
+                    No OIDs match &ldquo;{search}&rdquo;.
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              ) : (
+                filtered.map((o) => {
+                  const isEditing = editingOid === o.oid;
+                  const isConfirmingDelete = confirmDeleteOid === o.oid;
+                  return (
+                    <tr key={o.oid} className="hover:bg-noc-hover/60 transition-colors">
+                      <td className="px-4 py-2.5 font-mono text-sky-300 whitespace-nowrap">
+                        <button
+                          type="button"
+                          title="Load OID into UDP poll tester"
+                          onClick={() => {
+                            setPollOid(o.oid);
+                            setPollOp("GET");
+                          }}
+                          className="hover:underline text-left py-1"
+                        >
+                          .{o.oid}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-slate-100">{o.name}</div>
+                        <div className="text-xs text-slate-400">{o.mib}</div>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-slate-300 whitespace-nowrap">
+                        {o.type}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono max-w-xs">
+                        {isEditing ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              aria-label={`Value for ${o.name}`}
+                              value={editVal}
+                              onChange={(e) => setEditVal(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") saveInlineEdit(o);
+                                if (e.key === "Escape") setEditingOid(null);
+                              }}
+                              className="input-field min-h-[34px] py-1 text-xs font-mono"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Save value for ${o.name}`}
+                              onClick={() => saveInlineEdit(o)}
+                              className="btn-icon bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                            >
+                              <Check className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Cancel edit"
+                              onClick={() => setEditingOid(null)}
+                              className="btn-icon"
+                            >
+                              <X className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingOid(o.oid);
+                              setEditVal(String(o.value));
+                            }}
+                            title="Edit and pin OID value"
+                            className="group/val inline-flex items-center gap-2 max-w-full text-left py-1 text-emerald-300 hover:text-sky-300 transition-colors"
+                          >
+                            <span className="truncate">{String(o.value)}</span>
+                            {o.pinned && (
+                              <span className="shrink-0 inline-flex items-center gap-1 rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-xs font-sans text-amber-300">
+                                <Pin className="w-3 h-3" aria-hidden="true" /> Pinned
+                              </span>
+                            )}
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {o.pinned && (
+                            <button
+                              type="button"
+                              onClick={() => onUnpin(o.oid)}
+                              aria-label={`Unpin ${o.name}`}
+                              title="Unpin and resume live telemetry"
+                              className="btn-icon text-amber-300 hover:text-amber-200"
+                            >
+                              <PinOff className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {isConfirmingDelete ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await onDelete(o.oid);
+                                  setConfirmDeleteOid(null);
+                                }}
+                                className="btn btn-danger min-h-[32px] px-2.5 text-xs"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteOid(null)}
+                                className="btn btn-secondary min-h-[32px] px-2.5 text-xs"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteOid(o.oid)}
+                              aria-label={`Delete OID ${o.oid}`}
+                              title="Delete OID"
+                              className="btn-icon hover:text-rose-300"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
