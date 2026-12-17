@@ -56,7 +56,10 @@ export interface DeviceSummary {
   bind_ip: string;
   display_ip: string;
   port: number;
+  auto_start?: boolean;
   running: boolean;
+  reachable?: boolean;
+  error?: string | null;
   engine_id: string;
   snmp_v2: SnmpV2Config;
   snmp_v3_users: SnmpV3User[];
@@ -66,6 +69,14 @@ export interface DeviceSummary {
   trap_count: number;
   chaos?: DeviceChaosConfig;
   metrics: Record<string, HeadlineMetric>;
+}
+
+export interface DeviceUpdateRequest {
+  name?: string;
+  bind_ip?: string;
+  display_ip?: string;
+  port?: number;
+  auto_start?: boolean;
 }
 
 export interface ControlDefinition {
@@ -267,10 +278,51 @@ export interface ProfileSummary {
   trap_count: number;
 }
 
+const TOKEN_STORAGE_KEY = "netsim_admin_token";
+
+export class AuthRequiredError extends Error {
+  constructor(message = "Authentication required") {
+    super(message);
+    this.name = "AuthRequiredError";
+  }
+}
+
+export function getAdminToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAdminToken(token: string): void {
+  try {
+    const trimmed = token.trim();
+    if (trimmed) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let _authRequiredListener: (() => void) | null = null;
+export function onAuthRequired(cb: (() => void) | null): void {
+  _authRequiredListener = cb;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAdminToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(token ? { "X-API-Key": token } : {}),
+    ...((init?.headers as Record<string, string>) || {}),
+  };
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers,
   });
   if (!res.ok) {
     const text = await res.text();
@@ -281,13 +333,39 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // keep raw text
     }
+    if (res.status === 401) {
+      _authRequiredListener?.();
+      throw new AuthRequiredError(msg || "Authentication required");
+    }
     throw new Error(msg || `HTTP ${res.status}`);
   }
   return res.json();
 }
 
+export interface LogStatusResponse {
+  level: string;
+  log_to_file: boolean;
+  log_dir: string;
+  simulator_log?: string | null;
+  snmp_traffic_log?: string | null;
+  pysnmp_debug?: string | null;
+  mode?: string;
+  agents?: string[];
+}
+
+export interface HealthResponse {
+  status: string;
+  mode: string;
+  device_count: number;
+  running_count?: number;
+  trap_receiver_running: boolean;
+  trap_receiver_port: number;
+  agents?: { url: string; reachable: boolean; device_ids: string[]; error?: string | null }[];
+}
+
 export const api = {
-  health: () => req<{ status: string; mode: string; trap_receiver_running: boolean; trap_receiver_port: number }>("/api/health"),
+  authStatus: () => req<{ auth_required: boolean; authenticated: boolean }>("/api/auth/status"),
+  health: () => req<HealthResponse>("/api/health"),
   listDevices: () => req<DeviceSummary[]>("/api/devices"),
   getDevice: (id: string) => req<DeviceDetail>(`/api/devices/${id}`),
   createDevice: (body: {
@@ -295,8 +373,12 @@ export const api = {
     name: string;
     profile: string;
     port: number;
+    bind_ip?: string;
+    display_ip?: string;
     auto_start?: boolean;
   }) => req<DeviceDetail>("/api/devices", { method: "POST", body: JSON.stringify(body) }),
+  updateDevice: (id: string, body: DeviceUpdateRequest) =>
+    req<DeviceDetail>(`/api/devices/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteDevice: (id: string) => req(`/api/devices/${id}`, { method: "DELETE" }),
   startDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/start`, { method: "POST" }),
   stopDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/stop`, { method: "POST" }),
@@ -386,22 +468,86 @@ export const api = {
 
   listProfiles: () => req<ProfileSummary[]>("/api/profiles"),
   getProfileYaml: (id: string) => req<{ id: string; yaml_content: string }>(`/api/profiles/${id}`),
-  saveProfileYaml: (id: string, yaml_content: string) =>
-    req(`/api/profiles/${id}`, { method: "PUT", body: JSON.stringify({ yaml_content }) }),
+  saveProfileYaml: (id: string, yaml_content: string, reload_devices = false) =>
+    req<{ id: string; oid_count: number; reloaded_devices?: string[] }>(`/api/profiles/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ yaml_content, reload_devices }),
+    }),
+  reloadProfile: (id: string) =>
+    req<{ profile_id: string; reloaded_devices: string[] }>(`/api/profiles/${id}/reload`, {
+      method: "POST",
+    }),
+  deleteProfile: (id: string) => req(`/api/profiles/${id}`, { method: "DELETE" }),
 
-  tailLogFile: (file: "snmp_traffic" | "simulator" = "snmp_traffic", lines = 150) =>
-    req<LogTailResponse>(`/api/logs/tail?file=${file}&lines=${lines}`),
+  logStatus: () => req<LogStatusResponse>("/api/logs/status"),
+  tailLogFile: (file: "snmp_traffic" | "simulator" = "snmp_traffic", lines = 150, agent = "") =>
+    req<LogTailResponse>(
+      `/api/logs/tail?file=${file}&lines=${lines}${agent ? `&agent=${encodeURIComponent(agent)}` : ""}`
+    ),
 };
 
-export function connectWs(onMessage: (msg: { type: string; data?: unknown }) => void): WebSocket {
-  const proto = window.location.protocol === "https:" ? "wss" : "ws";
-  const ws = new WebSocket(`${proto}://${window.location.host}/ws`);
-  ws.onmessage = (ev) => {
-    try {
-      onMessage(JSON.parse(ev.data));
-    } catch {
-      // ignore malformed messages
-    }
+export interface WsHandle {
+  close: () => void;
+}
+
+export function connectWs(
+  onMessage: (msg: { type: string; data?: unknown }) => void,
+  opts?: {
+    onStatusChange?: (connected: boolean) => void;
+    onAuthError?: () => void;
+  }
+): WsHandle {
+  let closed = false;
+  let retryDelayMs = 1000;
+  let socket: WebSocket | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const open = () => {
+    if (closed) return;
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    const token = getAdminToken();
+    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+    const ws = new WebSocket(`${proto}://${window.location.host}/ws${qs}`);
+    socket = ws;
+
+    ws.onopen = () => {
+      retryDelayMs = 1000;
+      opts?.onStatusChange?.(true);
+    };
+
+    ws.onmessage = (ev) => {
+      try {
+        onMessage(JSON.parse(ev.data));
+      } catch {
+        // ignore malformed messages
+      }
+    };
+
+    ws.onclose = (ev) => {
+      opts?.onStatusChange?.(false);
+      if (closed) return;
+      if (ev.code === 4401) {
+        opts?.onAuthError?.();
+        return;
+      }
+      timer = setTimeout(() => {
+        retryDelayMs = Math.min(retryDelayMs * 2, 15000);
+        open();
+      }, retryDelayMs);
+    };
+
+    ws.onerror = () => {
+      // onclose will trigger reconnection backoff
+    };
   };
-  return ws;
+
+  open();
+
+  return {
+    close: () => {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      if (socket) socket.close();
+    },
+  };
 }

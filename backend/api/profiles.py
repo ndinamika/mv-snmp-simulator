@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/profiles", tags=["profiles"])
 
 class ProfileYamlPayload(BaseModel):
     yaml_content: str
+    reload_devices: bool = False
 
 
 def _mgr(request: Request) -> SimulatorManager:
@@ -37,6 +38,28 @@ async def get_profile(request: Request, profile_id: str):
 @router.put("/{profile_id}")
 async def save_profile(request: Request, profile_id: str, body: ProfileYamlPayload):
     try:
-        return _mgr(request).save_profile(profile_id, body.yaml_content)
+        return await _mgr(request).save_profile(
+            profile_id, body.yaml_content, reload_devices=body.reload_devices
+        )
     except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{profile_id}/reload")
+async def reload_profile_devices(request: Request, profile_id: str):
+    try:
+        reloaded = await _mgr(request).reload_profile_devices(profile_id)
+        return {"profile_id": profile_id, "reloaded_devices": reloaded}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete("/{profile_id}")
+async def delete_profile(request: Request, profile_id: str):
+    try:
+        deleted = await _mgr(request).delete_profile(profile_id)
+        return {"deleted": deleted, "id": profile_id}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

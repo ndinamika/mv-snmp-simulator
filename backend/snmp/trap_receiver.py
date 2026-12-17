@@ -39,8 +39,9 @@ class BuiltInTrapReceiver:
         self._on_trap = on_trap
         self._engine: Optional[engine.SnmpEngine] = None
         self._running = False
-        self._registered_communities: set[str] = set()
-        self._registered_v3_keys: set[tuple[str, str]] = set()
+        self._community_seq = 0
+        self._registered_communities: dict[str, str] = {}
+        self._registered_v3_users: dict[tuple[str, str], tuple[str, str, str, str]] = {}
 
     @property
     def running(self) -> bool:
@@ -65,8 +66,9 @@ class BuiltInTrapReceiver:
             await transport._lport
 
         self._engine = snmp_engine
+        self._community_seq = 0
         self._registered_communities.clear()
-        self._registered_v3_keys.clear()
+        self._registered_v3_users.clear()
 
         for comm in communities or ["public", "private"]:
             self.register_community(comm)
@@ -87,17 +89,35 @@ class BuiltInTrapReceiver:
     def register_community(self, community: str) -> None:
         if self._engine is None or not community or community in self._registered_communities:
             return
-        idx = f"trap-area-{len(self._registered_communities) + 1}"
+        self._community_seq += 1
+        idx = f"trap-area-{self._community_seq}"
         config.add_v1_system(self._engine, idx, community)
-        self._registered_communities.add(community)
+        self._registered_communities[community] = idx
+
+    def unregister_community(self, community: str) -> None:
+        if self._engine is None:
+            return
+        idx = self._registered_communities.pop(community, None)
+        if idx is not None:
+            try:
+                config.del_v1_system(self._engine, idx)
+            except Exception as exc:
+                logger.debug("Error removing trap community %r: %s", community, exc)
 
     def register_v3_user(
         self, user: SnmpV3User, security_engine_id_hex: Optional[str] = None
     ) -> None:
-        if self._engine is None:
+        if self._engine is None or not user.username:
             return
-        key = (user.username, security_engine_id_hex or "")
-        if key in self._registered_v3_keys:
+        eng_key = (security_engine_id_hex or "").lower()
+        key = (user.username, eng_key)
+        cred_sig = (
+            user.auth_protocol,
+            user.auth_key,
+            user.priv_protocol,
+            user.priv_key,
+        )
+        if self._registered_v3_users.get(key) == cred_sig:
             return
 
         auth_proto = AUTH_PROTOCOL_MAP[user.auth_protocol]
@@ -109,12 +129,12 @@ class BuiltInTrapReceiver:
             else None
         )
         sec_eng = (
-            v2c.OctetString(bytes.fromhex(security_engine_id_hex))
-            if security_engine_id_hex
+            v2c.OctetString(bytes.fromhex(eng_key))
+            if eng_key
             else None
         )
 
-        # Register both with explicit engineID (for SNMPv3 TRAP) and without (for SNMPv3 INFORM)
+        # Register or overwrite USM credentials (supports live SNMPv3 key rotation)
         config.add_v3_user(
             self._engine,
             user.username,
@@ -124,7 +144,51 @@ class BuiltInTrapReceiver:
             priv_key,
             securityEngineId=sec_eng,
         )
-        self._registered_v3_keys.add(key)
+        self._registered_v3_users[key] = cred_sig
+
+    def unregister_v3_user(
+        self, username: str, security_engine_id_hex: Optional[str] = None
+    ) -> None:
+        if self._engine is None:
+            return
+        eng_key = (security_engine_id_hex or "").lower()
+        key = (username, eng_key)
+        if key not in self._registered_v3_users:
+            return
+        self._registered_v3_users.pop(key, None)
+        sec_eng = v2c.OctetString(bytes.fromhex(eng_key)) if eng_key else None
+        try:
+            config.del_v3_user(self._engine, username, securityEngineId=sec_eng)
+        except Exception as exc:
+            logger.debug("Error removing trap v3 user %r: %s", username, exc)
+
+    def sync_credentials(
+        self,
+        communities: list[str],
+        v3_users: list[tuple[SnmpV3User, Optional[str]]],
+    ) -> None:
+        """Synchronize registered trap receiver credentials (adds, updates, and revokes)."""
+        if self._engine is None or not self._running:
+            return
+
+        desired_comms = {c for c in communities if c}
+        for stale_comm in list(self._registered_communities.keys()):
+            if stale_comm not in desired_comms:
+                self.unregister_community(stale_comm)
+        for comm in sorted(desired_comms):
+            self.register_community(comm)
+
+        desired_v3_keys: set[tuple[str, str]] = set()
+        for user, eng_id_hex in v3_users:
+            if not user.username:
+                continue
+            eng_key = (eng_id_hex or "").lower()
+            desired_v3_keys.add((user.username, eng_key))
+            self.register_v3_user(user, eng_key or None)
+
+        for stale_key in list(self._registered_v3_users.keys()):
+            if stale_key not in desired_v3_keys:
+                self.unregister_v3_user(stale_key[0], stale_key[1] or None)
 
     def _cb_fun(
         self,

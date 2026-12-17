@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Activity, AlertTriangle, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { api, type DeviceSummary, type LogTailResponse, type PollEvent } from "../api/client";
 
@@ -13,15 +13,31 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [showLogFile, setShowLogFile] = useState(false);
   const [logFileType, setLogFileType] = useState<"snmp_traffic" | "simulator">("snmp_traffic");
+  const [logAgent, setLogAgent] = useState("");
+  const [hubAgents, setHubAgents] = useState<string[]>([]);
   const [logTail, setLogTail] = useState<LogTailResponse | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [loadingLog, setLoadingLog] = useState(false);
 
-  const loadLogTail = async (target: "snmp_traffic" | "simulator" = logFileType) => {
+  useEffect(() => {
+    api
+      .logStatus()
+      .then((s) => {
+        if (s.mode === "hub" && Array.isArray(s.agents)) {
+          setHubAgents(s.agents);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const loadLogTail = async (
+    target: "snmp_traffic" | "simulator" = logFileType,
+    agentId: string = logAgent
+  ) => {
     setLoadingLog(true);
     setLogError(null);
     try {
-      const data = await api.tailLogFile(target, 200);
+      const data = await api.tailLogFile(target, 200, agentId);
       setLogTail(data);
     } catch (e) {
       setLogError((e as Error).message);
@@ -146,6 +162,24 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
               >
                 simulator.log
               </button>
+              {hubAgents.length > 0 && (
+                <select
+                  value={logAgent}
+                  onChange={(e) => {
+                    const nextAgent = e.target.value;
+                    setLogAgent(nextAgent);
+                    loadLogTail(logFileType, nextAgent);
+                  }}
+                  className="rounded border border-[#2a3954] bg-[#0c121e] px-2 py-1 text-slate-200"
+                >
+                  <option value="">Hub Log</option>
+                  {hubAgents.map((a) => (
+                    <option key={a} value={a}>
+                      Agent: {a}
+                    </option>
+                  ))}
+                </select>
+              )}
               {logTail && (
                 <span className="font-mono text-[11px] text-slate-400">
                   {logTail.path} ({logTail.count} lines)

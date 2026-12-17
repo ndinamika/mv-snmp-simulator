@@ -124,6 +124,14 @@ The simulator writes both console logs and rotating log files (default `logs/`, 
 | `SIM_LOG_BACKUP_COUNT` | `5` | Number of rotated backup files to retain |
 | `SIM_PYSNMP_DEBUG` | *(empty)* | Optional PySNMP protocol debug flags (e.g. `secmod,msgproc,io` or `all`) |
 
+### Security & Control-Plane Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `SIM_ADMIN_TOKEN` | *(empty)* | Optional API token protecting `/api/*` (via `X-API-Key` or `Authorization: Bearer`) and `/ws` (`?token=`). Prompts for unlock in the Web UI when set. |
+| `SIM_AGENT_TOKEN` | `SIM_ADMIN_TOKEN` | Shared internal secret for `hub` ↔ `agent` control traffic in Docker Compose mode. |
+| `SIM_CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173` | Comma-separated CORS allowlist for browser clients. |
+
 ## Running Automated Tests
 
 ```powershell

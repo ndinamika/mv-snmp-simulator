@@ -21,6 +21,7 @@ from backend.models.device import (
     PollEvent,
     SnmpV2Config,
     SnmpV3User,
+    validate_engine_id_hex,
 )
 from backend.snmp.instrum import DynamicMibInstrumController
 from backend.snmp.observer import format_transport_address, register_agent_observers
@@ -332,14 +333,74 @@ class SnmpDeviceAgent:
         snmp_v3_users: Optional[list[SnmpV3User]] = None,
         engine_id: Optional[str] = None,
     ) -> None:
+        # Validate EngineID BEFORE stopping the running SNMP agent
+        validated_engine_id = (
+            validate_engine_id_hex(engine_id) if engine_id is not None else None
+        )
+
+        prev_v2 = self.snmp_v2
+        prev_v3 = list(self.snmp_v3_users)
+        prev_engine_id = self.engine_id
+
         was_running = self._running
         if was_running:
             await self.stop()
+
         if snmp_v2 is not None:
             self.snmp_v2 = snmp_v2
         if snmp_v3_users is not None:
             self.snmp_v3_users = list(snmp_v3_users)
-        if engine_id is not None:
-            self.engine_id = engine_id
+        if validated_engine_id is not None:
+            self.engine_id = validated_engine_id
+
         if was_running:
-            await self.start()
+            try:
+                await self.start()
+            except Exception:
+                # Roll back credentials and restore agent so it isn't left dead
+                self.snmp_v2 = prev_v2
+                self.snmp_v3_users = prev_v3
+                self.engine_id = prev_engine_id
+                try:
+                    await self.start()
+                except Exception:
+                    pass
+                raise
+
+    async def reconfigure_endpoint(
+        self,
+        bind_ip: str,
+        port: int,
+        device_name: Optional[str] = None,
+    ) -> None:
+        """Update listening bind_ip/port (and optional device name) with rollback on bind failure."""
+        prev_ip = self.bind_ip
+        prev_port = self.port
+        prev_name = self.device_name
+        endpoint_changed = (bind_ip != prev_ip) or (port != prev_port)
+
+        if device_name is not None:
+            self.device_name = device_name
+
+        if not endpoint_changed:
+            return
+
+        was_running = self._running
+        if was_running:
+            await self.stop()
+
+        self.bind_ip = bind_ip
+        self.port = port
+
+        if was_running:
+            try:
+                await self.start()
+            except Exception:
+                self.bind_ip = prev_ip
+                self.port = prev_port
+                self.device_name = prev_name
+                try:
+                    await self.start()
+                except Exception:
+                    pass
+                raise

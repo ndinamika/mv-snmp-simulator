@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
-from .device import AuthProtocol, PrivProtocol, SnmpValueType
+from .device import AuthProtocol, PrivProtocol, SECRET_MASK, SnmpValueType
 
 
 class TrapVarBind(BaseModel):
@@ -29,7 +29,7 @@ class TrapDestination(BaseModel):
     id: str
     name: str
     host: str = "127.0.0.1"
-    port: int = 1160
+    port: int = Field(default=1160, ge=1, le=65535)
     enabled: bool = True
     version: Literal["v2c", "v3"] = "v2c"
     pdu_type: Literal["trap", "inform"] = "trap"
@@ -40,11 +40,20 @@ class TrapDestination(BaseModel):
     v3_priv_protocol: PrivProtocol = "AES128"
     v3_priv_key: str = "PrivPass123!"
 
+    def redacted(self) -> "TrapDestination":
+        return self.model_copy(
+            update={
+                "v3_auth_key": SECRET_MASK if self.v3_auth_key else "",
+                "v3_priv_key": SECRET_MASK if self.v3_priv_key else "",
+            }
+        )
+
 
 class TrapSendRequest(BaseModel):
     device_id: str
     template_id: str
     destination_ids: Optional[list[str]] = None
+    resolved_destinations: Optional[list[TrapDestination]] = None
     override_varbinds: Optional[list[TrapVarBind]] = None
     repeat_count: int = Field(default=1, ge=1, le=50)
     interval_ms: int = Field(default=500, ge=50, le=10000)
@@ -55,6 +64,7 @@ class CustomTrapRequest(BaseModel):
     trap_oid: str
     varbinds: list[TrapVarBind] = Field(default_factory=list)
     destination_ids: Optional[list[str]] = None
+    resolved_destinations: Optional[list[TrapDestination]] = None
     repeat_count: int = Field(default=1, ge=1, le=50)
     interval_ms: int = Field(default=500, ge=50, le=10000)
 
