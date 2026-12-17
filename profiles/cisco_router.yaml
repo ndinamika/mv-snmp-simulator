@@ -355,3 +355,19 @@ traps:
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, type: OctetString, value: "Inlet Sensor" }
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, type: Gauge32, value: 78 }
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", name: ciscoEnvMonTemperatureState.1, type: Integer32, value: 3 }
+
+thresholds:
+  - id: rtr_high_cpu
+    name: High 5m CPU (>= 85%)
+    oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1"
+    operator: gte
+    threshold: 85
+    trap_template_id: high_cpu_alert
+    cooldown_sec: 30
+  - id: rtr_high_temp
+    name: Inlet Over-Temperature (>= 65°C)
+    oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1"
+    operator: gte
+    threshold: 65
+    trap_template_id: temp_critical_trap
+    cooldown_sec: 30

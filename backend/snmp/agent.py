@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import datetime
 import logging
+import random
 from typing import Callable, Optional
 
 from pysnmp.carrier.asyncio.dgram import udp
@@ -11,13 +14,112 @@ from pysnmp.entity import config, engine
 from pysnmp.entity.rfc3413 import cmdrsp, context
 from pysnmp.proto.api import v2c
 
-from backend.models.device import PollEvent, SnmpV2Config, SnmpV3User
+from backend.logging_config import get_traffic_logger
+from backend.models.device import (
+    DeviceChaosConfig,
+    DeviceChaosUpdate,
+    PollEvent,
+    SnmpV2Config,
+    SnmpV3User,
+)
 from backend.snmp.instrum import DynamicMibInstrumController
-from backend.snmp.observer import register_agent_observers
+from backend.snmp.observer import format_transport_address, register_agent_observers
 from backend.snmp.oid_store import OidStore
 from backend.snmp.types import AUTH_PROTOCOL_MAP, PRIV_PROTOCOL_MAP, make_engine_id_hex
 
 logger = logging.getLogger(__name__)
+traffic_logger = get_traffic_logger()
+
+
+class ChaosUdpAsyncioTransport(udp.UdpAsyncioTransport):
+    """UDP transport supporting non-blocking latency, jitter, packet loss, and blackhole drop."""
+
+    def __init__(
+        self,
+        device_id: str,
+        device_name: str,
+        chaos: DeviceChaosConfig,
+        on_poll: Optional[Callable[[PollEvent], None]] = None,
+    ) -> None:
+        super().__init__()
+        self._device_id = device_id
+        self._device_name = device_name
+        self._chaos = chaos
+        self._on_poll = on_poll
+        self._pending_handles: set[asyncio.TimerHandle] = set()
+
+    def _emit_drop(self, transport_address, reason: str) -> None:
+        src = format_transport_address(transport_address)
+        traffic_logger.warning(
+            "[CHAOS_DROP] device=%s src=%s reason=%s",
+            self._device_id,
+            src,
+            reason,
+        )
+        if self._on_poll is None:
+            return
+        event = PollEvent(
+            timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            device_id=self._device_id,
+            device_name=self._device_name,
+            operation="CHAOS_DROP",
+            requested_oids=[],
+            results=[],
+            latency_ms=0.0,
+            source=src,
+            status="error",
+            error=reason,
+        )
+        try:
+            self._on_poll(event)
+        except Exception:
+            pass
+
+    def datagram_received(self, datagram, transportAddress):
+        chaos = self._chaos
+        if chaos.blackhole:
+            chaos.dropped_packets += 1
+            self._emit_drop(transportAddress, "Blackhole active — packet silently dropped")
+            return
+
+        if chaos.packet_loss_pct > 0.0 and random.random() * 100.0 < chaos.packet_loss_pct:
+            chaos.dropped_packets += 1
+            self._emit_drop(
+                transportAddress,
+                f"Simulated packet loss ({chaos.packet_loss_pct:g}%)",
+            )
+            return
+
+        delay_ms = float(chaos.latency_ms)
+        if chaos.jitter_ms > 0:
+            delay_ms = max(0.0, delay_ms + random.uniform(-chaos.jitter_ms, chaos.jitter_ms))
+
+        if delay_ms > 0.0:
+            if self._callback_function is None:
+                super().datagram_received(datagram, transportAddress)
+                return
+            chaos.delayed_packets += 1
+            cb = self._callback_function
+
+            def _deliver() -> None:
+                self._pending_handles.discard(handle)
+                if self._callback_function is None:
+                    return
+                if self.transport is not None and self.transport.is_closing():
+                    return
+                cb(self, transportAddress, datagram)
+
+            handle = self.loop.call_later(delay_ms / 1000.0, _deliver)
+            self._pending_handles.add(handle)
+            return
+
+        super().datagram_received(datagram, transportAddress)
+
+    def close_transport(self):
+        for handle in list(self._pending_handles):
+            handle.cancel()
+        self._pending_handles.clear()
+        super().close_transport()
 
 
 class SnmpDeviceAgent:
@@ -44,10 +146,33 @@ class SnmpDeviceAgent:
         self.snmp_v3_users = list(snmp_v3_users)
         self.engine_id = engine_id or make_engine_id_hex(device_id)
         self._on_poll = on_poll
+        self.chaos = DeviceChaosConfig()
 
         self._engine: Optional[engine.SnmpEngine] = None
         self._transport: Optional[udp.UdpAsyncioTransport] = None
         self._running: bool = False
+
+    def update_chaos(self, req: DeviceChaosUpdate) -> DeviceChaosConfig:
+        if req.latency_ms is not None:
+            self.chaos.latency_ms = req.latency_ms
+        if req.jitter_ms is not None:
+            self.chaos.jitter_ms = req.jitter_ms
+        if req.packet_loss_pct is not None:
+            self.chaos.packet_loss_pct = req.packet_loss_pct
+        if req.blackhole is not None:
+            self.chaos.blackhole = req.blackhole
+        if req.reset_counters:
+            self.chaos.dropped_packets = 0
+            self.chaos.delayed_packets = 0
+        logger.info(
+            "Updated chaos settings for %s (latency=%dms±%dms, loss=%.1f%%, blackhole=%s)",
+            self.device_id,
+            self.chaos.latency_ms,
+            self.chaos.jitter_ms,
+            self.chaos.packet_loss_pct,
+            self.chaos.blackhole,
+        )
+        return self.chaos.model_copy()
 
     @property
     def running(self) -> bool:
@@ -63,7 +188,12 @@ class SnmpDeviceAgent:
         dispatcher = AsyncioDispatcher()
         snmp_engine.register_transport_dispatcher(dispatcher)
 
-        transport = udp.UdpAsyncioTransport().open_server_mode((self.bind_ip, self.port))
+        transport = ChaosUdpAsyncioTransport(
+            device_id=self.device_id,
+            device_name=self.device_name,
+            chaos=self.chaos,
+            on_poll=self._on_poll,
+        ).open_server_mode((self.bind_ip, self.port))
         config.add_transport(snmp_engine, udp.DOMAIN_NAME, transport)
 
         # Wait until the asyncio UDP datagram endpoint is actually bound

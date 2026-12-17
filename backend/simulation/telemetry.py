@@ -45,6 +45,7 @@ class TelemetryEngine:
                 await asyncio.sleep(self.interval_sec)
                 tick += 1
                 self.tick_once(self.interval_sec)
+                await self.manager.evaluate_all_thresholds()
                 # Push live UI telemetry every 2 seconds
                 if tick % 2 == 0:
                     await self.manager.broadcast_telemetry()

@@ -124,6 +124,19 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun }) =
         {device.snmp_v3_users.length > 0 && (
           <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-indigo-300">v3</span>
         )}
+        {device.chaos?.blackhole && (
+          <span className="rounded-md border border-rose-500/40 bg-rose-500/20 px-1.5 py-0.5 font-semibold text-rose-300">
+            BLACKHOLE
+          </span>
+        )}
+        {!device.chaos?.blackhole &&
+          ((device.chaos?.latency_ms ?? 0) > 0 || (device.chaos?.packet_loss_pct ?? 0) > 0) && (
+            <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-amber-300">
+              {device.chaos?.latency_ms ? `${device.chaos.latency_ms}ms` : ""}
+              {device.chaos?.latency_ms && device.chaos?.packet_loss_pct ? " · " : ""}
+              {device.chaos?.packet_loss_pct ? `${device.chaos.packet_loss_pct}% loss` : ""}
+            </span>
+          )}
       </div>
 
       {/* Live Metrics Grid */}

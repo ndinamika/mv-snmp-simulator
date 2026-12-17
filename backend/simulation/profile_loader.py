@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from backend.models.device import ControlDefinition, OidGeneratorConfig
-from backend.models.scenario import ScenarioDefinition
+from backend.models.scenario import ScenarioDefinition, ThresholdRule
 from backend.models.trap import TrapTemplate
 from backend.snmp.oid_store import OidStore
 
@@ -35,6 +35,7 @@ class LoadedProfile:
     controls: list[ControlDefinition]
     scenarios: list[ScenarioDefinition]
     traps: list[TrapTemplate]
+    thresholds: list[ThresholdRule]
     raw_oids: list[dict[str, Any]]
     raw_yaml: str
 
@@ -78,6 +79,7 @@ def load_profile_from_file(path: Path) -> LoadedProfile:
     controls = [ControlDefinition(**c) for c in data.get("controls", [])]
     scenarios = [ScenarioDefinition(**s) for s in data.get("scenarios", [])]
     traps = [TrapTemplate(**t) for t in data.get("traps", [])]
+    thresholds = [ThresholdRule(**r) for r in data.get("thresholds", [])]
 
     return LoadedProfile(
         profile_id=profile_id,
@@ -91,6 +93,7 @@ def load_profile_from_file(path: Path) -> LoadedProfile:
         controls=controls,
         scenarios=scenarios,
         traps=traps,
+        thresholds=thresholds,
         raw_oids=list(data.get("oids", [])),
         raw_yaml=raw_text,
     )

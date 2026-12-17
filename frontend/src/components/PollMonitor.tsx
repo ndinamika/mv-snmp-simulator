@@ -42,7 +42,12 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
   const errorCount = pollLogs.filter((p) => p.status === "error").length;
 
   const opBadgeClass = (ev: PollEvent) => {
-    if (ev.status === "error" || ev.operation === "AUTH_FAIL" || ev.operation === "ACCESS_DENIED") {
+    if (
+      ev.status === "error" ||
+      ev.operation === "AUTH_FAIL" ||
+      ev.operation === "ACCESS_DENIED" ||
+      ev.operation === "CHAOS_DROP"
+    ) {
       return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
     }
     if (ev.operation === "SET") return "bg-amber-500/20 text-amber-300";

@@ -93,6 +93,25 @@ class ControlDefinition(BaseModel):
     off_trap_id: Optional[str] = None
 
 
+class DeviceChaosConfig(BaseModel):
+    """Per-device network impairment settings for NMS timeout/retry testing."""
+
+    latency_ms: int = Field(default=0, ge=0, le=10000)
+    jitter_ms: int = Field(default=0, ge=0, le=5000)
+    packet_loss_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    blackhole: bool = False
+    dropped_packets: int = 0
+    delayed_packets: int = 0
+
+
+class DeviceChaosUpdate(BaseModel):
+    latency_ms: Optional[int] = Field(default=None, ge=0, le=10000)
+    jitter_ms: Optional[int] = Field(default=None, ge=0, le=5000)
+    packet_loss_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    blackhole: Optional[bool] = None
+    reset_counters: bool = False
+
+
 class DeviceSummary(BaseModel):
     id: str
     name: str
@@ -111,6 +130,7 @@ class DeviceSummary(BaseModel):
     oid_count: int = 0
     poll_count: int = 0
     trap_count: int = 0
+    chaos: DeviceChaosConfig = Field(default_factory=DeviceChaosConfig)
     # Snapshot of key headline metrics for dashboard cards
     metrics: dict[str, Any] = Field(default_factory=dict)
 
@@ -162,7 +182,14 @@ class PollEvent(BaseModel):
     device_id: str
     device_name: str
     operation: Literal[
-        "GET", "GETNEXT", "GETBULK", "SET", "AUTH_FAIL", "ACCESS_DENIED", "SNMP_ERROR"
+        "GET",
+        "GETNEXT",
+        "GETBULK",
+        "SET",
+        "AUTH_FAIL",
+        "ACCESS_DENIED",
+        "SNMP_ERROR",
+        "CHAOS_DROP",
     ]
     requested_oids: list[str] = Field(default_factory=list)
     results: list[dict[str, str]] = Field(default_factory=list)
