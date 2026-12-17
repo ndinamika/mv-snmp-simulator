@@ -199,3 +199,13 @@ traps:
     mib: AIRESPACE-WIRELESS-MIB
     varbinds:
       - { oid: "1.3.6.1.2.1.1.5.0", name: sysName.0, type: OctetString, value: "cisco-wlc-01.corp.local" }
+
+thresholds:
+  - id: wlc_low_aps
+    name: Active Joined APs Dropped (< 5)
+    oid: "1.3.6.1.4.1.14179.1.1.1.1.0"
+    operator: lt
+    threshold: 5
+    trap_template_id: ap_disassociated
+    recovery_trap_template_id: ap_associated
+    cooldown_sec: 30

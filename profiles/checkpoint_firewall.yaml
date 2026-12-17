@@ -215,3 +215,19 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", name: memActiveReal64.0, type: Counter64, value: 31954556682 }
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", name: memFreeReal64.0, type: Counter64, value: 2405181686 }
+
+thresholds:
+  - id: cp_high_cpu
+    name: High Overall CPU (>= 85%)
+    oid: "1.3.6.1.4.1.2620.1.6.7.2.4.0"
+    operator: gte
+    threshold: 85
+    trap_template_id: cpu_core_util_trap
+    cooldown_sec: 30
+  - id: cp_high_mem
+    name: High Real Memory (>= 28 GB)
+    oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0"
+    operator: gte
+    threshold: 30064771072
+    trap_template_id: real_memory_trap
+    cooldown_sec: 30

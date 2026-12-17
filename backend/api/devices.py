@@ -7,11 +7,12 @@ from fastapi import APIRouter, HTTPException, Request
 from backend.models.device import (
     ControlUpdateRequest,
     CreateDeviceRequest,
+    DeviceChaosUpdate,
     DeviceCredentialsUpdate,
     OidUpsertRequest,
     SelfPollRequest,
 )
-from backend.models.scenario import ScenarioTriggerRequest
+from backend.models.scenario import ScenarioTriggerRequest, ThresholdRuleUpsertRequest
 from backend.simulation.manager import SimulatorManager
 
 router = APIRouter(prefix="/api/devices", tags=["devices"])
@@ -103,6 +104,45 @@ async def update_credentials(
 ):
     try:
         return await _mgr(request).update_credentials(device_id, body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/{device_id}/chaos")
+async def update_chaos(
+    request: Request, device_id: str, body: DeviceChaosUpdate
+):
+    try:
+        return await _mgr(request).update_chaos(device_id, body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/{device_id}/thresholds")
+async def list_thresholds(request: Request, device_id: str):
+    try:
+        return await _mgr(request).list_thresholds(device_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/{device_id}/thresholds")
+async def upsert_threshold(
+    request: Request, device_id: str, body: ThresholdRuleUpsertRequest
+):
+    try:
+        return await _mgr(request).upsert_threshold(device_id, body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/{device_id}/thresholds/{rule_id}")
+async def delete_threshold(request: Request, device_id: str, rule_id: str):
+    try:
+        deleted = await _mgr(request).delete_threshold(device_id, rule_id)
+        return {"deleted": deleted, "id": rule_id}
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

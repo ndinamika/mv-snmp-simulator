@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -17,13 +17,17 @@ import {
 import {
   api,
   connectWs,
+  type DeviceChaosUpdate,
   type DeviceDetail,
   type DeviceSummary,
   type OidEntry,
   type PollEvent,
   type ProfileSummary,
   type ScenarioDefinition,
+  type ThresholdRule,
+  type ThresholdRuleUpsertRequest,
   type TrapLogEntry,
+  type TrapTemplate,
 } from "./api/client";
 import { DeviceCard } from "./components/DeviceCard";
 import { QuickControls } from "./components/QuickControls";
@@ -50,10 +54,17 @@ export default function App() {
 
   // Selected device detail state
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const selectedDeviceIdRef = useRef<string | null>(null);
   const [deviceDetail, setDeviceDetail] = useState<DeviceDetail | null>(null);
   const [deviceTab, setDeviceTab] = useState<DeviceTab>("controls");
   const [deviceOids, setDeviceOids] = useState<OidEntry[]>([]);
   const [deviceScenarios, setDeviceScenarios] = useState<ScenarioDefinition[]>([]);
+  const [deviceThresholds, setDeviceThresholds] = useState<ThresholdRule[]>([]);
+  const [deviceTraps, setDeviceTraps] = useState<TrapTemplate[]>([]);
+
+  useEffect(() => {
+    selectedDeviceIdRef.current = selectedDeviceId;
+  }, [selectedDeviceId]);
 
   // Live logs
   const [pollLogs, setPollLogs] = useState<PollEvent[]>([]);
@@ -78,14 +89,18 @@ export default function App() {
   }, []);
 
   const refreshDeviceDetail = useCallback(async (id: string) => {
-    const [det, oids, scens] = await Promise.all([
+    const [det, oids, scens, thresholds, traps] = await Promise.all([
       api.getDevice(id),
       api.listOids(id),
       api.listScenarios(id),
+      api.listThresholds(id),
+      api.listTrapTemplates(id),
     ]);
     setDeviceDetail(det);
     setDeviceOids(oids);
     setDeviceScenarios(scens);
+    setDeviceThresholds(thresholds);
+    setDeviceTraps(traps);
   }, []);
 
   const refreshLogs = useCallback(async () => {
@@ -109,6 +124,9 @@ export default function App() {
             ? prev.map((d) => (d.id === updated.id ? updated : d))
             : [...prev, updated]
         );
+        if (selectedDeviceIdRef.current === updated.id) {
+          refreshDeviceDetail(updated.id).catch(() => {});
+        }
       } else if (msg.type === "poll" && msg.data) {
         setPollLogs((prev) => [msg.data as PollEvent, ...prev].slice(0, 200));
       } else if (msg.type === "trap" && msg.data) {
@@ -118,7 +136,7 @@ export default function App() {
     ws.onopen = () => setWsConnected(true);
     ws.onclose = () => setWsConnected(false);
     return () => ws.close();
-  }, [refreshDevices, refreshLogs]);
+  }, [refreshDevices, refreshLogs, refreshDeviceDetail]);
 
   useEffect(() => {
     if (page === "device" && selectedDeviceId) {
@@ -385,7 +403,7 @@ export default function App() {
                 { id: "controls", label: "Quick Controls", icon: Sliders },
                 {
                   id: "scenarios",
-                  label: `Fault Scenarios (${deviceScenarios.filter((s) => s.active).length} active)`,
+                  label: `Fault Scenarios (${deviceScenarios.filter((s) => s.active || s.flapping).length} active)`,
                   icon: Flame,
                 },
                 { id: "oids", label: `OID Browser & Poll Test (${deviceOids.length})`, icon: ListTree },
@@ -427,10 +445,19 @@ export default function App() {
             {deviceTab === "scenarios" && (
               <ScenarioPanel
                 scenarios={deviceScenarios}
-                onTrigger={async (scId, emitTrap) => {
-                  const res = await api.triggerScenario(deviceDetail.id, scId, emitTrap);
+                chaos={deviceDetail.chaos}
+                thresholds={deviceThresholds}
+                oids={deviceOids}
+                traps={deviceTraps}
+                onTrigger={async (scId, opts) => {
+                  const res = await api.triggerScenario(deviceDetail.id, scId, opts);
+                  const modeNote = opts.flap_interval_sec
+                    ? ` (flapping every ${opts.flap_interval_sec}s${opts.duration_sec ? ` for ${opts.duration_sec}s` : ""})`
+                    : opts.duration_sec
+                    ? ` (auto-recover in ${opts.duration_sec}s)`
+                    : "";
                   notify(
-                    `Injected fault '${scId}' (${res.traps_sent.length} trap(s) dispatched)`
+                    `Injected fault '${scId}'${modeNote} — ${res.traps_sent.length} trap(s) dispatched`
                   );
                   await refreshDeviceDetail(deviceDetail.id);
                 }}
@@ -442,6 +469,25 @@ export default function App() {
                 onResetAll={async () => {
                   await api.resetDevice(deviceDetail.id);
                   notify("Restored all OIDs to baseline values");
+                  await refreshDeviceDetail(deviceDetail.id);
+                }}
+                onUpdateChaos={async (payload: DeviceChaosUpdate) => {
+                  const updated = await api.updateChaos(deviceDetail.id, payload);
+                  setDeviceDetail(updated);
+                  notify(
+                    updated.chaos?.blackhole
+                      ? `Blackhole ENABLED on ${deviceDetail.name} (silent UDP drop)`
+                      : `Updated network chaos on ${deviceDetail.name}`
+                  );
+                }}
+                onUpsertThreshold={async (payload: ThresholdRuleUpsertRequest) => {
+                  await api.upsertThreshold(deviceDetail.id, payload);
+                  notify(`Saved threshold rule '${payload.name}'`);
+                  await refreshDeviceDetail(deviceDetail.id);
+                }}
+                onDeleteThreshold={async (ruleId: string) => {
+                  await api.deleteThreshold(deviceDetail.id, ruleId);
+                  notify("Deleted threshold rule");
                   await refreshDeviceDetail(deviceDetail.id);
                 }}
               />

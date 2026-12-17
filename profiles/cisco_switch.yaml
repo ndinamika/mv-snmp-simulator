@@ -239,3 +239,12 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, type: OctetString, value: "Switch 1 Fan 1" }
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, type: Integer32, value: 3 }
+
+thresholds:
+  - id: sw_poe_high
+    name: PoE Budget Threshold (>= 650W)
+    oid: "1.3.6.1.2.1.105.1.3.1.1.4.1"
+    operator: gte
+    threshold: 650
+    trap_template_id: poe_threshold_trap
+    cooldown_sec: 30

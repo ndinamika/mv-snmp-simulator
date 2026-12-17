@@ -29,6 +29,23 @@ export interface HeadlineMetric {
   display: string;
 }
 
+export interface DeviceChaosConfig {
+  latency_ms: number;
+  jitter_ms: number;
+  packet_loss_pct: number;
+  blackhole: boolean;
+  dropped_packets: number;
+  delayed_packets: number;
+}
+
+export interface DeviceChaosUpdate {
+  latency_ms?: number;
+  jitter_ms?: number;
+  packet_loss_pct?: number;
+  blackhole?: boolean;
+  reset_counters?: boolean;
+}
+
 export interface DeviceSummary {
   id: string;
   name: string;
@@ -47,6 +64,7 @@ export interface DeviceSummary {
   oid_count: number;
   poll_count: number;
   trap_count: number;
+  chaos?: DeviceChaosConfig;
   metrics: Record<string, HeadlineMetric>;
 }
 
@@ -109,6 +127,43 @@ export interface ScenarioDefinition {
   recovery_trap_template_id?: string | null;
   recovery_trap_oid?: string | null;
   active: boolean;
+  auto_recover_at?: string | null;
+  flapping?: boolean;
+  flap_interval_sec?: number | null;
+  flap_count?: number;
+}
+
+export type ThresholdOperator = "gt" | "gte" | "lt" | "lte" | "eq" | "ne";
+
+export interface ThresholdRule {
+  id: string;
+  name: string;
+  oid: string;
+  operator: ThresholdOperator;
+  threshold: number;
+  trap_template_id: string;
+  recovery_trap_template_id?: string | null;
+  cooldown_sec: number;
+  enabled: boolean;
+  oid_name?: string | null;
+  trap_oid?: string | null;
+  recovery_trap_oid?: string | null;
+  breached: boolean;
+  last_value?: number | null;
+  last_triggered_at?: string | null;
+  trigger_count: number;
+}
+
+export interface ThresholdRuleUpsertRequest {
+  id?: string;
+  name: string;
+  oid: string;
+  operator: ThresholdOperator;
+  threshold: number;
+  trap_template_id: string;
+  recovery_trap_template_id?: string | null;
+  cooldown_sec?: number;
+  enabled?: boolean;
 }
 
 export interface TrapVarBind {
@@ -248,6 +303,14 @@ export const api = {
   resetDevice: (id: string) => req<DeviceDetail>(`/api/devices/${id}/reset`, { method: "POST" }),
   updateCredentials: (id: string, body: { snmp_v2?: SnmpV2Config; snmp_v3_users?: SnmpV3User[]; engine_id?: string }) =>
     req<DeviceSummary>(`/api/devices/${id}/credentials`, { method: "PUT", body: JSON.stringify(body) }),
+  updateChaos: (id: string, body: DeviceChaosUpdate) =>
+    req<DeviceDetail>(`/api/devices/${id}/chaos`, { method: "PUT", body: JSON.stringify(body) }),
+
+  listThresholds: (id: string) => req<ThresholdRule[]>(`/api/devices/${id}/thresholds`),
+  upsertThreshold: (id: string, body: ThresholdRuleUpsertRequest) =>
+    req<ThresholdRule>(`/api/devices/${id}/thresholds`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteThreshold: (id: string, ruleId: string) =>
+    req(`/api/devices/${id}/thresholds/${encodeURIComponent(ruleId)}`, { method: "DELETE" }),
 
   updateControl: (id: string, controlId: string, body: { value: unknown; pin?: boolean; emit_trap?: boolean }) =>
     req<DeviceDetail>(`/api/devices/${id}/controls/${controlId}`, { method: "POST", body: JSON.stringify(body) }),
@@ -262,10 +325,26 @@ export const api = {
     req(`/api/devices/${id}/oids/${encodeURIComponent(oid)}`, { method: "DELETE" }),
 
   listScenarios: (id: string) => req<ScenarioDefinition[]>(`/api/devices/${id}/scenarios`),
-  triggerScenario: (id: string, scId: string, emit_trap = true) =>
-    req<{ device: DeviceDetail; traps_sent: TrapLogEntry[] }>(
+  triggerScenario: (
+    id: string,
+    scId: string,
+    opts: { emit_trap?: boolean; duration_sec?: number | null; flap_interval_sec?: number | null } = {}
+  ) =>
+    req<{
+      device: DeviceDetail;
+      traps_sent: TrapLogEntry[];
+      flapping?: boolean;
+      auto_recover_at?: string | null;
+    }>(
       `/api/devices/${id}/scenarios/${scId}/trigger`,
-      { method: "POST", body: JSON.stringify({ emit_trap }) }
+      {
+        method: "POST",
+        body: JSON.stringify({
+          emit_trap: opts.emit_trap ?? true,
+          ...(opts.duration_sec ? { duration_sec: opts.duration_sec } : {}),
+          ...(opts.flap_interval_sec ? { flap_interval_sec: opts.flap_interval_sec } : {}),
+        }),
+      }
     ),
   recoverScenario: (id: string, scId: string, emit_trap = true) =>
     req<{ device: DeviceDetail; traps_sent: TrapLogEntry[] }>(
