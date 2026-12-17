@@ -653,3 +653,70 @@ def test_concurrent_agent_processes_preserve_sibling_updates(tmp_path):
     assert by_id["rtr-01"]["engine_id"] == "80001f8804aaaa0001"
     assert by_id["sibling-fw"]["name"] == "sibling-fw-iter-11"
     assert by_id["sibling-fw"]["engine_id"] == "80001f8804bbbb0002"
+
+
+def _concurrent_trap_dest_worker(
+    cfg_dir_str: str,
+    prof_dir_str: str,
+    dest_id: str,
+    iterations: int,
+) -> None:
+    """Child process concurrently upserting its own trap destination in shared trap_destinations.yaml."""
+    from pathlib import Path as _Path
+    from backend.models.trap import TrapDestination
+    from backend.simulation.manager import SimulatorManager
+
+    mgr = SimulatorManager(
+        profiles_dir=_Path(prof_dir_str),
+        config_dir=_Path(cfg_dir_str),
+        sim_mode="agent",
+        enable_trap_receiver=False,
+    )
+    mgr._load_trap_destinations()
+    for i in range(iterations):
+        mgr.upsert_destination(
+            TrapDestination(
+                id=dest_id,
+                name=f"{dest_id}-iter-{i}",
+                host="127.0.0.1",
+                port=1160 + i,
+                enabled=True,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            )
+        )
+
+
+def test_concurrent_processes_preserve_sibling_trap_destinations(tmp_path):
+    """Two processes starting from the same trap_destinations.yaml must not lose each other's writes."""
+    import multiprocessing
+
+    dev_port = _free_udp_port()
+    rx_port = _free_udp_port()
+    cfg_dir, prof_dir = _seed_isolated_dirs(tmp_path, dev_port, rx_port)
+
+    ctx = multiprocessing.get_context("spawn")
+    proc1 = ctx.Process(
+        target=_concurrent_trap_dest_worker,
+        args=(str(cfg_dir), str(prof_dir), "nms-alpha", 12),
+    )
+    proc2 = ctx.Process(
+        target=_concurrent_trap_dest_worker,
+        args=(str(cfg_dir), str(prof_dir), "nms-beta", 12),
+    )
+    proc1.start()
+    proc2.start()
+    proc1.join(timeout=30)
+    proc2.join(timeout=30)
+
+    assert proc1.exitcode == 0, f"Trap worker 1 failed with exitcode {proc1.exitcode}"
+    assert proc2.exitcode == 0, f"Trap worker 2 failed with exitcode {proc2.exitcode}"
+
+    final_cfg = yaml.safe_load((cfg_dir / "trap_destinations.yaml").read_text(encoding="utf-8"))
+    by_id = {d["id"]: d for d in final_cfg["destinations"]}
+    assert {"local-v3", "nms-alpha", "nms-beta"}.issubset(by_id.keys())
+    assert by_id["nms-alpha"]["name"] == "nms-alpha-iter-11"
+    assert by_id["nms-alpha"]["port"] == 1171
+    assert by_id["nms-beta"]["name"] == "nms-beta-iter-11"
+    assert by_id["nms-beta"]["port"] == 1171

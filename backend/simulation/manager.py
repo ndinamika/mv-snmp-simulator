@@ -488,22 +488,31 @@ class SimulatorManager:
             except Exception as exc:
                 logger.debug("Hub telemetry broadcast error: %s", exc)
 
+    def _read_trap_destinations_unlocked(self) -> dict[str, TrapDestination]:
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        if not cfg_file.exists():
+            return {}
+        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        loaded: dict[str, TrapDestination] = {}
+        for item in data.get("destinations", []):
+            dest = TrapDestination(**item)
+            loaded[dest.id] = dest
+        return loaded
+
     def _load_trap_destinations(self) -> None:
         cfg_file = self.config_dir / "trap_destinations.yaml"
         if not cfg_file.exists():
             return
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
-            data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        for item in data.get("destinations", []):
-            dest = TrapDestination(**item)
-            self.trap_destinations[dest.id] = dest
+            loaded = self._read_trap_destinations_unlocked()
+        self.trap_destinations = loaded
 
     def _save_trap_destinations(self) -> None:
         cfg_file = self.config_dir / "trap_destinations.yaml"
-        payload = {
-            "destinations": [d.model_dump() for d in self.trap_destinations.values()]
-        }
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            payload = {
+                "destinations": [d.model_dump() for d in self.trap_destinations.values()]
+            }
             atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
 
     def _serialize_local_device(self, dev: SimulatedDevice) -> dict[str, Any]:
@@ -1620,31 +1629,52 @@ class SimulatorManager:
         return list(self.trap_destinations.values())
 
     def upsert_destination(self, dest: TrapDestination) -> TrapDestination:
-        existing = self.trap_destinations.get(dest.id)
-        auth_key = dest.v3_auth_key
-        priv_key = dest.v3_priv_key
-        if is_masked_secret(auth_key):
-            if existing is not None:
-                auth_key = existing.v3_auth_key
-            elif dest.version == "v3" and dest.v3_auth_protocol != "NONE":
-                raise ValueError("New SNMPv3 trap destination requires a valid v3_auth_key")
-        if is_masked_secret(priv_key):
-            if existing is not None:
-                priv_key = existing.v3_priv_key
-            elif dest.version == "v3" and dest.v3_priv_protocol != "NONE":
-                raise ValueError("New SNMPv3 trap destination requires a valid v3_priv_key")
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            current = (
+                self._read_trap_destinations_unlocked()
+                if cfg_file.exists()
+                else dict(self.trap_destinations)
+            )
+            existing = current.get(dest.id)
+            auth_key = dest.v3_auth_key
+            priv_key = dest.v3_priv_key
+            if is_masked_secret(auth_key):
+                if existing is not None:
+                    auth_key = existing.v3_auth_key
+                elif dest.version == "v3" and dest.v3_auth_protocol != "NONE":
+                    raise ValueError("New SNMPv3 trap destination requires a valid v3_auth_key")
+            if is_masked_secret(priv_key):
+                if existing is not None:
+                    priv_key = existing.v3_priv_key
+                elif dest.version == "v3" and dest.v3_priv_protocol != "NONE":
+                    raise ValueError("New SNMPv3 trap destination requires a valid v3_priv_key")
 
-        stored = dest.model_copy(update={"v3_auth_key": auth_key, "v3_priv_key": priv_key})
-        self.trap_destinations[stored.id] = stored
-        self._save_trap_destinations()
+            stored = dest.model_copy(update={"v3_auth_key": auth_key, "v3_priv_key": priv_key})
+            current[stored.id] = stored
+            payload = {"destinations": [d.model_dump() for d in current.values()]}
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            self.trap_destinations = current
+
         self._sync_trap_receiver_credentials()
         return stored.redacted()
 
     def delete_destination(self, dest_id: str) -> bool:
-        if dest_id not in self.trap_destinations:
-            return False
-        del self.trap_destinations[dest_id]
-        self._save_trap_destinations()
+        cfg_file = self.config_dir / "trap_destinations.yaml"
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            current = (
+                self._read_trap_destinations_unlocked()
+                if cfg_file.exists()
+                else dict(self.trap_destinations)
+            )
+            if dest_id not in current:
+                self.trap_destinations = current
+                return False
+            del current[dest_id]
+            payload = {"destinations": [d.model_dump() for d in current.values()]}
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            self.trap_destinations = current
+
         self._sync_trap_receiver_credentials()
         return True
 
@@ -1664,7 +1694,6 @@ class SimulatorManager:
             return list(resolved_destinations)
         if self.sim_mode == "agent":
             # Reload shared trap_destinations.yaml so agent containers pick up hub edits
-            self.trap_destinations.clear()
             self._load_trap_destinations()
         if destination_ids:
             return [
