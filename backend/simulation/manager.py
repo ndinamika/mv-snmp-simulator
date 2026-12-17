@@ -57,6 +57,7 @@ from backend.simulation.profile_loader import (
     LoadedProfile,
     atomic_write_text,
     delete_profile_yaml,
+    file_lock,
     load_all_profiles,
     save_profile_yaml,
 )
@@ -362,7 +363,8 @@ class SimulatorManager:
         cfg_file = self.config_dir / "devices.yaml"
         if not cfg_file.exists():
             return
-        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        with file_lock(self.config_dir / ".devices.yaml.lock"):
+            data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
         for item in data.get("devices", []):
             dev_id = item["id"]
             if self.sim_mode == "agent":
@@ -490,7 +492,8 @@ class SimulatorManager:
         cfg_file = self.config_dir / "trap_destinations.yaml"
         if not cfg_file.exists():
             return
-        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
         for item in data.get("destinations", []):
             dest = TrapDestination(**item)
             self.trap_destinations[dest.id] = dest
@@ -500,7 +503,8 @@ class SimulatorManager:
         payload = {
             "destinations": [d.model_dump() for d in self.trap_destinations.values()]
         }
-        atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+        with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
 
     def _serialize_local_device(self, dev: SimulatedDevice) -> dict[str, Any]:
         return {
@@ -520,29 +524,37 @@ class SimulatorManager:
         if self.sim_mode == "hub":
             return
         cfg_file = self.config_dir / "devices.yaml"
-        if self.sim_mode == "agent":
-            # In Docker agent mode, preserve sibling devices in the shared devices.yaml
-            existing: list[dict[str, Any]] = []
-            if cfg_file.exists():
-                raw = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-                existing = list(raw.get("devices", []))
-            by_id = {item["id"]: dict(item) for item in existing if isinstance(item, dict) and "id" in item}
-            for dev in self.local_devices.values():
-                prev = by_id.get(dev.id, {})
-                updated = self._serialize_local_device(dev)
-                # Preserve standalone local port when agent is running on container port 161
-                if "port" in prev and prev["port"] != 161:
-                    updated["port"] = prev["port"]
-                if "docker_port" in prev:
-                    updated["docker_port"] = prev["docker_port"]
-                by_id[dev.id] = updated
-            atomic_write_text(
-                cfg_file, yaml.safe_dump({"devices": list(by_id.values())}, sort_keys=False)
-            )
-            return
+        with file_lock(self.config_dir / ".devices.yaml.lock"):
+            if self.sim_mode == "agent":
+                # Serialize read-modify-write across sibling Docker agent containers
+                existing: list[dict[str, Any]] = []
+                if cfg_file.exists():
+                    raw = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+                    existing = list(raw.get("devices", []))
+                by_id = {
+                    item["id"]: dict(item)
+                    for item in existing
+                    if isinstance(item, dict) and "id" in item
+                }
+                for dev in self.local_devices.values():
+                    prev = by_id.get(dev.id, {})
+                    updated = self._serialize_local_device(dev)
+                    # Container endpoints are fixed by docker-compose.yml; preserve existing YAML endpoint fields
+                    if "bind_ip" in prev:
+                        updated["bind_ip"] = prev["bind_ip"]
+                    if "port" in prev:
+                        updated["port"] = prev["port"]
+                    if "docker_port" in prev:
+                        updated["docker_port"] = prev["docker_port"]
+                    by_id[dev.id] = updated
+                atomic_write_text(
+                    cfg_file,
+                    yaml.safe_dump({"devices": list(by_id.values())}, sort_keys=False),
+                )
+                return
 
-        items = [self._serialize_local_device(dev) for dev in self.local_devices.values()]
-        atomic_write_text(cfg_file, yaml.safe_dump({"devices": items}, sort_keys=False))
+            items = [self._serialize_local_device(dev) for dev in self.local_devices.values()]
+            atomic_write_text(cfg_file, yaml.safe_dump({"devices": items}, sort_keys=False))
 
     async def get_health(self) -> dict[str, Any]:
         if self.sim_mode == "hub":
@@ -761,6 +773,12 @@ class SimulatorManager:
         new_bind_ip = req.bind_ip.strip() if req.bind_ip is not None else dev.bind_ip
         new_display_ip = req.display_ip.strip() if req.display_ip is not None else dev.display_ip
         new_port = req.port if req.port is not None else dev.port
+
+        if self.sim_mode == "agent" and (new_bind_ip != dev.bind_ip or new_port != dev.port):
+            raise ValueError(
+                "Cannot change bind_ip or UDP port in Docker agent mode; "
+                "container listening endpoints are managed via docker-compose.yml."
+            )
 
         # Check port conflicts against other devices
         for other in self.local_devices.values():

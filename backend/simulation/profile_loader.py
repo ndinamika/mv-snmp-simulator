@@ -2,18 +2,76 @@
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import tempfile
-from typing import Any
+import threading
+import time
+from typing import Any, Iterator
 import yaml
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt
+except ImportError:  # POSIX
+    msvcrt = None  # type: ignore[assignment]
 
 from backend.models.device import ControlDefinition, OidGeneratorConfig
 from backend.models.scenario import ScenarioDefinition, ThresholdRule
 from backend.models.trap import TrapTemplate
 from backend.snmp.oid_store import OidStore
 from backend.snmp.types import parse_oid
+
+_LOCK_REGISTRY_GUARD = threading.Lock()
+_PROCESS_LOCKS: dict[str, threading.RLock] = {}
+
+
+@contextlib.contextmanager
+def file_lock(lock_path: Path) -> Iterator[None]:
+    """Acquire an intra-process and cross-process exclusive advisory file lock.
+
+    Uses a persistent sidecar lock file so locks remain valid across atomic
+    ``os.replace()`` swaps of the target YAML file and serialize concurrent
+    Docker agent containers sharing a bind-mounted config volume.
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    key = str(lock_path.resolve())
+    with _LOCK_REGISTRY_GUARD:
+        tlock = _PROCESS_LOCKS.setdefault(key, threading.RLock())
+
+    with tlock:
+        fh = lock_path.open("a+b")
+        try:
+            if fcntl is not None:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            elif msvcrt is not None:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"\x00")
+                    fh.flush()
+                fh.seek(0)
+                while True:
+                    try:
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.05)
+            yield
+        finally:
+            try:
+                if fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                elif msvcrt is not None:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            finally:
+                fh.close()
 
 
 def atomic_write_text(target: Path, content: str) -> None:

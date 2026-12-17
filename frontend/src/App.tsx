@@ -275,13 +275,21 @@ export default function App() {
     e.preventDefault();
     if (!deviceDetail) return;
     try {
-      const updated = await api.updateDevice(deviceDetail.id, {
-        name: editDev.name.trim(),
-        bind_ip: editDev.bind_ip.trim(),
-        display_ip: editDev.display_ip.trim(),
-        port: Number(editDev.port),
-        auto_start: editDev.auto_start,
-      });
+      const payload =
+        simMode === "hub"
+          ? {
+              name: editDev.name.trim(),
+              display_ip: editDev.display_ip.trim(),
+              auto_start: editDev.auto_start,
+            }
+          : {
+              name: editDev.name.trim(),
+              bind_ip: editDev.bind_ip.trim(),
+              display_ip: editDev.display_ip.trim(),
+              port: Number(editDev.port),
+              auto_start: editDev.auto_start,
+            };
+      const updated = await api.updateDevice(deviceDetail.id, payload);
       setDeviceDetail(updated);
       setShowEditModal(false);
       notify(`Updated ${updated.name} (UDP ${updated.display_ip}:${updated.port})`);
@@ -848,12 +856,15 @@ export default function App() {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-slate-400">Bind IP</label>
+                  <label className="text-slate-400">
+                    Bind IP {simMode === "hub" && <span className="text-[10px] text-slate-500">(Docker)</span>}
+                  </label>
                   <input
                     required
+                    disabled={simMode === "hub"}
                     value={editDev.bind_ip}
                     onChange={(e) => setEditDev({ ...editDev, bind_ip: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-[#2a3954] bg-[#0c121e] px-3 py-2 font-mono text-slate-100"
+                    className="mt-1 w-full rounded-lg border border-[#2a3954] bg-[#0c121e] px-3 py-2 font-mono text-slate-100 disabled:opacity-50"
                   />
                 </div>
                 <div>
@@ -867,15 +878,18 @@ export default function App() {
                 </div>
               </div>
               <div>
-                <label className="text-slate-400">UDP Listening Port</label>
+                <label className="text-slate-400">
+                  UDP Listening Port {simMode === "hub" && <span className="text-[10px] text-slate-500">(Container-managed)</span>}
+                </label>
                 <input
                   type="number"
                   min={1}
                   max={65535}
                   required
+                  disabled={simMode === "hub"}
                   value={editDev.port}
                   onChange={(e) => setEditDev({ ...editDev, port: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-[#2a3954] bg-[#0c121e] px-3 py-2 font-mono text-slate-100"
+                  className="mt-1 w-full rounded-lg border border-[#2a3954] bg-[#0c121e] px-3 py-2 font-mono text-slate-100 disabled:opacity-50"
                 />
               </div>
               <label className="flex items-center gap-2 text-slate-300 pt-1">

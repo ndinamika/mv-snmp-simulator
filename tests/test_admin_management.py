@@ -529,7 +529,36 @@ async def test_docker_hub_and_agent_mode_parity(tmp_path):
                 assert persisted_by_id["rtr-01"]["engine_id"] == "80001f8804cafe0001"
                 assert "sibling-fw" in persisted_by_id
 
-                # 7. Dynamic create/delete in hub mode returns clear 400
+                # 7. Endpoint (bind_ip/port) PATCH is rejected in Docker agent mode, while metadata PATCH persists
+                bad_port_patch = await hub_client.patch(
+                    "/api/devices/rtr-01",
+                    headers=hub_headers,
+                    json={"port": dev_port + 5},
+                )
+                assert bad_port_patch.status_code == 400
+                assert "docker-compose" in bad_port_patch.json()["detail"].lower()
+
+                bad_bind_patch = await hub_client.patch(
+                    "/api/devices/rtr-01",
+                    headers=hub_headers,
+                    json={"bind_ip": "127.0.0.1"},
+                )
+                assert bad_bind_patch.status_code == 400
+
+                ok_meta_patch = await hub_client.patch(
+                    "/api/devices/rtr-01",
+                    headers=hub_headers,
+                    json={"name": "Router 01 Docker", "display_ip": "172.28.0.11"},
+                )
+                assert ok_meta_patch.status_code == 200
+                assert ok_meta_patch.json()["name"] == "Router 01 Docker"
+                persisted_meta = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+                rtr_saved = next(d for d in persisted_meta["devices"] if d["id"] == "rtr-01")
+                assert rtr_saved["name"] == "Router 01 Docker"
+                assert rtr_saved["display_ip"] == "172.28.0.11"
+                assert rtr_saved["docker_port"] == dev_port
+
+                # 8. Dynamic create/delete in hub mode returns clear 400
                 bad_create = await hub_client.post(
                     "/api/devices",
                     headers=hub_headers,
@@ -537,3 +566,90 @@ async def test_docker_hub_and_agent_mode_parity(tmp_path):
                 )
                 assert bad_create.status_code == 400
                 assert "docker-compose" in bad_create.json()["detail"].lower()
+
+
+def _concurrent_agent_save_worker(
+    cfg_dir_str: str,
+    prof_dir_str: str,
+    device_id: str,
+    iterations: int,
+    final_engine_id: str,
+) -> None:
+    """Child process simulating a separate Docker agent container writing to shared devices.yaml."""
+    from pathlib import Path as _Path
+    from backend.simulation.manager import SimulatorManager
+    from backend.simulation.profile_loader import load_all_profiles
+
+    cfg_dir = _Path(cfg_dir_str)
+    prof_dir = _Path(prof_dir_str)
+    mgr = SimulatorManager(
+        profiles_dir=prof_dir,
+        config_dir=cfg_dir,
+        sim_mode="agent",
+        enable_trap_receiver=False,
+        agent_device_id=device_id,
+    )
+    mgr.profiles = load_all_profiles(prof_dir)
+    asyncio.run(mgr._load_configured_devices())
+    dev = mgr.local_devices[device_id]
+    try:
+        for i in range(iterations):
+            dev.name = f"{device_id}-iter-{i}"
+            dev.agent.engine_id = final_engine_id if i == iterations - 1 else f"80001f88040000{i:04x}"
+            mgr._save_devices_config()
+    finally:
+        asyncio.run(mgr.shutdown())
+
+
+def test_concurrent_agent_processes_preserve_sibling_updates(tmp_path):
+    """Two separate agent processes concurrently updating shared devices.yaml must never lose sibling writes."""
+    import multiprocessing
+
+    p1 = _free_udp_port()
+    p2 = _free_udp_port()
+    rx_port = _free_udp_port()
+    cfg_dir, prof_dir = _seed_isolated_dirs(tmp_path, p1, rx_port)
+
+    existing_cfg = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+    existing_cfg["devices"][0]["docker_port"] = p1
+    existing_cfg["devices"][0]["auto_start"] = False
+    existing_cfg["devices"].append(
+        {
+            "id": "sibling-fw",
+            "name": "Sibling Firewall",
+            "profile": "cisco_firewall",
+            "bind_ip": "127.0.0.1",
+            "display_ip": "127.0.0.1",
+            "port": p2,
+            "docker_port": p2,
+            "auto_start": False,
+        }
+    )
+    (cfg_dir / "devices.yaml").write_text(
+        yaml.safe_dump(existing_cfg, sort_keys=False), encoding="utf-8"
+    )
+
+    ctx = multiprocessing.get_context("spawn")
+    proc1 = ctx.Process(
+        target=_concurrent_agent_save_worker,
+        args=(str(cfg_dir), str(prof_dir), "rtr-01", 12, "80001f8804aaaa0001"),
+    )
+    proc2 = ctx.Process(
+        target=_concurrent_agent_save_worker,
+        args=(str(cfg_dir), str(prof_dir), "sibling-fw", 12, "80001f8804bbbb0002"),
+    )
+    proc1.start()
+    proc2.start()
+    proc1.join(timeout=30)
+    proc2.join(timeout=30)
+
+    assert proc1.exitcode == 0, f"Worker 1 failed with exitcode {proc1.exitcode}"
+    assert proc2.exitcode == 0, f"Worker 2 failed with exitcode {proc2.exitcode}"
+
+    final_cfg = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+    by_id = {d["id"]: d for d in final_cfg["devices"]}
+    assert set(by_id.keys()) == {"rtr-01", "sibling-fw"}
+    assert by_id["rtr-01"]["name"] == "rtr-01-iter-11"
+    assert by_id["rtr-01"]["engine_id"] == "80001f8804aaaa0001"
+    assert by_id["sibling-fw"]["name"] == "sibling-fw-iter-11"
+    assert by_id["sibling-fw"]["engine_id"] == "80001f8804bbbb0002"
