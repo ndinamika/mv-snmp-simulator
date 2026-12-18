@@ -47,29 +47,29 @@ def file_lock(lock_path: Path) -> Iterator[None]:
 
     with tlock:
         fh = lock_path.open("a+b")
+        locked = False
         try:
             if fcntl is not None:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                locked = True
             elif msvcrt is not None:
-                fh.seek(0, os.SEEK_END)
-                if fh.tell() == 0:
-                    fh.write(b"\x00")
-                    fh.flush()
-                fh.seek(0)
                 while True:
                     try:
+                        fh.seek(0)
                         msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+                        locked = True
                         break
                     except OSError:
                         time.sleep(0.05)
             yield
         finally:
             try:
-                if fcntl is not None:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-                elif msvcrt is not None:
-                    fh.seek(0)
-                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                if locked:
+                    if fcntl is not None:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                    elif msvcrt is not None:
+                        fh.seek(0)
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
             finally:
                 fh.close()
 

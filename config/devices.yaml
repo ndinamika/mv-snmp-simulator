@@ -1,4 +1,9 @@
-# Default simulated device fleet (local mode uses UDP ports 1161..1166)
+# Default simulated device fleet (local mode uses UDP ports 1161..1166 on 1 IP).
+# Single-IP Standard Port 161 mode (1 active device at a time):
+#   Use the "Port 161" toggle in the Web UI, or set port: 161 on each device
+#   with auto_start: true on ONLY ONE device.
+# Multi-IP Standard Port 161 mode:
+#   Assign a unique bind_ip per device (matching NIC IPs) and set port: 161.
 # Edit credentials, ports, or add more instances freely.
 devices:
   - id: cisco-rtr-01

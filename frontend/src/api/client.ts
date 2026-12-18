@@ -380,8 +380,17 @@ export const api = {
   updateDevice: (id: string, body: DeviceUpdateRequest) =>
     req<DeviceDetail>(`/api/devices/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteDevice: (id: string) => req(`/api/devices/${id}`, { method: "DELETE" }),
-  startDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/start`, { method: "POST" }),
+  startDevice: (id: string, autoStopConflicting = true) =>
+    req<DeviceSummary>(
+      `/api/devices/${id}/start?auto_stop_conflicting=${autoStopConflicting}`,
+      { method: "POST" }
+    ),
   stopDevice: (id: string) => req<DeviceSummary>(`/api/devices/${id}/stop`, { method: "POST" }),
+  setPortMode: (body: {
+    mode: "single_161" | "multi_port";
+    active_device_id?: string;
+    base_port?: number;
+  }) => req<DeviceSummary[]>("/api/devices/port-mode", { method: "POST", body: JSON.stringify(body) }),
   resetDevice: (id: string) => req<DeviceDetail>(`/api/devices/${id}/reset`, { method: "POST" }),
   updateCredentials: (id: string, body: { snmp_v2?: SnmpV2Config; snmp_v3_users?: SnmpV3User[]; engine_id?: string }) =>
     req<DeviceSummary>(`/api/devices/${id}/credentials`, { method: "PUT", body: JSON.stringify(body) }),

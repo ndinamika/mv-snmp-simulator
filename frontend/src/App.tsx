@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Activity,
   AlertTriangle,
-  ArrowLeft,
+  ArrowRightLeft,
   Check,
   CheckCircle2,
   Copy,
   Cpu,
   FileCode2,
   Flame,
+  Info,
   KeyRound,
   LayoutGrid,
   LayoutList,
@@ -30,6 +31,7 @@ import {
   Square,
   Terminal,
   Trash2,
+  Wrench,
   X,
 } from "lucide-react";
 import {
@@ -67,14 +69,26 @@ import {
   type ToastVariant,
 } from "./components/ToastStack";
 import { ConfirmDialog, type ConfirmDialogOptions } from "./components/ConfirmDialog";
-import { analyzeMetric, buildSnmpWalkCommand, copyToClipboard } from "./utils/snmpCli";
+import {
+  analyzeMetric,
+  buildSnmpWalkCommand,
+  copyToClipboard,
+  resolveDisplayHost,
+} from "./utils/snmpCli";
 
 type Page = "dashboard" | "device" | "traps" | "monitor" | "profiles";
-type DeviceTab = "controls" | "scenarios" | "oids" | "credentials";
+type DeviceTab = "oids" | "controls" | "scenarios" | "credentials";
 type StatusFilter = "all" | "online" | "stopped" | "faulted";
 type ViewMode = "grid" | "table";
 
-const VALID_TABS: DeviceTab[] = ["controls", "scenarios", "oids", "credentials"];
+const VALID_TABS: DeviceTab[] = ["oids", "controls", "scenarios", "credentials"];
+
+function endpointsConflict(a: DeviceSummary, b: DeviceSummary): boolean {
+  if (a.port !== b.port) return false;
+  const ipA = (a.bind_ip || "0.0.0.0").trim();
+  const ipB = (b.bind_ip || "0.0.0.0").trim();
+  return ipA === ipB || ipA === "0.0.0.0" || ipB === "0.0.0.0";
+}
 
 interface RouteState {
   page: Page;
@@ -84,14 +98,17 @@ interface RouteState {
 
 function parseHashRoute(hash: string): RouteState {
   const cleaned = hash.replace(/^#\/?/, "").trim();
-  if (!cleaned || cleaned === "dashboard") {
-    return { page: "dashboard", deviceId: null, deviceTab: "controls" };
+  if (!cleaned || cleaned === "workbench") {
+    return { page: "device", deviceId: null, deviceTab: "oids" };
+  }
+  if (cleaned === "dashboard" || cleaned === "fleet") {
+    return { page: "dashboard", deviceId: null, deviceTab: "oids" };
   }
   const parts = cleaned.split("/").filter(Boolean);
   if (parts[0] === "devices" && parts[1]) {
     const tabCandidate = parts[2] as DeviceTab | undefined;
     const deviceTab =
-      tabCandidate && VALID_TABS.includes(tabCandidate) ? tabCandidate : "controls";
+      tabCandidate && VALID_TABS.includes(tabCandidate) ? tabCandidate : "oids";
     return {
       page: "device",
       deviceId: decodeURIComponent(parts[1]),
@@ -99,16 +116,19 @@ function parseHashRoute(hash: string): RouteState {
     };
   }
   if (parts[0] === "traps" || parts[0] === "monitor" || parts[0] === "profiles") {
-    return { page: parts[0], deviceId: null, deviceTab: "controls" };
+    return { page: parts[0], deviceId: null, deviceTab: "oids" };
   }
-  return { page: "dashboard", deviceId: null, deviceTab: "controls" };
+  return { page: "device", deviceId: null, deviceTab: "oids" };
 }
 
 function buildHashRoute(route: RouteState): string {
-  if (route.page === "device" && route.deviceId) {
-    return `#/devices/${encodeURIComponent(route.deviceId)}/${route.deviceTab}`;
+  if (route.page === "device") {
+    if (route.deviceId) {
+      return `#/devices/${encodeURIComponent(route.deviceId)}/${route.deviceTab}`;
+    }
+    return "#/workbench";
   }
-  if (route.page === "dashboard") return "#/dashboard";
+  if (route.page === "dashboard") return "#/fleet";
   return `#/${route.page}`;
 }
 
@@ -135,6 +155,7 @@ export default function App() {
 
   // Admin auth & runtime mode
   const [simMode, setSimMode] = useState<string>("standalone");
+  const [switchingMode, setSwitchingMode] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [authenticated, setAuthenticated] = useState(true);
   const [tokenInput, setTokenInput] = useState("");
@@ -262,18 +283,26 @@ export default function App() {
 
   // URL hash navigation helper
   const navigate = useCallback((next: Partial<RouteState> & { page: Page }) => {
+    const resolvedDeviceId =
+      next.page === "device"
+        ? next.deviceId ?? selectedDeviceIdRef.current ?? null
+        : selectedDeviceIdRef.current;
     const target: RouteState = {
       page: next.page,
-      deviceId: next.page === "device" ? next.deviceId ?? null : null,
-      deviceTab: next.deviceTab ?? "controls",
+      deviceId: next.page === "device" ? resolvedDeviceId : null,
+      deviceTab: next.deviceTab ?? "oids",
     };
     const nextHash = buildHashRoute(target);
     if (window.location.hash !== nextHash) {
       window.location.hash = nextHash;
     }
     setPage(target.page);
-    setSelectedDeviceId(target.deviceId);
-    setDeviceTab(target.deviceTab);
+    if (next.page === "device") {
+      setSelectedDeviceId(resolvedDeviceId);
+    }
+    if (next.deviceTab) {
+      setDeviceTab(next.deviceTab);
+    }
     setMobileNavOpen(false);
   }, []);
 
@@ -305,6 +334,12 @@ export default function App() {
     try {
       const list = await api.listDevices();
       setDevices(list);
+      setSelectedDeviceId((cur) => {
+        if (cur && list.some((d) => d.id === cur)) return cur;
+        const running = list.find((d) => d.running && d.reachable !== false);
+        const fallback = list.find((d) => d.reachable !== false) ?? list[0];
+        return running?.id ?? fallback?.id ?? null;
+      });
     } finally {
       setLoadingDevices(false);
     }
@@ -462,12 +497,75 @@ export default function App() {
   };
 
   const openDevice = (id: string) => {
-    navigate({ page: "device", deviceId: id, deviceTab: "controls" });
+    navigate({ page: "device", deviceId: id, deviceTab });
   };
 
   const selectDeviceTab = (tab: DeviceTab) => {
     if (!selectedDeviceId) return;
     navigate({ page: "device", deviceId: selectedDeviceId, deviceTab: tab });
+  };
+
+  const findConflictHolder = useCallback(
+    (target: DeviceSummary): DeviceSummary | null => {
+      return (
+        devices.find(
+          (other) =>
+            other.id !== target.id &&
+            other.running &&
+            endpointsConflict(target, other)
+        ) || null
+      );
+    },
+    [devices]
+  );
+
+  const isSinglePort161Mode = useMemo(
+    () =>
+      devices.length > 0 &&
+      devices.every((d) => d.port === 161) &&
+      (devices.length === 1 ||
+        devices.some((a, i) =>
+          devices.some((b, j) => i < j && endpointsConflict(a, b))
+        )),
+    [devices]
+  );
+
+  const hasSharedPorts = useMemo(
+    () =>
+      devices.some((a, i) =>
+        devices.some((b, j) => i < j && endpointsConflict(a, b))
+      ),
+    [devices]
+  );
+
+  const handleSwitchPortMode = async (mode: "single_161" | "multi_port") => {
+    setSwitchingMode(true);
+    try {
+      const updated = await api.setPortMode({
+        mode,
+        active_device_id:
+          mode === "single_161" ? selectedDeviceIdRef.current || undefined : undefined,
+      });
+      setDevices(updated);
+      if (selectedDeviceIdRef.current) {
+        await refreshDeviceDetail(selectedDeviceIdRef.current);
+      }
+      if (mode === "single_161") {
+        const active = updated.find((d) => d.running);
+        notify(
+          active
+            ? `Switched to Standard UDP 161 (${active.name} active)`
+            : "Switched to Standard UDP 161 mode",
+          "success"
+        );
+      } else {
+        notify("Switched to Multi-Port mode (UDP 1161+) — all agents online", "success");
+      }
+    } catch (e) {
+      notify(`Port mode switch failed: ${(e as Error).message}`, "error");
+    } finally {
+      setSwitchingMode(false);
+    }
   };
 
   const handleToggleRun = async (dev: DeviceSummary) => {
@@ -476,10 +574,18 @@ export default function App() {
         await api.stopDevice(dev.id);
         notify(`Stopped ${dev.name}`, "warning");
       } else {
-        await api.startDevice(dev.id);
-        notify(`Started ${dev.name} on UDP :${dev.port}`, "success");
+        const holder = findConflictHolder(dev);
+        await api.startDevice(dev.id, true);
+        if (holder) {
+          notify(`Switched UDP :${dev.port} from ${holder.name} → ${dev.name}`, "success");
+        } else {
+          notify(`Started ${dev.name} on UDP :${dev.port}`, "success");
+        }
       }
-      refreshDevices();
+      await refreshDevices();
+      if (selectedDeviceIdRef.current === dev.id) {
+        await refreshDeviceDetail(dev.id);
+      }
     } catch (e) {
       notify(`Error: ${(e as Error).message}`, "error");
     }
@@ -564,16 +670,28 @@ export default function App() {
     e.preventDefault();
     setCreatingDevice(true);
     try {
+      const targetPort = Number(newDev.port);
+      const portBusy = devices.some(
+        (d) =>
+          d.running &&
+          d.port === targetPort &&
+          (d.bind_ip === "0.0.0.0" || !d.bind_ip)
+      );
       const created = await api.createDevice({
         id: newDev.id.trim(),
         name: newDev.name.trim() || newDev.id.trim(),
         profile: newDev.profile,
-        port: Number(newDev.port),
-        auto_start: true,
+        port: targetPort,
+        auto_start: !portBusy,
       });
       setShowAddModal(false);
-      notify(`Created & started ${created.name} on UDP :${created.port}`, "success");
-      refreshDevices();
+      notify(
+        portBusy
+          ? `Created ${created.name} (stopped on shared UDP :${created.port} — click Activate to switch)`
+          : `Created & started ${created.name} on UDP :${created.port}`,
+        "success"
+      );
+      await refreshDevices();
     } catch (err) {
       notify(`Create failed: ${(err as Error).message}`, "error");
     } finally {
@@ -705,17 +823,19 @@ export default function App() {
     offline: { dot: "bg-rose-500", text: "Offline", cls: "text-rose-300" },
   }[wsStatus];
 
-  const navItems: {
+  type NavItem = {
     id: Page;
     label: string;
     icon: React.FC<{ className?: string }>;
     badge?: number;
     badgeTone?: "amber" | "rose" | "sky";
-  }[] = [
+  };
+
+  const primaryNavItems: NavItem[] = [
     {
-      id: "dashboard",
-      label: "Device Fleet",
-      icon: LayoutGrid,
+      id: "device",
+      label: "Device Workbench",
+      icon: Wrench,
       badge: faultCount > 0 ? faultCount : undefined,
       badgeTone: "amber",
     },
@@ -727,6 +847,16 @@ export default function App() {
       badge: pollErrorCount > 0 ? pollErrorCount : undefined,
       badgeTone: "rose",
     },
+  ];
+
+  const advancedNavItems: NavItem[] = [
+    {
+      id: "dashboard",
+      label: "Multi-Device Fleet",
+      icon: LayoutGrid,
+      badge: devices.length > 0 ? devices.length : undefined,
+      badgeTone: "sky",
+    },
     { id: "profiles", label: "YAML Profiles", icon: FileCode2 },
   ];
 
@@ -736,9 +866,55 @@ export default function App() {
       id: "",
       name: "",
       profile: profiles[0]?.id || "cisco_router",
-      port: maxPort + 1,
+      port: isSinglePort161Mode ? 161 : maxPort + 1,
     });
     setShowAddModal(true);
+  };
+
+  const renderNavItem = (item: NavItem, compact: boolean) => {
+    const Icon = item.icon;
+    const active = page === item.id;
+    const badgeCls =
+      item.badgeTone === "rose"
+        ? "bg-rose-500/20 text-rose-300 border-rose-500/35"
+        : item.badgeTone === "sky"
+        ? "bg-slate-800 text-slate-300 border-noc-border"
+        : "bg-amber-500/20 text-amber-300 border-amber-500/35";
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => navigate({ page: item.id })}
+        title={compact ? item.label : undefined}
+        className={`relative w-full flex items-center rounded-lg font-medium transition ${
+          compact ? "justify-center p-2.5" : "justify-between px-3 py-2"
+        } ${
+          active
+            ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+            : "text-slate-400 hover:bg-noc-elevated/80 hover:text-slate-200 border border-transparent"
+        }`}
+      >
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Icon className="w-4 h-4 shrink-0" />
+          {!compact && <span className="truncate">{item.label}</span>}
+        </span>
+        {item.badge !== undefined && !compact && (
+          <span
+            className={`rounded-full border px-1.5 py-0.2 font-mono text-[10px] font-semibold tabular-nums ${badgeCls}`}
+          >
+            {item.badge}
+          </span>
+        )}
+        {item.badge !== undefined && compact && item.badgeTone !== "sky" && (
+          <span
+            className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
+              item.badgeTone === "rose" ? "bg-rose-400" : "bg-amber-400"
+            }`}
+          />
+        )}
+      </button>
+    );
   };
 
   const renderSidebarContent = (compact: boolean) => (
@@ -755,7 +931,7 @@ export default function App() {
           {!compact && (
             <div className="min-w-0">
               <h1 className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</h1>
-              <p className="text-[11px] text-slate-400 truncate">Multi-Vendor Simulator</p>
+              <p className="text-[11px] text-slate-400 truncate">SNMP Validation Bench</p>
             </div>
           )}
         </div>
@@ -786,50 +962,24 @@ export default function App() {
         </div>
       )}
 
-      <nav className={`p-2.5 space-y-1 flex-1 text-sm ${compact ? "px-2" : "px-3"}`}>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = page === item.id || (page === "device" && item.id === "dashboard");
-          const badgeCls =
-            item.badgeTone === "rose"
-              ? "bg-rose-500/20 text-rose-300 border-rose-500/35"
-              : "bg-amber-500/20 text-amber-300 border-amber-500/35";
+      <nav className={`p-2.5 flex-1 text-sm space-y-4 ${compact ? "px-2" : "px-3"}`}>
+        <div className="space-y-1">
+          {!compact && (
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Validation
+            </div>
+          )}
+          {primaryNavItems.map((item) => renderNavItem(item, compact))}
+        </div>
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigate({ page: item.id })}
-              title={compact ? item.label : undefined}
-              className={`relative w-full flex items-center rounded-lg font-medium transition ${
-                compact ? "justify-center p-2.5" : "justify-between px-3 py-2"
-              } ${
-                active
-                  ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
-                  : "text-slate-400 hover:bg-noc-elevated/80 hover:text-slate-200 border border-transparent"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
-                {!compact && <span className="truncate">{item.label}</span>}
-              </span>
-              {item.badge !== undefined && !compact && (
-                <span
-                  className={`rounded-full border px-1.5 py-0.2 font-mono text-[10px] font-semibold tabular-nums ${badgeCls}`}
-                >
-                  {item.badge}
-                </span>
-              )}
-              {item.badge !== undefined && compact && (
-                <span
-                  className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
-                    item.badgeTone === "rose" ? "bg-rose-400" : "bg-amber-400"
-                  }`}
-                />
-              )}
-            </button>
-          );
-        })}
+        <div className={`space-y-1 ${compact ? "pt-2 border-t border-noc-border" : ""}`}>
+          {!compact && (
+            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Optional / Advanced
+            </div>
+          )}
+          {advancedNavItems.map((item) => renderNavItem(item, compact))}
+        </div>
       </nav>
 
       {/* Footer status panel */}
@@ -860,6 +1010,44 @@ export default function App() {
           </div>
         ) : (
           <>
+            {simMode === "standalone" && devices.length > 0 && (
+              <div className="space-y-1.5 pb-2 border-b border-noc-border">
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span>SNMP Port Mode</span>
+                  <span className="font-mono text-sky-300">
+                    {isSinglePort161Mode ? "UDP 161" : "UDP 1161+"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    disabled={switchingMode || isSinglePort161Mode}
+                    onClick={() => handleSwitchPortMode("single_161")}
+                    title="Standard UDP 161 — 1 active device at a time on a single IP"
+                    className={`rounded-md py-1 font-medium transition ${
+                      isSinglePort161Mode
+                        ? "bg-sky-600 text-white"
+                        : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                    }`}
+                  >
+                    Port 161
+                  </button>
+                  <button
+                    type="button"
+                    disabled={switchingMode || !isSinglePort161Mode}
+                    onClick={() => handleSwitchPortMode("multi_port")}
+                    title="Custom UDP 1161+ — run multiple devices concurrently on 1 IP"
+                    className={`rounded-md py-1 font-medium transition ${
+                      !isSinglePort161Mode
+                        ? "bg-sky-600 text-white"
+                        : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                    }`}
+                  >
+                    Multi-Port
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-slate-400">Live Stream</span>
               <div className="flex items-center gap-1.5">
@@ -999,13 +1187,44 @@ export default function App() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-white">
-                  Simulated Network Fleet
+                  Multi-Device Fleet (Optional)
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Select a device to tune live gauges, inject chaos &amp; fault scenarios, inspect OIDs, or run real SNMPv2c/v3 polls.
+                  Manage all simulated profiles together, add custom instances, or switch between Standard Port 161 (1 active) and Multi-Port mode.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {simMode === "standalone" && devices.length > 0 && (
+                  <div
+                    className="inline-flex rounded-lg border border-noc-borderStrong bg-noc-surface p-0.5 text-xs"
+                    title="Choose between standard UDP 161 (1 active device at a time) or concurrent custom ports (1161+)"
+                  >
+                    <button
+                      type="button"
+                      disabled={switchingMode || isSinglePort161Mode}
+                      onClick={() => handleSwitchPortMode("single_161")}
+                      className={`rounded-md px-2.5 py-1.5 font-medium transition ${
+                        isSinglePort161Mode
+                          ? "bg-sky-600 text-white"
+                          : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                      }`}
+                    >
+                      Standard Port 161 (1 Active)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={switchingMode || !isSinglePort161Mode}
+                      onClick={() => handleSwitchPortMode("multi_port")}
+                      className={`rounded-md px-2.5 py-1.5 font-medium transition ${
+                        !isSinglePort161Mode
+                          ? "bg-sky-600 text-white"
+                          : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                      }`}
+                    >
+                      Multi-Port (1161+)
+                    </button>
+                  </div>
+                )}
                 {faultCount > 0 && (
                   <button
                     type="button"
@@ -1017,7 +1236,7 @@ export default function App() {
                     Recover All ({faultCount})
                   </button>
                 )}
-                {stoppedCount > 0 && (
+                {stoppedCount > 0 && !hasSharedPorts && (
                   <button
                     type="button"
                     disabled={bulkBusy !== null}
@@ -1056,6 +1275,21 @@ export default function App() {
             </div>
 
             {/* KPI Summary Strip */}
+            {hasSharedPorts && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-200">
+                <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                <div className="leading-relaxed">
+                  <span className="font-semibold text-white">
+                    Single-IP Shared Port Mode (1 Active Device at a Time):
+                  </span>{" "}
+                  Only one SNMP agent can listen on the same IP and UDP port simultaneously. Click{" "}
+                  <span className="font-semibold text-sky-300">Activate</span> on any stopped device
+                  to automatically stop the current agent and switch the port over. Trigger a
+                  rescan/rediscovery in your NMS after switching devices on the same IP.
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5">
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
@@ -1353,6 +1587,7 @@ export default function App() {
                     onSelect={openDevice}
                     onToggleRun={handleToggleRun}
                     onNotify={(m) => notify(m, "success")}
+                    portConflictHolder={!d.running ? findConflictHolder(d) : null}
                   />
                 ))}
               </div>
@@ -1360,8 +1595,26 @@ export default function App() {
           </div>
         )}
 
-        {/* DEVICE MANIPULATION STUDIO */}
-        {page === "device" && loadingDeviceDetail && !deviceDetail && (
+        {/* DEVICE WORKBENCH (PRIMARY HOME) */}
+        {page === "device" && !loadingDevices && devices.length === 0 && (
+          <div className="max-w-3xl mx-auto rounded-xl border border-noc-border bg-noc-surface p-8 text-center space-y-3">
+            <h2 className="text-base font-semibold text-white">No simulated devices configured</h2>
+            <p className="text-xs text-slate-400">
+              Add a simulated device to begin testing SNMP polling, OIDs, and traps.
+            </p>
+            {simMode !== "hub" && (
+              <button
+                type="button"
+                onClick={openAddDeviceModal}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              >
+                <Plus className="w-4 h-4" /> Add Device
+              </button>
+            )}
+          </div>
+        )}
+
+        {page === "device" && (loadingDeviceDetail || (loadingDevices && !deviceDetail)) && !deviceDetail && (
           <div className="max-w-7xl mx-auto space-y-4 animate-pulse">
             <div className="h-12 w-72 rounded-xl bg-noc-surface border border-noc-border" />
             <div className="h-24 w-full rounded-xl bg-noc-surface border border-noc-border" />
@@ -1372,19 +1625,16 @@ export default function App() {
           </div>
         )}
 
-        {page === "device" && liveDeviceDetail && (
+        {page === "device" && liveDeviceDetail && (() => {
+          const conflictHolder = !liveDeviceDetail.running
+            ? findConflictHolder(liveDeviceDetail)
+            : null;
+          const displayEndpoint = `${resolveDisplayHost(liveDeviceDetail)}:${liveDeviceDetail.port}`;
+          return (
           <div className="space-y-5 max-w-7xl mx-auto">
-            {/* Device Studio Header + Quick Device Switcher + Edit/Start/Delete */}
+            {/* Device Workbench Header + Device Switcher + Edit/Start/Delete */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => navigate({ page: "dashboard" })}
-                  title="Back to Fleet"
-                  className="rounded-lg border border-noc-borderStrong bg-noc-surface p-2 text-slate-300 hover:bg-noc-elevated hover:text-white transition shrink-0"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold text-white truncate">
@@ -1417,7 +1667,7 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-2">
                 {devices.length > 1 && (
                   <select
-                    aria-label="Quick switch device"
+                    aria-label="Switch simulated device"
                     value={liveDeviceDetail.id}
                     onChange={(e) =>
                       navigate({
@@ -1426,16 +1676,16 @@ export default function App() {
                         deviceTab,
                       })
                     }
-                    className="rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-xs text-slate-200 max-w-[260px] focus:border-sky-500"
+                    className="rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-xs font-medium text-slate-200 max-w-[290px] focus:border-sky-500"
                   >
                     {devices
                       .filter((d) => d.reachable !== false)
                       .map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.running ? "● " : "○ "}
-                          {d.name}
+                          {d.name} (:{d.port})
                           {d.active_scenarios.length > 0
-                            ? ` (${d.active_scenarios.length} fault)`
+                            ? ` · ${d.active_scenarios.length} fault`
                             : ""}
                         </option>
                       ))}
@@ -1469,12 +1719,18 @@ export default function App() {
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     liveDeviceDetail.running
                       ? "bg-rose-600/85 hover:bg-rose-600 text-white"
+                      : conflictHolder
+                      ? "bg-sky-600 hover:bg-sky-500 text-white"
                       : "bg-emerald-600 hover:bg-emerald-500 text-white"
                   }`}
                 >
                   {liveDeviceDetail.running ? (
                     <>
                       <Square className="w-3 h-3 fill-current" /> Stop Agent
+                    </>
+                  ) : conflictHolder ? (
+                    <>
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> Activate on UDP :{liveDeviceDetail.port}
                     </>
                   ) : (
                     <>
@@ -1497,8 +1753,7 @@ export default function App() {
                         async () => {
                           await api.deleteDevice(liveDeviceDetail.id);
                           notify(`Deleted ${liveDeviceDetail.name}`, "warning");
-                          navigate({ page: "dashboard" });
-                          refreshDevices();
+                          await refreshDevices();
                         }
                       );
                     }}
@@ -1511,6 +1766,39 @@ export default function App() {
               </div>
             </div>
 
+            {!liveDeviceDetail.running && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+                <div className="flex items-center gap-2">
+                  <Info className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    {conflictHolder ? (
+                      <>
+                        <strong className="text-white">{conflictHolder.name}</strong> is currently
+                        active on UDP :{liveDeviceDetail.port}. Only one device can listen on the
+                        same IP and port at a time.
+                      </>
+                    ) : (
+                      <>
+                        This simulated device is stopped and not answering SNMP polls until started.
+                      </>
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleToggleRun(liveDeviceDetail);
+                    refreshDeviceDetail(liveDeviceDetail.id);
+                  }}
+                  className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-3 py-1 font-semibold text-amber-100 hover:bg-amber-500/30 transition"
+                >
+                  {conflictHolder
+                    ? `Switch UDP :${liveDeviceDetail.port} to ${liveDeviceDetail.name}`
+                    : "Start Agent Now"}
+                </button>
+              </div>
+            )}
+
             {/* Live Device Telemetry Strip (WS-synced) */}
             <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1520,16 +1808,14 @@ export default function App() {
                     onClick={() =>
                       copyDeviceText(
                         "dev:ep",
-                        `${liveDeviceDetail.display_ip}:${liveDeviceDetail.port}`,
-                        `Copied endpoint ${liveDeviceDetail.display_ip}:${liveDeviceDetail.port}`
+                        displayEndpoint,
+                        `Copied endpoint ${displayEndpoint}`
                       )
                     }
                     title="Copy UDP endpoint"
                     className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-code px-2.5 py-1 font-mono text-sky-300 hover:border-sky-500/40 transition"
                   >
-                    <span>
-                      UDP {liveDeviceDetail.display_ip}:{liveDeviceDetail.port}
-                    </span>
+                    <span>UDP {displayEndpoint}</span>
                     {copiedDeviceKey === "dev:ep" ? (
                       <Check className="w-3 h-3 text-emerald-400" />
                     ) : (
@@ -1641,16 +1927,19 @@ export default function App() {
               className="flex flex-wrap gap-2 border-b border-noc-border pb-2.5 text-xs"
             >
               {[
+                { id: "oids", label: `OIDs & Poll Test (${deviceOids.length})`, icon: ListTree },
                 { id: "controls", label: "Quick Controls", icon: Sliders },
                 {
                   id: "scenarios",
-                  label: `Fault Scenarios & Chaos (${
-                    deviceScenarios.filter((s) => s.active || s.flapping).length
-                  } active)`,
+                  label:
+                    deviceScenarios.filter((s) => s.active || s.flapping).length > 0
+                      ? `Fault Scenarios & Chaos (${
+                          deviceScenarios.filter((s) => s.active || s.flapping).length
+                        } active)`
+                      : "Fault Scenarios & Chaos",
                   icon: Flame,
                 },
-                { id: "oids", label: `OID Browser & Poll Test (${deviceOids.length})`, icon: ListTree },
-                { id: "credentials", label: "SNMP v2c / v3 Creds", icon: KeyRound },
+                { id: "credentials", label: "SNMP Credentials", icon: KeyRound },
               ].map((t) => {
                 const Icon = t.icon;
                 return (
@@ -1675,6 +1964,7 @@ export default function App() {
 
             {deviceTab === "controls" && (
               <QuickControls
+                key={liveDeviceDetail.id}
                 device={liveDeviceDetail}
                 oids={deviceOids}
                 onUpdateControl={async (ctrlId, val, emitTrap) => {
@@ -1763,6 +2053,7 @@ export default function App() {
 
             {deviceTab === "oids" && (
               <OidBrowser
+                key={liveDeviceDetail.id}
                 device={liveDeviceDetail}
                 oids={deviceOids}
                 onNotify={notify}
@@ -1799,6 +2090,7 @@ export default function App() {
 
             {deviceTab === "credentials" && (
               <CredentialsPanel
+                key={liveDeviceDetail.id}
                 device={liveDeviceDetail}
                 onNotify={notify}
                 onSave={async (payload) => {
@@ -1809,7 +2101,8 @@ export default function App() {
               />
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* TRAP STUDIO */}
         {page === "traps" && (
@@ -1817,6 +2110,7 @@ export default function App() {
             <h2 className="text-xl font-bold text-white mb-4">SNMP Trap &amp; Inform Studio</h2>
             <TrapStudio
               devices={devices}
+              activeDeviceId={selectedDeviceId}
               trapLogs={trapLogs}
               onRefreshLogs={refreshLogs}
               onNotify={notify}

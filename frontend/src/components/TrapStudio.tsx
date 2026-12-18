@@ -81,6 +81,7 @@ function emptyDest(): TrapDestination {
 
 interface Props {
   devices: DeviceSummary[];
+  activeDeviceId?: string | null;
   trapLogs: TrapLogEntry[];
   onRefreshLogs: () => void;
   onNotify: (msg: string) => void;
@@ -89,6 +90,7 @@ interface Props {
 
 export const TrapStudio: React.FC<Props> = ({
   devices,
+  activeDeviceId,
   trapLogs,
   onRefreshLogs,
   onNotify,
@@ -101,7 +103,9 @@ export const TrapStudio: React.FC<Props> = ({
     enabled: boolean;
   } | null>(null);
 
-  const [selectedDeviceId, setSelectedDeviceId] = useState(devices[0]?.id || "");
+  const [selectedDeviceId, setSelectedDeviceId] = useState(
+    activeDeviceId || devices[0]?.id || ""
+  );
   const [templates, setTemplates] = useState<TrapTemplate[]>([]);
   const [selectedTplId, setSelectedTplId] = useState("");
   const [editableVbs, setEditableVbs] = useState<TrapVarBind[]>([]);
@@ -149,10 +153,12 @@ export const TrapStudio: React.FC<Props> = ({
   }, []);
 
   useEffect(() => {
-    if (!selectedDeviceId && devices.length > 0) {
+    if (activeDeviceId && devices.some((d) => d.id === activeDeviceId)) {
+      setSelectedDeviceId(activeDeviceId);
+    } else if (!selectedDeviceId && devices.length > 0) {
       setSelectedDeviceId(devices[0].id);
     }
-  }, [devices, selectedDeviceId]);
+  }, [activeDeviceId, devices, selectedDeviceId]);
 
   useEffect(() => {
     if (!selectedDeviceId) return;

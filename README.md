@@ -59,7 +59,33 @@ python -m backend.main
 
 Then open **http://localhost:8080** (or `http://<server-ip>:8080`).
 
-## Optional Multi-IP Docker Mode (Port 161 per Device)
+## Networking & SNMP Port Modes (UDP 161 / 162 vs. Custom Ports)
+
+Most monitoring systems (NMS) default to **UDP 161** for SNMP polling and **UDP 162** for SNMP traps, and map each monitored device to a **unique IP address**.
+
+> **Important Limitation (1 IP + Standard UDP 161/162):** An operating system only allows **one** SNMP agent to bind to `<Server-IP>:161` at a time, and traps sent from a single-IP host all share that same source IP. Therefore, on a server with **1 IP address using standard UDP 161/162**, you can only run **1 active simulated device at a time**.
+
+Choose the deployment mode that matches your monitoring server and available IP addresses:
+
+| Mode | Host IPs Needed | Polling Port | Traps (to NMS) | Concurrent Devices | Best For |
+|---|---:|---|---|---|---|
+| **Single-IP, Standard Ports (1 at a time)** | **1 IP** | `UDP 161` | `UDP 162` (from host IP) | **1 active** (switch in UI) | Most NMS platforms on a 1-IP Windows/Linux server |
+| **Single-IP, Custom Ports** *(default)* | **1 IP** | `UDP 1161–1166` | `UDP 162` (shared host IP) | **All 6+** | Local dev or NMS tools supporting custom SNMP ports |
+| **Multi-IP, Standard Ports** | **1 IP per device** | `UDP 161` | `UDP 162` | **All 6+** | Full multi-device NMS testing on standard port 161 |
+
+### Using Standard Ports (UDP 161 / 162) on a Single-IP Server (1 Device at a Time)
+
+1. **Free UDP 161 on the host**: Ensure the OS built-in SNMP service (e.g., Windows `SNMP` Service or Linux `snmpd`) is stopped/disabled.
+2. **Allow firewall traffic**: Open **inbound UDP 161** (for NMS polling) and **outbound UDP 162** (for traps to your NMS), plus **TCP 8080** if accessing the Web UI remotely.
+3. **Switch to Standard Port 161 mode**: Click **Port 161** in the sidebar footer (or on the optional **Multi-Device Fleet** page), or set `port: 161` in `config/devices.yaml` with `auto_start: true` on only one device.
+4. **Configure your NMS trap destination**: In `config/trap_destinations.yaml` (or **Trap Studio** in the Web UI), set `host` to your monitoring server's IP, `port: 162`, and `enabled: true`.
+5. **Switch devices in one click**: Select any device from the **Device Workbench** dropdown and click **Activate on UDP :161** — the simulator automatically stops the currently active agent and binds UDP `161` to the newly selected device.
+   - *Tip:* Because the IP address stays the same, trigger a **Rescan / Rediscover** on your NMS after switching devices so it updates the cached `sysObjectID`, interfaces, and SNMPv3 `EngineID`.
+
+### Optional Multi-IP Mode (All 6 Devices Simultaneously on Port 161)
+
+- **Windows / Linux (Native with Secondary IPs)**: Assign one IP per device to the server's NIC (e.g., `10.0.1.51`–`10.0.1.56`), then set each device's `bind_ip` to its assigned IP and `port: 161` in `config/devices.yaml`. *(Note: outbound traps currently use the OS default outbound interface IP.)*
+- **Linux (Docker Compose Multi-IP)**:
 
 ```bash
 docker compose up -d --build
@@ -67,7 +93,7 @@ docker compose up -d --build
 
 Each simulated device runs on its own IP (`172.28.0.11` – `172.28.0.16`) listening on standard **UDP port 161**, controlled centrally via `http://localhost:8080`.
 
-> **Tip**: Linux is recommended for Docker Multi-IP mode when testing with an external NMS (Zabbix, SolarWinds, PRTG, LibreNMS), because the Docker bridge subnet is natively routable from the host and can also be switched to `macvlan` for direct LAN IPs. On Windows Docker Desktop, container IPs are isolated inside the WSL2 VM unless your NMS also runs in Docker.
+> **Tip**: Linux is recommended for Docker Multi-IP mode when testing with an external NMS, because the Docker bridge subnet is natively routable from the host and can also be switched to `macvlan` for direct LAN IPs. On Windows Docker Desktop, container IPs are isolated inside the WSL2 VM unless your NMS also runs in Docker.
 
 ## Example `snmpwalk` Commands
 
