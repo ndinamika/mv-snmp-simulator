@@ -55,10 +55,19 @@ function parseHash(): RouteState {
   if (parts[0] === "monitor") return { page: "monitor", deviceId: null, deviceTab: "controls" };
   if (parts[0] === "profiles") return { page: "profiles", deviceId: null, deviceTab: "controls" };
   if (parts[0] === "devices" && parts[1]) {
+    let decodedId: string;
+    try {
+      decodedId = decodeURIComponent(parts[1]);
+    } catch {
+      return { page: "dashboard", deviceId: null, deviceTab: "controls" };
+    }
+    if (!decodedId.trim()) {
+      return { page: "dashboard", deviceId: null, deviceTab: "controls" };
+    }
     const tab = DEVICE_TABS.includes(parts[2] as DeviceTab)
       ? (parts[2] as DeviceTab)
       : "controls";
-    return { page: "device", deviceId: decodeURIComponent(parts[1]), deviceTab: tab };
+    return { page: "device", deviceId: decodedId, deviceTab: tab };
   }
   return { page: "dashboard", deviceId: null, deviceTab: "controls" };
 }
@@ -141,6 +150,13 @@ export default function App() {
 
   const toastTimerRef = useRef<number | null>(null);
   const modalInputRef = useRef<HTMLInputElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const activePageRef = useRef<Page>(initialRoute.page);
+  const activeDeviceIdRef = useRef<string | null>(initialRoute.deviceId);
+  const deviceDetailSeqRef = useRef(0);
+
+  activePageRef.current = page;
+  activeDeviceIdRef.current = selectedDeviceId;
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -151,6 +167,8 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextPage: Page, deviceId: string | null = null, tab: DeviceTab = "controls") => {
+    activePageRef.current = nextPage;
+    activeDeviceIdRef.current = deviceId;
     setPage(nextPage);
     setSelectedDeviceId(deviceId);
     setDeviceTab(tab);
@@ -164,7 +182,10 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
+      if (window.location.hash === "#main-content") return;
       const next = parseHash();
+      activePageRef.current = next.page;
+      activeDeviceIdRef.current = next.deviceId;
       setPage(next.page);
       setSelectedDeviceId(next.deviceId);
       setDeviceTab(next.deviceTab);
@@ -187,6 +208,10 @@ export default function App() {
   }, []);
 
   const refreshDeviceDetail = useCallback(async (id: string) => {
+    if (activePageRef.current !== "device" || activeDeviceIdRef.current !== id) {
+      return;
+    }
+    const reqSeq = ++deviceDetailSeqRef.current;
     setLoadingDevice(true);
     setDeviceError(null);
     try {
@@ -195,13 +220,29 @@ export default function App() {
         api.listOids(id),
         api.listScenarios(id),
       ]);
+      if (
+        deviceDetailSeqRef.current !== reqSeq ||
+        activePageRef.current !== "device" ||
+        activeDeviceIdRef.current !== id
+      ) {
+        return;
+      }
       setDeviceDetail(det);
       setDeviceOids(oids);
       setDeviceScenarios(scens);
     } catch (e) {
+      if (
+        deviceDetailSeqRef.current !== reqSeq ||
+        activePageRef.current !== "device" ||
+        activeDeviceIdRef.current !== id
+      ) {
+        return;
+      }
       setDeviceError((e as Error).message || "Failed to load device details.");
     } finally {
-      setLoadingDevice(false);
+      if (deviceDetailSeqRef.current === reqSeq) {
+        setLoadingDevice(false);
+      }
     }
   }, []);
 
@@ -275,13 +316,18 @@ export default function App() {
     };
   }, [refreshDevices, refreshLogs]);
 
-  // Clear stale device detail immediately when switching devices
+  // Clear stale device detail immediately when switching devices or leaving device page
   useEffect(() => {
     if (page === "device" && selectedDeviceId) {
       if (deviceDetail && deviceDetail.id !== selectedDeviceId) {
         setDeviceDetail(null);
+        setDeviceOids([]);
+        setDeviceScenarios([]);
       }
       refreshDeviceDetail(selectedDeviceId);
+    } else {
+      deviceDetailSeqRef.current += 1;
+      setLoadingDevice(false);
     }
   }, [page, selectedDeviceId, refreshDeviceDetail]);
 
@@ -469,7 +515,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-noc-canvas text-slate-100">
-      <a href="#main-content" className="skip-link">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          const main = mainRef.current;
+          if (main) {
+            main.focus();
+            main.scrollIntoView({ block: "start" });
+          }
+        }}
+      >
         Skip to content
       </a>
 
@@ -524,6 +581,8 @@ export default function App() {
       {/* Main Content */}
       <main
         id="main-content"
+        ref={mainRef}
+        tabIndex={-1}
         className="flex-1 min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7 overflow-y-auto"
       >
         {toast && (
@@ -857,12 +916,15 @@ export default function App() {
                   <QuickControls
                     device={deviceDetail}
                     onUpdateControl={async (ctrlId, val, emitTrap) => {
-                      const updated = await api.updateControl(deviceDetail.id, ctrlId, {
+                      const targetId = deviceDetail.id;
+                      const updated = await api.updateControl(targetId, ctrlId, {
                         value: val,
                         pin: true,
                         emit_trap: emitTrap,
                       });
-                      setDeviceDetail(updated);
+                      if (activePageRef.current === "device" && activeDeviceIdRef.current === targetId) {
+                        setDeviceDetail(updated);
+                      }
                       notify(`Updated ${ctrlId} to ${String(val)}`);
                     }}
                   />

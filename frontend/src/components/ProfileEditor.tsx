@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, FileCode2, Save } from "lucide-react";
 import { api, type ProfileSummary } from "../api/client";
 
@@ -14,6 +14,8 @@ export const ProfileEditor: React.FC<Props> = ({ onNotify }) => {
   const [saving, setSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   const isDirty = yamlText !== savedYaml;
 
@@ -33,31 +35,43 @@ export const ProfileEditor: React.FC<Props> = ({ onNotify }) => {
 
   useEffect(() => {
     if (!selectedId) return;
+    let cancelled = false;
     setValidationError(null);
     setPendingSwitchId(null);
     api
       .getProfileYaml(selectedId)
       .then((res) => {
+        if (cancelled) return;
         setSavedYaml(res.yaml_content);
         setYamlText(res.yaml_content);
       })
       .catch((err) => {
+        if (cancelled) return;
         setValidationError((err as Error).message || "Unable to load profile YAML.");
       });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   const handleSave = useCallback(async () => {
     if (!selectedId || saving) return;
+    const targetId = selectedId;
+    const targetYaml = yamlText;
     setSaving(true);
     setValidationError(null);
     try {
-      await api.saveProfileYaml(selectedId, yamlText);
-      setSavedYaml(yamlText);
-      onNotify(`Saved YAML profile "${selectedId}"`);
+      await api.saveProfileYaml(targetId, targetYaml);
+      if (selectedIdRef.current === targetId) {
+        setSavedYaml(targetYaml);
+      }
+      onNotify(`Saved YAML profile "${targetId}"`);
       loadProfiles();
     } catch (e) {
       const msg = (e as Error).message || "YAML validation failed.";
-      setValidationError(msg);
+      if (selectedIdRef.current === targetId) {
+        setValidationError(msg);
+      }
       onNotify(`YAML validation error: ${msg}`);
     } finally {
       setSaving(false);

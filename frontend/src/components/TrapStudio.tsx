@@ -108,9 +108,11 @@ export const TrapStudio: React.FC<Props> = ({
 
   useEffect(() => {
     if (!selectedDeviceId) return;
+    let cancelled = false;
     api
       .listTrapTemplates(selectedDeviceId)
       .then((tpls) => {
+        if (cancelled) return;
         setTemplates(tpls);
         if (tpls.length > 0) {
           setSelectedTplId(tpls[0].id);
@@ -121,6 +123,9 @@ export const TrapStudio: React.FC<Props> = ({
         }
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDeviceId]);
 
   const handleSelectTpl = (id: string) => {
