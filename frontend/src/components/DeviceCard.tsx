@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowRightLeft,
   Check,
   Copy,
   Network,
@@ -17,7 +18,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { DeviceSummary } from "../api/client";
-import { analyzeMetric, buildSnmpWalkCommand, copyToClipboard } from "../utils/snmpCli";
+import {
+  analyzeMetric,
+  buildSnmpWalkCommand,
+  copyToClipboard,
+  resolveDisplayHost,
+} from "../utils/snmpCli";
 
 const VENDOR_STYLES: Record<string, { badge: string; border: string; iconBg: string }> = {
   Cisco: {
@@ -59,9 +65,16 @@ interface Props {
   onSelect: (id: string) => void;
   onToggleRun: (device: DeviceSummary) => void;
   onNotify?: (msg: string) => void;
+  portConflictHolder?: DeviceSummary | null;
 }
 
-export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun, onNotify }) => {
+export const DeviceCard: React.FC<Props> = ({
+  device,
+  onSelect,
+  onToggleRun,
+  onNotify,
+  portConflictHolder,
+}) => {
   const [copiedKey, setCopiedKey] = useState<"endpoint" | "cli" | null>(null);
 
   const style = VENDOR_STYLES[device.vendor] || {
@@ -75,7 +88,7 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun, onN
   const hasChaos =
     !hasBlackhole &&
     ((device.chaos?.latency_ms ?? 0) > 0 || (device.chaos?.packet_loss_pct ?? 0) > 0);
-  const endpoint = `${device.display_ip}:${device.port}`;
+  const endpoint = `${resolveDisplayHost(device)}:${device.port}`;
 
   const handleCopy = async (e: React.MouseEvent, key: "endpoint" | "cli") => {
     e.stopPropagation();
@@ -173,16 +186,34 @@ export const DeviceCard: React.FC<Props> = ({ device, onSelect, onToggleRun, onN
                   e.stopPropagation();
                   onToggleRun(device);
                 }}
-                title={device.running ? "Stop SNMP Agent" : "Start SNMP Agent"}
-                aria-label={device.running ? `Stop ${device.name}` : `Start ${device.name}`}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                title={
                   device.running
-                    ? "border-noc-borderStrong bg-noc-inset text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-300"
-                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                    ? "Stop SNMP Agent"
+                    : portConflictHolder
+                    ? `Stop ${portConflictHolder.name} and activate on UDP :${device.port}`
+                    : "Start SNMP Agent"
+                }
+                aria-label={
+                  device.running
+                    ? `Stop ${device.name}`
+                    : portConflictHolder
+                    ? `Activate ${device.name} on UDP ${device.port}`
+                    : `Start ${device.name}`
+                }
+                className={`flex h-7 items-center justify-center gap-1 rounded-lg border transition ${
+                  device.running
+                    ? "w-7 border-noc-borderStrong bg-noc-inset text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-300"
+                    : portConflictHolder
+                    ? "px-2 border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 text-[10px] font-semibold"
+                    : "w-7 border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
                 }`}
               >
                 {device.running ? (
                   <Square className="w-3 h-3 fill-current" />
+                ) : portConflictHolder ? (
+                  <>
+                    <ArrowRightLeft className="w-3 h-3" /> Activate
+                  </>
                 ) : (
                   <Play className="w-3 h-3 fill-current" />
                 )}

@@ -30,6 +30,7 @@ from backend.models.device import (
     OidEntryModel,
     OidUpsertRequest,
     PollEvent,
+    PortModeRequest,
     SECRET_MASK,
     SelfPollRequest,
     SelfPollResponse,
@@ -683,6 +684,27 @@ class SimulatorManager:
             raise KeyError(f"Device '{device_id}' not found")
         return dev
 
+    @staticmethod
+    def _endpoints_conflict(
+        bind_a: str, port_a: int, bind_b: str, port_b: int
+    ) -> bool:
+        if port_a != port_b:
+            return False
+        norm_a = (bind_a or "0.0.0.0").strip()
+        norm_b = (bind_b or "0.0.0.0").strip()
+        return norm_a == norm_b or norm_a == "0.0.0.0" or norm_b == "0.0.0.0"
+
+    def _find_conflicting_running(
+        self, bind_ip: str, port: int, exclude_id: Optional[str] = None
+    ) -> list[SimulatedDevice]:
+        return [
+            other
+            for other in self.local_devices.values()
+            if other.id != exclude_id
+            and other.agent.running
+            and self._endpoints_conflict(bind_ip, port, other.bind_ip, other.port)
+        ]
+
     async def create_device(
         self, req: CreateDeviceRequest, persist: bool = True
     ) -> DeviceDetail:
@@ -697,16 +719,13 @@ class SimulatorManager:
         if prof is None:
             raise ValueError(f"Profile '{req.profile}' not found")
 
-        # Reject duplicate UDP port before constructing/binding
-        for existing in self.local_devices.values():
-            if existing.port == req.port and (
-                existing.bind_ip == req.bind_ip
-                or existing.bind_ip == "0.0.0.0"
-                or req.bind_ip == "0.0.0.0"
-            ):
-                raise OSError(
-                    f"UDP port {req.port} is already assigned to device '{existing.id}'"
-                )
+        running_conflicts = self._find_conflicting_running(req.bind_ip, req.port)
+        # On interactive API create with auto_start=True, reject binding onto an already-running endpoint
+        if persist and req.auto_start and running_conflicts:
+            holder = running_conflicts[0]
+            raise OSError(
+                f"UDP port {req.port} is already in use by running device '{holder.id}'"
+            )
 
         store = prof.build_oid_store()
         # Keep sysName aligned with device id/name if default
@@ -727,6 +746,18 @@ class SimulatorManager:
             engine_id=engine_id,
             on_poll=self._handle_poll_event,
         )
+        should_start = req.auto_start
+        if not persist and should_start and running_conflicts:
+            names = ", ".join(c.id for c in running_conflicts)
+            logger.warning(
+                "Skipping auto-start for %s on %s:%d because %s already holds that endpoint; start it manually to switch",
+                req.id,
+                req.bind_ip,
+                req.port,
+                names,
+            )
+            should_start = False
+
         dev = SimulatedDevice(
             id=req.id,
             name=req.name,
@@ -746,11 +777,11 @@ class SimulatorManager:
             scenarios={s.id: copy.deepcopy(s) for s in prof.scenarios},
             traps={t.id: copy.deepcopy(t) for t in prof.traps},
             thresholds={r.id: copy.deepcopy(r) for r in prof.thresholds},
-            auto_start=req.auto_start,
+            auto_start=should_start,
         )
 
         # Bind UDP socket BEFORE registering in local_devices so bind failures leave no zombie device
-        if req.auto_start:
+        if should_start:
             await dev.agent.start()
 
         self.local_devices[req.id] = dev
@@ -789,17 +820,14 @@ class SimulatorManager:
                 "container listening endpoints are managed via docker-compose.yml."
             )
 
-        # Check port conflicts against other devices
-        for other in self.local_devices.values():
-            if other.id == dev.id:
-                continue
-            if other.port == new_port and (
-                other.bind_ip == new_bind_ip
-                or other.bind_ip == "0.0.0.0"
-                or new_bind_ip == "0.0.0.0"
-            ):
+        # Check port conflicts against other running devices when this device is running
+        if dev.agent.running:
+            conflicts = self._find_conflicting_running(
+                new_bind_ip, new_port, exclude_id=dev.id
+            )
+            if conflicts:
                 raise OSError(
-                    f"UDP port {new_port} is already assigned to device '{other.id}'"
+                    f"UDP port {new_port} is already in use by running device '{conflicts[0].id}'"
                 )
 
         await dev.agent.reconfigure_endpoint(
@@ -832,13 +860,64 @@ class SimulatorManager:
         self._save_devices_config()
         self._publish_event("device_deleted", {"id": device_id})
 
-    async def start_device(self, device_id: str) -> DeviceSummary:
+    async def start_device(
+        self, device_id: str, auto_stop_conflicting: bool = True
+    ) -> DeviceSummary:
         if self.sim_mode == "hub":
-            summary = DeviceSummary(**(await self._hub_proxy(device_id, "POST", f"/api/devices/{device_id}/start")))
+            summary = DeviceSummary(
+                **(
+                    await self._hub_proxy(
+                        device_id, "POST", f"/api/devices/{device_id}/start"
+                    )
+                )
+            )
             self._publish_event("device_updated", summary.model_dump())
             return summary
         dev = self._require_local(device_id)
-        await dev.agent.start()
+        if dev.agent.running:
+            return dev.to_summary()
+
+        conflicts = self._find_conflicting_running(
+            dev.bind_ip, dev.port, exclude_id=dev.id
+        )
+        if conflicts and not auto_stop_conflicting:
+            holder = conflicts[0]
+            raise OSError(
+                f"UDP {dev.bind_ip}:{dev.port} is already in use by {holder.name} ({holder.id})"
+            )
+
+        stopped: list[tuple[SimulatedDevice, bool]] = []
+        for other in conflicts:
+            logger.info(
+                "Auto-stopping SNMP agent %s on %s:%d so %s can bind",
+                other.id,
+                other.bind_ip,
+                other.port,
+                dev.id,
+            )
+            prev_auto = other.auto_start
+            await other.agent.stop()
+            other.auto_start = False
+            stopped.append((other, prev_auto))
+            self._publish_event("device_updated", other.to_summary().model_dump())
+
+        try:
+            await dev.agent.start()
+        except OSError:
+            for other, prev_auto in stopped:
+                other.auto_start = prev_auto
+                try:
+                    await other.agent.start()
+                    self._publish_event(
+                        "device_updated", other.to_summary().model_dump()
+                    )
+                except Exception:
+                    pass
+            raise
+
+        if stopped:
+            dev.auto_start = True
+            self._save_devices_config()
         summary = dev.to_summary()
         self._publish_event("device_updated", summary.model_dump())
         return summary
@@ -853,6 +932,79 @@ class SimulatorManager:
         summary = dev.to_summary()
         self._publish_event("device_updated", summary.model_dump())
         return summary
+
+    async def set_port_mode(self, req: PortModeRequest) -> list[DeviceSummary]:
+        if self.sim_mode != "standalone":
+            raise ValueError("Port mode switching is only supported in standalone mode")
+
+        devices = list(self.local_devices.values())
+        if not devices:
+            return []
+
+        if req.mode == "single_161" and req.active_device_id:
+            if req.active_device_id not in self.local_devices:
+                raise KeyError(f"Device '{req.active_device_id}' not found")
+
+        snapshot = [(d, d.port, d.auto_start, d.agent.running) for d in devices]
+
+        for d in devices:
+            if d.agent.running:
+                await d.agent.stop()
+
+        try:
+            if req.mode == "single_161":
+                target = None
+                if req.active_device_id:
+                    target = self.local_devices[req.active_device_id]
+                else:
+                    for d, _, _, was_running in snapshot:
+                        if was_running:
+                            target = d
+                            break
+                    if target is None:
+                        target = devices[0]
+
+                for d in devices:
+                    d.port = req.standard_port
+                    d.agent.port = req.standard_port
+                    d.auto_start = d.id == target.id
+
+                try:
+                    await target.agent.start()
+                except OSError as exc:
+                    raise OSError(
+                        f"Could not bind UDP port {req.standard_port} ({exc}). "
+                        f"Ensure no OS SNMP service is holding port {req.standard_port} "
+                        f"and the process has permission to bind it."
+                    ) from exc
+            else:
+                for idx, d in enumerate(devices):
+                    new_port = req.base_port + idx
+                    d.port = new_port
+                    d.agent.port = new_port
+                    d.auto_start = True
+                for d in devices:
+                    await d.agent.start()
+        except OSError:
+            for d in devices:
+                if d.agent.running:
+                    await d.agent.stop()
+            for d, old_port, old_auto, _ in snapshot:
+                d.port = old_port
+                d.agent.port = old_port
+                d.auto_start = old_auto
+            for d, _, _, was_running in snapshot:
+                if was_running:
+                    try:
+                        await d.agent.start()
+                    except Exception:
+                        pass
+            raise
+
+        self._save_devices_config()
+        summaries = [d.to_summary() for d in devices]
+        self._publish_event("telemetry", [s.model_dump() for s in summaries])
+        return summaries
 
     async def update_credentials(
         self, device_id: str, req: DeviceCredentialsUpdate

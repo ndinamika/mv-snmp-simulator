@@ -217,6 +217,13 @@ class DeviceUpdateRequest(BaseModel):
     auto_start: Optional[bool] = None
 
 
+class PortModeRequest(BaseModel):
+    mode: Literal["single_161", "multi_port"]
+    active_device_id: Optional[str] = None
+    base_port: int = Field(default=1161, ge=1, le=65000)
+    standard_port: int = Field(default=161, ge=1, le=65535)
+
+
 class CreateDeviceRequest(BaseModel):
     id: str
     name: str

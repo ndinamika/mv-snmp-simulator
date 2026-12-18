@@ -1,5 +1,19 @@
 import type { DeviceSummary, SnmpV3User } from "../api/client";
 
+export function resolveDisplayHost(
+  device: Pick<DeviceSummary, "bind_ip" | "display_ip">
+): string {
+  const isWildcardLocal =
+    (!device.bind_ip || device.bind_ip === "0.0.0.0") &&
+    (!device.display_ip ||
+      device.display_ip === "127.0.0.1" ||
+      device.display_ip === "localhost");
+  if (isWildcardLocal && typeof window !== "undefined" && window.location.hostname) {
+    return window.location.hostname;
+  }
+  return device.display_ip || device.bind_ip || "127.0.0.1";
+}
+
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -46,7 +60,7 @@ export function buildSnmpCommand(
   specificV3User?: SnmpV3User
 ): string {
   const bin = op === "GET" ? "snmpget" : "snmpwalk";
-  const target = `${device.display_ip}:${device.port}`;
+  const target = `${resolveDisplayHost(device)}:${device.port}`;
   const cleanOid = oid.replace(/^\.+/, "");
 
   const useV3 =

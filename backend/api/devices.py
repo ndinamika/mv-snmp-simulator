@@ -11,6 +11,7 @@ from backend.models.device import (
     DeviceCredentialsUpdate,
     DeviceUpdateRequest,
     OidUpsertRequest,
+    PortModeRequest,
     SelfPollRequest,
 )
 from backend.models.scenario import ScenarioTriggerRequest, ThresholdRuleUpsertRequest
@@ -36,6 +37,18 @@ async def create_device(request: Request, body: CreateDeviceRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(status_code=409, detail=f"Port bind failed: {exc}") from exc
+
+
+@router.post("/port-mode")
+async def set_port_mode(request: Request, body: PortModeRequest):
+    try:
+        return await _mgr(request).set_port_mode(body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/logs/polls")
@@ -85,9 +98,13 @@ async def delete_device(request: Request, device_id: str):
 
 
 @router.post("/{device_id}/start")
-async def start_device(request: Request, device_id: str):
+async def start_device(
+    request: Request, device_id: str, auto_stop_conflicting: bool = True
+):
     try:
-        return await _mgr(request).start_device(device_id)
+        return await _mgr(request).start_device(
+            device_id, auto_stop_conflicting=auto_stop_conflicting
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except OSError as exc:

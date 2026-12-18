@@ -156,3 +156,129 @@ destinations:
             )
             assert poll_custom.json()["ok"] is True
             assert poll_custom.json()["results"][0]["value"] == "Hello-F5-Sim"
+
+
+@pytest.mark.asyncio
+async def test_shared_port_auto_switch_and_port_mode(tmp_path):
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    shared_port = _free_udp_port()
+    base_multi_port = _free_udp_port()
+    while base_multi_port > 60000:
+        base_multi_port = _free_udp_port()
+
+    # Both devices configured on the same bind_ip + port with auto_start: true
+    (cfg_dir / "devices.yaml").write_text(
+        f"""
+devices:
+  - id: rtr-01
+    name: Router 01
+    profile: cisco_router
+    bind_ip: "127.0.0.1"
+    display_ip: "127.0.0.1"
+    port: {shared_port}
+    auto_start: true
+  - id: lb-01
+    name: Load Balancer 01
+    profile: f5_bigip
+    bind_ip: "127.0.0.1"
+    display_ip: "127.0.0.1"
+    port: {shared_port}
+    auto_start: true
+""",
+        encoding="utf-8",
+    )
+
+    app = create_app(config_dir=cfg_dir, enable_trap_receiver=False)
+
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # First device starts, second loads cleanly in stopped state
+            devs = {d["id"]: d for d in (await client.get("/api/devices")).json()}
+            assert devs["rtr-01"]["running"] is True
+            assert devs["lb-01"]["running"] is False
+
+            # Poll confirms rtr-01 is answering on shared_port
+            p1 = await client.post(
+                "/api/devices/rtr-01/poll",
+                json={"operation": "GET", "oid": "1.3.6.1.2.1.1.5.0", "version": "v2c"},
+            )
+            assert p1.status_code == 200
+            assert p1.json()["results"][0]["value"] == "rtr-01.corp.local"
+
+            # Starting lb-01 with auto_stop_conflicting=false returns 409 conflict
+            conflict = await client.post(
+                "/api/devices/lb-01/start?auto_stop_conflicting=false"
+            )
+            assert conflict.status_code == 409
+
+            # Starting lb-01 (default auto_stop_conflicting=true) auto-stops rtr-01
+            switched = await client.post("/api/devices/lb-01/start")
+            assert switched.status_code == 200
+            assert switched.json()["running"] is True
+
+            devs2 = {d["id"]: d for d in (await client.get("/api/devices")).json()}
+            assert devs2["rtr-01"]["running"] is False
+            assert devs2["lb-01"]["running"] is True
+
+            # Live SNMP GET on shared_port now returns lb-01 sysName
+            p2 = await client.post(
+                "/api/devices/lb-01/poll",
+                json={"operation": "GET", "oid": "1.3.6.1.2.1.1.5.0", "version": "v2c"},
+            )
+            assert p2.status_code == 200
+            assert p2.json()["results"][0]["value"] == "lb-01.corp.local"
+
+            # Switch to multi_port mode: both devices get unique ports and start
+            mp = await client.post(
+                "/api/devices/port-mode",
+                json={"mode": "multi_port", "base_port": base_multi_port},
+            )
+            assert mp.status_code == 200
+            mp_devs = {d["id"]: d for d in mp.json()}
+            assert mp_devs["rtr-01"]["running"] is True
+            assert mp_devs["lb-01"]["running"] is True
+            assert mp_devs["rtr-01"]["port"] != mp_devs["lb-01"]["port"]
+
+            # Rollback test: occupy a UDP port and attempt single_161 switch onto it
+            blocker = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                blocker.bind(("127.0.0.1", 0))
+                busy_port = blocker.getsockname()[1]
+                fail_res = await client.post(
+                    "/api/devices/port-mode",
+                    json={
+                        "mode": "single_161",
+                        "active_device_id": "rtr-01",
+                        "standard_port": busy_port,
+                    },
+                )
+                assert fail_res.status_code == 409
+            finally:
+                blocker.close()
+
+            # Both devices must still be running on their multi_port ports after rollback
+            after_rb = {d["id"]: d for d in (await client.get("/api/devices")).json()}
+            assert after_rb["rtr-01"]["running"] is True
+            assert after_rb["lb-01"]["running"] is True
+            assert after_rb["rtr-01"]["port"] == mp_devs["rtr-01"]["port"]
+            assert after_rb["lb-01"]["port"] == mp_devs["lb-01"]["port"]
+
+            # Switch cleanly back to single_161 on a free port with rtr-01 active
+            sp_port = _free_udp_port()
+            sp = await client.post(
+                "/api/devices/port-mode",
+                json={
+                    "mode": "single_161",
+                    "active_device_id": "rtr-01",
+                    "standard_port": sp_port,
+                },
+            )
+            assert sp.status_code == 200
+            sp_devs = {d["id"]: d for d in sp.json()}
+            assert sp_devs["rtr-01"]["port"] == sp_port
+            assert sp_devs["lb-01"]["port"] == sp_port
+            assert sp_devs["rtr-01"]["running"] is True
+            assert sp_devs["lb-01"]["running"] is False
