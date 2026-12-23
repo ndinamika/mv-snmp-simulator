@@ -85,6 +85,7 @@ export interface ControlDefinition {
   group: string;
   kind: "slider" | "toggle" | "select" | "number" | "text";
   oid: string;
+  controls_rate_mbps?: boolean;
   min_val?: number;
   max_val?: number;
   step?: number;
