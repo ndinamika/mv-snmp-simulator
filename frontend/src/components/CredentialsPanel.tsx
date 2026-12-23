@@ -175,7 +175,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
         <div className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-sky-400" /> SNMPv2c Community Strings
+              <KeyRound className="w-4 h-4 text-slate-400" /> SNMPv2c Community Strings
             </h3>
             <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
               <input
@@ -251,7 +251,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
         {/* EngineID */}
         <div className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
           <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-indigo-400" /> SNMPv3 Engine Identity
+            <ShieldCheck className="w-4 h-4 text-slate-400" /> SNMPv3 Engine Identity
           </h3>
           <p className="text-xs text-slate-400 leading-relaxed">
             Unique hex EngineID (5–32 bytes, even length) used for SNMPv3 USM key localization and outbound SNMPv3 Trap authentication. Persisted across restarts.
@@ -262,7 +262,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
               <input
                 value={engineId}
                 onChange={(e) => setEngineId(e.target.value)}
-                className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-mono text-sky-300"
+                className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-mono text-slate-200"
               />
               <button
                 type="button"
@@ -344,7 +344,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                       <span className="font-mono font-semibold text-slate-100">
                         {u.username || `User #${idx + 1}`}
                       </span>
-                      <span className="rounded bg-indigo-500/15 border border-indigo-500/30 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300">
+                      <span className="rounded bg-slate-800 border border-noc-borderStrong px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
                         {secLevel}
                       </span>
                       <span

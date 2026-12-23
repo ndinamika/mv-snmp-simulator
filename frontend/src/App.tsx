@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Activity,
   AlertTriangle,
-  ArrowRightLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -19,7 +18,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
   Play,
   Plus,
   Radio,
@@ -30,7 +28,6 @@ import {
   Sliders,
   Square,
   Terminal,
-  Trash2,
   Wrench,
   X,
 } from "lucide-react";
@@ -54,6 +51,7 @@ import {
   type WsStatus,
 } from "./api/client";
 import { DeviceCard, DeviceCardSkeleton } from "./components/DeviceCard";
+import { DeviceHeader } from "./components/DeviceHeader";
 import { DeviceTable } from "./components/DeviceTable";
 import { QuickControls } from "./components/QuickControls";
 import { ScenarioPanel } from "./components/ScenarioPanel";
@@ -930,7 +928,7 @@ export default function App() {
           </div>
           {!compact && (
             <div className="min-w-0">
-              <h1 className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</h1>
+              <div className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</div>
               <p className="text-[11px] text-slate-400 truncate">SNMP Validation Bench</p>
             </div>
           )}
@@ -1014,7 +1012,7 @@ export default function App() {
               <div className="space-y-1.5 pb-2 border-b border-noc-border">
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span>SNMP Port Mode</span>
-                  <span className="font-mono text-sky-300">
+                  <span className="font-mono text-slate-200">
                     {isSinglePort161Mode ? "UDP 161" : "UDP 1161+"}
                   </span>
                 </div>
@@ -1088,7 +1086,7 @@ export default function App() {
             {simMode === "hub" && (
               <div className="flex items-center justify-between text-slate-400">
                 <span>Mode</span>
-                <span className="font-mono text-sky-300">Docker Hub</span>
+                <span className="font-mono text-slate-200">Docker Hub</span>
               </div>
             )}
             {authRequired && authenticated && (
@@ -1501,7 +1499,7 @@ export default function App() {
                         onClick={() => setRoleFilter(r)}
                         className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                           roleFilter === r
-                            ? "bg-indigo-600 text-white"
+                            ? "bg-sky-600 text-white"
                             : "bg-noc-inset border border-noc-border text-slate-400 hover:text-slate-200"
                         }`}
                       >
@@ -1632,139 +1630,49 @@ export default function App() {
           const displayEndpoint = `${resolveDisplayHost(liveDeviceDetail)}:${liveDeviceDetail.port}`;
           return (
           <div className="space-y-5 max-w-7xl mx-auto">
-            {/* Device Workbench Header + Device Switcher + Edit/Start/Delete */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-xl font-bold text-white truncate">
-                      {liveDeviceDetail.name}
-                    </h2>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                        liveDeviceDetail.running
-                          ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                          : "border-slate-700 bg-slate-800 text-slate-400"
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          liveDeviceDetail.running ? "bg-emerald-400" : "bg-slate-500"
-                        }`}
-                      />
-                      {liveDeviceDetail.running ? "Online" : "Stopped"}
-                    </span>
-                    <span className="rounded bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 text-xs text-sky-300">
-                      {liveDeviceDetail.vendor} · {liveDeviceDetail.device_type}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-0.5 truncate">
-                    {liveDeviceDetail.platform}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {devices.length > 1 && (
-                  <select
-                    aria-label="Switch simulated device"
-                    value={liveDeviceDetail.id}
-                    onChange={(e) =>
-                      navigate({
-                        page: "device",
-                        deviceId: e.target.value,
-                        deviceTab,
-                      })
-                    }
-                    className="rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-xs font-medium text-slate-200 max-w-[290px] focus:border-sky-500"
-                  >
-                    {devices
-                      .filter((d) => d.reachable !== false)
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.running ? "● " : "○ "}
-                          {d.name} (:{d.port})
-                          {d.active_scenarios.length > 0
-                            ? ` · ${d.active_scenarios.length} fault`
-                            : ""}
-                        </option>
-                      ))}
-                  </select>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditDev({
-                      name: liveDeviceDetail.name,
-                      bind_ip: liveDeviceDetail.bind_ip,
-                      display_ip: liveDeviceDetail.display_ip,
-                      port: liveDeviceDetail.port,
-                      auto_start: liveDeviceDetail.auto_start ?? true,
-                    });
-                    setShowEditModal(true);
-                  }}
-                  title="Edit Device Settings"
-                  className="rounded-lg border border-noc-borderStrong bg-noc-surface p-2 text-slate-300 hover:bg-noc-elevated hover:text-sky-300 transition"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await handleToggleRun(liveDeviceDetail);
-                    refreshDeviceDetail(liveDeviceDetail.id);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    liveDeviceDetail.running
-                      ? "bg-rose-600/85 hover:bg-rose-600 text-white"
-                      : conflictHolder
-                      ? "bg-sky-600 hover:bg-sky-500 text-white"
-                      : "bg-emerald-600 hover:bg-emerald-500 text-white"
-                  }`}
-                >
-                  {liveDeviceDetail.running ? (
-                    <>
-                      <Square className="w-3 h-3 fill-current" /> Stop Agent
-                    </>
-                  ) : conflictHolder ? (
-                    <>
-                      <ArrowRightLeft className="w-3.5 h-3.5" /> Activate on UDP :{liveDeviceDetail.port}
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3 h-3 fill-current" /> Start Agent
-                    </>
-                  )}
-                </button>
-
-                {simMode !== "hub" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      requestConfirm(
-                        {
-                          title: `Delete "${liveDeviceDetail.name}"?`,
-                          description: `This stops the UDP :${liveDeviceDetail.port} SNMP agent and permanently removes the device configuration.`,
-                          confirmLabel: "Delete Device",
-                          variant: "danger",
-                        },
-                        async () => {
-                          await api.deleteDevice(liveDeviceDetail.id);
-                          notify(`Deleted ${liveDeviceDetail.name}`, "warning");
-                          await refreshDevices();
-                        }
-                      );
-                    }}
-                    className="rounded-lg border border-noc-borderStrong bg-noc-surface p-2 text-slate-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400 transition"
-                    title="Delete Device"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+            {/* Merged Device Switcher Header + Isolated Destructive Actions */}
+            <DeviceHeader
+              device={liveDeviceDetail}
+              devices={devices}
+              conflictHolder={conflictHolder}
+              simMode={simMode}
+              onSelectDevice={(targetId) =>
+                navigate({
+                  page: "device",
+                  deviceId: targetId,
+                  deviceTab,
+                })
+              }
+              onToggleRun={async () => {
+                await handleToggleRun(liveDeviceDetail);
+                refreshDeviceDetail(liveDeviceDetail.id);
+              }}
+              onEdit={() => {
+                setEditDev({
+                  name: liveDeviceDetail.name,
+                  bind_ip: liveDeviceDetail.bind_ip,
+                  display_ip: liveDeviceDetail.display_ip,
+                  port: liveDeviceDetail.port,
+                  auto_start: liveDeviceDetail.auto_start ?? true,
+                });
+                setShowEditModal(true);
+              }}
+              onDelete={() => {
+                requestConfirm(
+                  {
+                    title: `Delete "${liveDeviceDetail.name}"?`,
+                    description: `This stops the UDP :${liveDeviceDetail.port} SNMP agent and permanently removes the device configuration.`,
+                    confirmLabel: "Delete Agent",
+                    variant: "danger",
+                  },
+                  async () => {
+                    await api.deleteDevice(liveDeviceDetail.id);
+                    notify(`Deleted ${liveDeviceDetail.name}`, "warning");
+                    await refreshDevices();
+                  }
+                );
+              }}
+            />
 
             {!liveDeviceDetail.running && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
@@ -1813,7 +1721,7 @@ export default function App() {
                       )
                     }
                     title="Copy UDP endpoint"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-code px-2.5 py-1 font-mono text-sky-300 hover:border-sky-500/40 transition"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-code px-2.5 py-1 font-mono text-slate-200 hover:border-noc-borderStrong hover:text-white transition"
                   >
                     <span>UDP {displayEndpoint}</span>
                     {copiedDeviceKey === "dev:ep" ? (
@@ -1853,7 +1761,7 @@ export default function App() {
                     <strong className="text-slate-200">{liveDeviceDetail.trap_count}</strong> traps
                   </span>
                   {liveDeviceDetail.active_scenarios.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 font-sans font-semibold text-rose-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-sans font-semibold text-amber-300">
                       <AlertTriangle className="w-3 h-3" />
                       {liveDeviceDetail.active_scenarios.length} active fault
                       {liveDeviceDetail.active_scenarios.length === 1 ? "" : "s"}

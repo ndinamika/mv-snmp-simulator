@@ -256,7 +256,7 @@ export const ScenarioPanel: React.FC<Props> = ({
       <div
         className={`rounded-xl border p-4 space-y-3 transition-all ${
           chaos?.blackhole
-            ? "border-rose-500/60 bg-rose-950/20"
+            ? "border-amber-500/60 bg-amber-950/20"
             : chaosActive
             ? "border-amber-500/50 bg-amber-950/15"
             : "border-noc-border bg-noc-surface"
@@ -269,7 +269,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               Network Chaos &amp; SNMP Timeout Simulation
             </h3>
             {chaos?.blackhole ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
                 <WifiOff className="w-3 h-3" /> Blackhole Active
               </span>
             ) : chaosActive ? (
@@ -288,7 +288,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               Delayed: <strong className="text-amber-300">{chaos?.delayed_packets ?? 0}</strong>
             </span>
             <span>
-              Dropped: <strong className="text-rose-300">{chaos?.dropped_packets ?? 0}</strong>
+              Dropped: <strong className="text-amber-300">{chaos?.dropped_packets ?? 0}</strong>
             </span>
             <button
               type="button"
@@ -313,7 +313,7 @@ export const ScenarioPanel: React.FC<Props> = ({
           <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Response Latency</span>
-              <span className="font-mono tabular-nums text-sky-300">{latencyMs} ms</span>
+              <span className="font-mono tabular-nums text-slate-200">{latencyMs} ms</span>
             </div>
             <input
               type="range"
@@ -330,7 +330,7 @@ export const ScenarioPanel: React.FC<Props> = ({
           <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Latency Jitter (±)</span>
-              <span className="font-mono tabular-nums text-sky-300">{jitterMs} ms</span>
+              <span className="font-mono tabular-nums text-slate-200">{jitterMs} ms</span>
             </div>
             <input
               type="range"
@@ -383,7 +383,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               className={`w-full flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                 chaos?.blackhole
                   ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500"
-                  : "bg-rose-600/20 border-rose-500/50 text-rose-300 hover:bg-rose-600 hover:text-white"
+                  : "bg-amber-600/20 border-amber-500/50 text-amber-200 hover:bg-amber-600 hover:text-white"
               }`}
             >
               <WifiOff className="w-3.5 h-3.5" />
@@ -395,15 +395,15 @@ export const ScenarioPanel: React.FC<Props> = ({
 
       {/* 2. Active Faults Summary Banner */}
       {activeScenarios.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/45 bg-rose-950/25 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-amber-950/25 px-4 py-3">
           <div className="flex items-center gap-2.5 text-xs">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
-              <span className="font-semibold text-rose-200">
+              <span className="font-semibold text-amber-200">
                 {activeScenarios.length} active fault scenario
                 {activeScenarios.length === 1 ? "" : "s"} running:
               </span>{" "}
-              <span className="text-rose-300/90">
+              <span className="text-amber-300/90">
                 {activeScenarios.map((s) => s.name).join(" · ")}
               </span>
             </div>
@@ -436,7 +436,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             </label>
 
             <label className="flex items-center gap-1.5 text-slate-300">
-              <Clock className="w-3.5 h-3.5 text-sky-400" />
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>Auto-recover:</span>
               <select
                 value={durationSec}
@@ -516,7 +516,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             onClick={() => setActiveOnly((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
               activeOnly
-                ? "border-rose-500/50 bg-rose-500/20 text-rose-200"
+                ? "border-amber-500/50 bg-amber-500/20 text-amber-200"
                 : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -577,7 +577,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                 key={sc.id}
                 className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
                   isRunning
-                    ? "border-rose-500/60 bg-rose-950/20 shadow-[0_0_24px_-12px_rgba(244,63,94,0.45)]"
+                    ? "border-amber-500/60 bg-amber-950/20 shadow-[0_0_24px_-12px_rgba(245,158,11,0.45)]"
                     : "border-noc-border bg-noc-surface hover:border-noc-borderStrong"
                 }`}
               >
@@ -604,7 +604,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                           Flap {sc.flap_interval_sec}s · #{sc.flap_count ?? 0}
                         </span>
                       ) : sc.active ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/35 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/35 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
                           <AlertTriangle className="w-3 h-3" /> Active
                         </span>
                       ) : null}
@@ -656,10 +656,10 @@ export const ScenarioPanel: React.FC<Props> = ({
                                 className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px]"
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="shrink-0 rounded bg-sky-500/15 border border-sky-500/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-sky-300">
+                                  <span className="shrink-0 rounded bg-noc-surface border border-noc-borderStrong px-1.5 py-0.5 text-[9px] font-semibold uppercase text-slate-300">
                                     POLL
                                   </span>
-                                  <code className="font-mono text-sky-300 break-all">
+                                  <code className="font-mono text-slate-200 break-all">
                                     .{act.oid}
                                   </code>
                                   <button
@@ -684,7 +684,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                                   )}
                                 </div>
                                 <span
-                                  className="font-mono text-rose-300 max-w-[180px] truncate"
+                                  className="font-mono text-amber-300 max-w-[180px] truncate"
                                   title={valueText}
                                 >
                                   → {valueText}
@@ -796,7 +796,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                             })
                           )
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 transition disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 transition disabled:opacity-50"
                       >
                         {flapIntervalSec > 0 ? (
                           <>
@@ -822,7 +822,7 @@ export const ScenarioPanel: React.FC<Props> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <BellRing className="w-4 h-4 text-sky-400" />
+              <BellRing className="w-4 h-4 text-slate-400" />
               Threshold-Triggered Traps ({thresholds.length})
             </h3>
             <p className="text-xs text-slate-400">
@@ -936,7 +936,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                 key={rule.id}
                 className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs ${
                   rule.breached
-                    ? "border-rose-500/50 bg-rose-950/20"
+                    ? "border-amber-500/50 bg-amber-950/20"
                     : "border-noc-border bg-noc-inset"
                 }`}
               >
@@ -964,7 +964,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-slate-100">{rule.name}</span>
                       {rule.breached ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-rose-500/20 border border-rose-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                           <ShieldAlert className="w-3 h-3" /> BREACHED
                         </span>
                       ) : (
@@ -979,7 +979,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-slate-400">
-                      <span className="text-sky-300">
+                      <span className="text-slate-200">
                         {rule.oid_name ? `${rule.oid_name} ` : ""}.{rule.oid}
                       </span>
                       <span className="text-slate-200 font-semibold">
@@ -988,7 +988,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                       {rule.last_value != null && (
                         <span>
                           (live:{" "}
-                          <strong className={rule.breached ? "text-rose-300" : "text-emerald-300"}>
+                          <strong className={rule.breached ? "text-amber-300" : "text-emerald-300"}>
                             {rule.last_value.toLocaleString()}
                           </strong>
                           )

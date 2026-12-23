@@ -103,7 +103,7 @@ export const QuickControls: React.FC<Props> = ({
       {/* Control Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-noc-border bg-noc-surface px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-300">
-          <Sliders className="w-4 h-4 text-sky-400 shrink-0" />
+          <Sliders className="w-4 h-4 text-slate-400 shrink-0" />
           <span>
             Changes apply immediately to live SNMP polling responses and pin dynamic gauges.
           </span>
@@ -134,7 +134,7 @@ export const QuickControls: React.FC<Props> = ({
             className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3.5"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 {group}
               </h3>
               <span className="text-[10px] font-mono text-slate-500">
@@ -173,9 +173,9 @@ export const QuickControls: React.FC<Props> = ({
                         {hasCoupledTrap && (
                           <span
                             title="Toggling this control can emit a coupled SNMP trap"
-                            className="inline-flex items-center gap-0.5 rounded bg-sky-500/10 border border-sky-500/25 px-1.5 py-0.5 text-[10px] text-sky-300"
+                            className="inline-flex items-center gap-0.5 rounded bg-noc-surface border border-noc-borderStrong px-1.5 py-0.5 text-[10px] text-slate-300"
                           >
-                            <Radio className="w-2.5 h-2.5" /> Trap
+                            <Radio className="w-2.5 h-2.5 text-amber-400" /> Trap
                           </span>
                         )}
                       </div>
@@ -210,7 +210,7 @@ export const QuickControls: React.FC<Props> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {c.kind === "slider" && (
-                        <span className="rounded-md bg-noc-code border border-noc-border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-sky-300">
+                        <span className="rounded-md bg-noc-code border border-noc-border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-slate-100">
                           {String(current)}
                           {c.unit ? ` ${c.unit}` : ""}
                         </span>

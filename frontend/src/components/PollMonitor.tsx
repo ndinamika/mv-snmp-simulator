@@ -142,7 +142,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
       return "bg-rose-500/20 text-rose-300 border border-rose-500/40";
     }
     if (ev.operation === "SET") return "bg-amber-500/20 text-amber-300";
-    if (ev.operation === "GETBULK") return "bg-indigo-500/20 text-indigo-300";
+    if (ev.operation === "GETBULK") return "bg-slate-700/70 text-slate-200";
     return "bg-sky-500/20 text-sky-300";
   };
 
@@ -474,7 +474,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                         </span>
                       </td>
                       <td
-                        className="px-2 py-2 text-sky-300 truncate"
+                        className="px-2 py-2 text-slate-200 truncate"
                         title={ev.requested_oids.map((o) => `.${o}`).join(", ")}
                       >
                         {ev.requested_oids.length > 0
@@ -525,7 +525,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                                 </span>
                               </div>
                               <span className="font-mono text-slate-400">
-                                Latency: <strong className="text-sky-300">{ev.latency_ms}ms</strong>
+                                Latency: <strong className="text-slate-200">{ev.latency_ms}ms</strong>
                               </span>
                             </div>
 
@@ -544,7 +544,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                                         handleCopy(`req:${rowKey}:${oi}`, oid);
                                       }}
                                       title="Copy OID"
-                                      className="inline-flex items-center gap-1 rounded border border-noc-border bg-noc-inset px-2 py-0.5 font-mono text-[11px] text-sky-300 hover:border-sky-500/40"
+                                      className="inline-flex items-center gap-1 rounded border border-noc-border bg-noc-inset px-2 py-0.5 font-mono text-[11px] text-slate-200 hover:border-noc-borderStrong"
                                     >
                                       .{oid}
                                       {copiedKey === `req:${rowKey}:${oi}` ? (
@@ -579,7 +579,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                                         key={ri}
                                         className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"
                                       >
-                                        <span className="text-sky-400 shrink-0">.{r.oid}</span>
+                                        <span className="text-slate-200 shrink-0">.{r.oid}</span>
                                         <span
                                           className={`shrink-0 ${
                                             miss ? "text-amber-400 font-semibold" : "text-slate-500"

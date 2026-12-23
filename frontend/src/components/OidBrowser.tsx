@@ -185,12 +185,12 @@ export const OidBrowser: React.FC<Props> = ({
         className={`rounded-xl border bg-[#0e1726] p-4 space-y-3 transition-colors duration-300 ${
           highlightTester
             ? "border-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
-            : "border-sky-500/30"
+            : "border-noc-border"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h3 className="text-sm font-semibold text-sky-300">
+            <h3 className="text-sm font-semibold text-slate-100">
               Live UDP SNMP Poll Tester
             </h3>
             <p className="text-[11px] text-slate-400">
@@ -307,7 +307,7 @@ export const OidBrowser: React.FC<Props> = ({
               <div className="max-h-48 overflow-y-auto space-y-1">
                 {pollRes.results.map((r, i) => (
                   <div key={i} className="flex gap-3 text-[11px]">
-                    <span className="text-sky-400 shrink-0">.{r.oid}</span>
+                    <span className="text-slate-200 shrink-0">.{r.oid}</span>
                     <span className="text-slate-500 shrink-0">[{r.type}]</span>
                     <span className="text-emerald-300 break-all">{r.value}</span>
                   </div>
@@ -378,7 +378,7 @@ export const OidBrowser: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setShowAdd((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-noc-elevated hover:text-white transition"
             >
               <Plus className="w-3.5 h-3.5" /> Add OID
             </button>
@@ -437,7 +437,7 @@ export const OidBrowser: React.FC<Props> = ({
       {showAdd && (
         <form
           onSubmit={handleAddOid}
-          className="grid grid-cols-1 md:grid-cols-5 gap-2.5 rounded-xl border border-indigo-500/40 bg-noc-surface p-3.5"
+          className="grid grid-cols-1 md:grid-cols-5 gap-2.5 rounded-xl border border-noc-borderStrong bg-noc-surface p-3.5"
         >
           <input
             required
@@ -473,7 +473,7 @@ export const OidBrowser: React.FC<Props> = ({
           <div className="flex gap-1.5">
             <button
               type="submit"
-              className="flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="flex-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition"
             >
               Save OID
             </button>
@@ -515,7 +515,7 @@ export const OidBrowser: React.FC<Props> = ({
 
                 return (
                   <tr key={o.oid} className="hover:bg-noc-elevated/70 transition-colors">
-                    <td className="px-2.5 py-2 font-mono text-sky-300">
+                    <td className="px-2.5 py-2 font-mono text-slate-200">
                       <div className="flex items-center gap-1 min-w-0">
                         <button
                           type="button"
@@ -526,7 +526,7 @@ export const OidBrowser: React.FC<Props> = ({
                             flashTester();
                             onNotify?.(`Loaded .${o.oid} into Poll Tester`);
                           }}
-                          className="truncate hover:underline text-left"
+                          className="truncate hover:text-sky-300 hover:underline text-left transition-colors"
                         >
                           .{o.oid}
                         </button>
@@ -550,7 +550,7 @@ export const OidBrowser: React.FC<Props> = ({
                           {o.name}
                         </span>
                         {o.writable && (
-                          <span className="shrink-0 rounded bg-sky-500/10 border border-sky-500/25 px-1 py-0.2 text-[9px] font-mono text-sky-300">
+                          <span className="shrink-0 rounded bg-noc-inset border border-noc-borderStrong px-1 py-0.2 text-[9px] font-mono text-slate-300">
                             RW
                           </span>
                         )}

@@ -753,7 +753,7 @@ export const TrapStudio: React.FC<Props> = ({
                         `Copied Trap OID .${selectedTpl.trap_oid}`
                       )
                     }
-                    className="inline-flex items-center gap-1 font-mono text-sky-300 hover:text-sky-200"
+                    className="inline-flex items-center gap-1 font-mono text-slate-200 hover:text-white"
                   >
                     .{selectedTpl.trap_oid}
                     {copiedKey === "tpl:oid" ? (
@@ -773,7 +773,7 @@ export const TrapStudio: React.FC<Props> = ({
               <input
                 value={customOid}
                 onChange={(e) => setCustomOid(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-xs font-mono text-sky-300"
+                className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-xs font-mono text-slate-100"
               />
             </div>
           )}
@@ -812,7 +812,7 @@ export const TrapStudio: React.FC<Props> = ({
                     setActiveVbs(next);
                   }}
                   placeholder="OID"
-                  className="md:col-span-4 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-sky-300"
+                  className="md:col-span-4 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-200"
                 />
                 <input
                   value={vb.name}
@@ -1052,7 +1052,7 @@ export const TrapStudio: React.FC<Props> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-1.5 pl-5 text-[11px]">
-                        <span className="font-mono text-sky-400 truncate">.{t.trap_oid}</span>
+                        <span className="font-mono text-slate-300 truncate">.{t.trap_oid}</span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono text-slate-300 uppercase">
                             {t.version} {t.pdu_type}
@@ -1093,7 +1093,7 @@ export const TrapStudio: React.FC<Props> = ({
                           <div className="rounded bg-noc-code border border-noc-border/60 p-2 font-mono text-[11px] space-y-1">
                             {t.varbinds.map((vb, idx) => (
                               <div key={idx} className="flex flex-wrap gap-x-2">
-                                <span className="text-sky-400">.{vb.oid}</span>
+                                <span className="text-slate-200">.{vb.oid}</span>
                                 <span className="text-slate-500">[{vb.type}]</span>
                                 <span className="text-emerald-300 break-all">{vb.value}</span>
                               </div>

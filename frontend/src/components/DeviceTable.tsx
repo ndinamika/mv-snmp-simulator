@@ -98,7 +98,7 @@ export const DeviceTable: React.FC<Props> = ({
                         handleCopy(e, `ep:${d.id}`, endpoint, `Copied endpoint ${endpoint}`)
                       }
                       title="Copy endpoint"
-                      className="inline-flex items-center gap-1 rounded border border-noc-border bg-noc-code px-1.5 py-0.5 font-mono text-[11px] text-sky-300 hover:border-sky-500/40"
+                      className="inline-flex items-center gap-1 rounded border border-noc-border bg-noc-code px-1.5 py-0.5 font-mono text-[11px] text-slate-200 hover:border-sky-500/40 hover:text-sky-300"
                     >
                       {endpoint}
                       {copiedId === `ep:${d.id}` ? (
@@ -112,7 +112,7 @@ export const DeviceTable: React.FC<Props> = ({
                         <span className="rounded bg-slate-800 px-1 text-slate-400">v2c</span>
                       )}
                       {d.snmp_v3_users.length > 0 && (
-                        <span className="rounded bg-indigo-500/15 px-1 text-indigo-300">v3</span>
+                        <span className="rounded bg-slate-800 px-1 text-slate-300">v3</span>
                       )}
                     </div>
                   </div>
@@ -161,7 +161,7 @@ export const DeviceTable: React.FC<Props> = ({
                       <AlertTriangle className="w-3 h-3" /> Unreachable
                     </span>
                   ) : hasBlackhole ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                       BLACKHOLE
                     </span>
                   ) : hasFault ? (
