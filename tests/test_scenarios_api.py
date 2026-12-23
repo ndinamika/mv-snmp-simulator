@@ -282,3 +282,59 @@ devices:
             assert sp_devs["lb-01"]["port"] == sp_port
             assert sp_devs["rtr-01"]["running"] is True
             assert sp_devs["lb-01"]["running"] is False
+
+
+@pytest.mark.asyncio
+async def test_cisco_wlc_aggregate_ap_health_metric(tmp_path):
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    p_wlc = _free_udp_port()
+
+    (cfg_dir / "devices.yaml").write_text(
+        f"""
+devices:
+  - id: wlc-01
+    name: Cisco WLC 01
+    profile: cisco_wlc
+    bind_ip: "127.0.0.1"
+    display_ip: "127.0.0.1"
+    port: {p_wlc}
+    auto_start: true
+""",
+        encoding="utf-8",
+    )
+    (cfg_dir / "trap_destinations.yaml").write_text("destinations: []\n", encoding="utf-8")
+
+    app = create_app(config_dir=cfg_dir, enable_trap_receiver=False)
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            detail = (await client.get("/api/devices/wlc-01")).json()
+            metrics = detail["metrics"]
+            assert "ap1_status" not in metrics
+            assert metrics["ap_health"] == {
+                "label": "AP Health",
+                "raw": "5/5",
+                "display": "5/5 Online",
+            }
+
+            # Triggering ap_disconnect sets AP-FL1-LOBBY status to 2 (disassociated)
+            trig = await client.post(
+                "/api/devices/wlc-01/scenarios/ap_disconnect/trigger",
+                json={"emit_trap": False},
+            )
+            assert trig.status_code == 200
+
+            after = (await client.get("/api/devices/wlc-01")).json()
+            assert after["metrics"]["ap_health"]["display"] == "4/5 Online"
+
+            # Recovering restores all 5 APs online
+            rec = await client.post(
+                "/api/devices/wlc-01/scenarios/ap_disconnect/recover",
+                json={"emit_trap": False},
+            )
+            assert rec.status_code == 200
+
+            restored = (await client.get("/api/devices/wlc-01")).json()
+            assert restored["metrics"]["ap_health"]["display"] == "5/5 Online"

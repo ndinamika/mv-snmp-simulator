@@ -42,6 +42,13 @@
 }
 
 @layer components {
+  .noc-container {
+    width: 100%;
+    max-width: 1720px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0 24px;
+  }
   .noc-card {
     @apply rounded-xl border border-noc-border bg-noc-surface;
   }

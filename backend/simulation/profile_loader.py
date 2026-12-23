@@ -100,6 +100,8 @@ class HeadlineMetricSpec:
     oid: str
     unit: str = ""
     enum: dict[str, str] = field(default_factory=dict)
+    aggregate: str = ""
+    match_value: str = ""
 
 
 @dataclass
@@ -174,9 +176,11 @@ def parse_profile_yaml(raw_text: str, default_profile_id: str) -> LoadedProfile:
         HeadlineMetricSpec(
             key=m["key"],
             label=m.get("label", m["key"]),
-            oid=m["oid"],
+            oid=str(m["oid"]).lstrip("."),
             unit=m.get("unit", ""),
             enum={str(k): str(v) for k, v in (m.get("enum") or {}).items()},
+            aggregate=str(m.get("aggregate") or ""),
+            match_value=str(m["match_value"]) if m.get("match_value") is not None else "",
         )
         for m in data.get("headline_metrics", [])
     ]

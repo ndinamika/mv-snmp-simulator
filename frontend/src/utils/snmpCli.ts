@@ -99,6 +99,17 @@ export function analyzeMetric(display: string): MetricSemantics {
     return { percent: num, tone, hasStatusDot: false };
   }
 
+  // Check ratio values like "5/5 Online" or "4/5 Online"
+  const ratioMatch = trimmed.match(/^(\d+)\s*\/\s*(\d+)\b/);
+  if (ratioMatch) {
+    const cur = parseInt(ratioMatch[1], 10);
+    const total = parseInt(ratioMatch[2], 10);
+    if (total > 0) {
+      const tone = cur === 0 ? "critical" : cur < total ? "warning" : "healthy";
+      return { percent: null, tone, hasStatusDot: true };
+    }
+  }
+
   const isCritical = /\b(DOWN|RED|FAILED|CRITICAL|OFFLINE|DISASSOCIATED|ALARM|ERROR)\b/.test(
     upper
   );

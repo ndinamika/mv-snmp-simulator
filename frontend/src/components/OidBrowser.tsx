@@ -178,11 +178,11 @@ export const OidBrowser: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Built-in Real UDP SNMP GET / WALK Tester */}
       <div
         ref={testerRef}
-        className={`rounded-xl border bg-[#0e1726] p-4 space-y-3 transition-colors duration-300 ${
+        className={`rounded-xl border bg-[#0e1726] p-3.5 space-y-2.5 transition-colors duration-300 ${
           highlightTester
             ? "border-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
             : "border-sky-500/30"
@@ -319,7 +319,7 @@ export const OidBrowser: React.FC<Props> = ({
       </div>
 
       {/* Search + MIB Chips + State Toggles + Add Custom OID */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
+      <div className="rounded-xl border border-noc-border bg-noc-surface p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -493,11 +493,11 @@ export const OidBrowser: React.FC<Props> = ({
         <table className="w-full table-fixed text-left text-xs">
           <thead className="border-b border-noc-border bg-noc-inset text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
-              <th className="w-[24%] px-2.5 py-2.5">OID</th>
-              <th className="w-[22%] px-2.5 py-2.5">Symbol / MIB</th>
-              <th className="w-[14%] px-2.5 py-2.5">Type / Gen</th>
-              <th className="w-[28%] px-2.5 py-2.5">Live Value (click to edit)</th>
-              <th className="w-[12%] px-2.5 py-2.5 text-right">Actions</th>
+              <th className="w-[20%] px-2.5 py-2">OID</th>
+              <th className="w-[20%] px-2.5 py-2">Symbol / MIB</th>
+              <th className="w-[11%] px-2.5 py-2">Type / Gen</th>
+              <th className="w-[39%] px-2.5 py-2">Live Value (click to edit)</th>
+              <th className="w-[10%] px-2.5 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-noc-border/70">
@@ -515,7 +515,7 @@ export const OidBrowser: React.FC<Props> = ({
 
                 return (
                   <tr key={o.oid} className="hover:bg-noc-elevated/70 transition-colors">
-                    <td className="px-2.5 py-2 font-mono text-sky-300">
+                    <td className="px-2.5 py-1.5 font-mono text-sky-300 align-top">
                       <div className="flex items-center gap-1 min-w-0">
                         <button
                           type="button"
@@ -544,7 +544,7 @@ export const OidBrowser: React.FC<Props> = ({
                         </button>
                       </div>
                     </td>
-                    <td className="px-2.5 py-2">
+                    <td className="px-2.5 py-1.5 align-top">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="font-medium text-slate-200 truncate" title={o.name}>
                           {o.name}
@@ -559,7 +559,7 @@ export const OidBrowser: React.FC<Props> = ({
                         {o.mib}
                       </div>
                     </td>
-                    <td className="px-2.5 py-2 font-mono">
+                    <td className="px-2.5 py-1.5 font-mono align-top">
                       <div className="text-slate-300 truncate">{o.type}</div>
                       {o.generator && (
                         <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 px-1.5 py-0.2 text-[9px] text-emerald-300 mt-0.5 max-w-full truncate">
@@ -567,7 +567,7 @@ export const OidBrowser: React.FC<Props> = ({
                         </span>
                       )}
                     </td>
-                    <td className="px-2.5 py-2 font-mono">
+                    <td className="px-2.5 py-1.5 font-mono align-top">
                       {isEditing ? (
                         <div className="flex items-center gap-1">
                           <input
@@ -613,9 +613,11 @@ export const OidBrowser: React.FC<Props> = ({
                               setEditVal(String(o.value));
                             }}
                             title={`${String(o.value)} — click to edit and pin`}
-                            className="flex items-center gap-1.5 cursor-pointer text-emerald-300 hover:text-sky-300 min-w-0"
+                            className="flex items-start gap-1.5 cursor-pointer text-emerald-300 hover:text-sky-300 min-w-0"
                           >
-                            <span className="truncate">{String(o.value)}</span>
+                            <span className="min-w-0 break-words whitespace-normal leading-snug">
+                              {String(o.value)}
+                            </span>
                             {o.pinned && (
                               <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
                                 <Pin className="w-2.5 h-2.5" /> pinned
@@ -623,14 +625,14 @@ export const OidBrowser: React.FC<Props> = ({
                             )}
                           </div>
                           {baselineDiffers && (
-                            <div className="text-[10px] text-slate-500 truncate">
+                            <div className="text-[10px] text-slate-500 break-words whitespace-normal">
                               baseline: {String(o.baseline_value)}
                             </div>
                           )}
                         </div>
                       )}
                     </td>
-                    <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                    <td className="px-2.5 py-1.5 text-right whitespace-nowrap align-top">
                       <div className="inline-flex items-center gap-0.5">
                         <button
                           type="button"
