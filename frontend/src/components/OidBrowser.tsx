@@ -317,10 +317,10 @@ export const OidBrowser: React.FC<Props> = ({
       {/* Docked Collapsible Live UDP SNMP Poll Tester Top Bar */}
       <div
         ref={testerRef}
-        className={`rounded-xl border bg-[#0e1726] px-3 py-2 transition-colors duration-300 ${
+        className={`rounded-xl bg-noc-surface px-3 py-2 transition-shadow duration-300 ${
           highlightTester
-            ? "border-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
-            : "border-sky-500/30"
+            ? "ring-1 ring-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
+            : ""
         }`}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -469,7 +469,7 @@ export const OidBrowser: React.FC<Props> = ({
       </div>
 
       {/* Compact Filter Toolbar: Search + State Toggles + MIB Chips + Add OID */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-2.5 space-y-2">
+      <div className="rounded-xl bg-noc-surface p-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -650,7 +650,7 @@ export const OidBrowser: React.FC<Props> = ({
       >
         {/* OID Table Pane */}
         <div
-          className={`min-w-0 flex-1 overflow-auto rounded-xl border border-noc-border bg-noc-surface ${
+          className={`min-w-0 flex-1 overflow-auto rounded-xl bg-noc-surface ${
             outputOpen && paneDock === "right"
               ? "lg:max-h-[calc(100vh-19rem)] min-h-[360px]"
               : outputOpen && paneDock === "bottom"
@@ -659,7 +659,7 @@ export const OidBrowser: React.FC<Props> = ({
           }`}
         >
           <table className="w-full min-w-[680px] table-fixed text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-noc-border bg-noc-inset/95 backdrop-blur text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+            <thead className="sticky top-0 z-10 border-b border-noc-border bg-noc-elevated/95 backdrop-blur text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
               <tr>
                 <th className="w-[23%] px-2.5 py-2">OID</th>
                 <th className="w-[21%] px-2.5 py-2">Symbol / MIB</th>
