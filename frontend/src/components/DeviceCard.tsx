@@ -38,9 +38,9 @@ const VENDOR_STYLES: Record<string, { badge: string; border: string; iconBg: str
     iconBg: "bg-rose-500/10 border-rose-500/25 text-rose-300",
   },
   "Check Point": {
-    badge: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
-    border: "hover:border-fuchsia-500/50",
-    iconBg: "bg-fuchsia-500/10 border-fuchsia-500/25 text-fuchsia-300",
+    badge: "bg-teal-500/15 text-teal-300 border-teal-500/30",
+    border: "hover:border-teal-500/50",
+    iconBg: "bg-teal-500/10 border-teal-500/25 text-teal-300",
   },
 };
 
@@ -125,7 +125,7 @@ export const DeviceCard: React.FC<Props> = ({
         isUnreachable
           ? "cursor-not-allowed border border-rose-500/60 opacity-85"
           : hasBlackhole
-          ? "cursor-pointer border border-rose-500/60 shadow-[0_0_24px_-10px_rgba(244,63,94,0.45)]"
+          ? "cursor-pointer border border-amber-500/60 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
           : hasFault || hasChaos
           ? "cursor-pointer border border-amber-500/55 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
           : !device.running
@@ -135,11 +135,7 @@ export const DeviceCard: React.FC<Props> = ({
     >
       {(hasFault || hasBlackhole) && !isUnreachable && (
         <div
-          className={`pointer-events-none absolute inset-x-4 top-0 h-[2px] rounded-full bg-gradient-to-r ${
-            hasBlackhole
-              ? "from-rose-500/0 via-rose-500/90 to-rose-500/0"
-              : "from-amber-500/0 via-amber-400/90 to-rose-500/0"
-          }`}
+          className="pointer-events-none absolute inset-x-4 top-0 h-[2px] rounded-full bg-gradient-to-r from-amber-500/0 via-amber-400/90 to-amber-500/0"
         />
       )}
 
@@ -243,7 +239,7 @@ export const DeviceCard: React.FC<Props> = ({
               {device.device_type}
             </span>
             {hasBlackhole && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
+              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                 <WifiOff className="w-3 h-3" /> BLACKHOLE
               </span>
             )}
@@ -263,7 +259,7 @@ export const DeviceCard: React.FC<Props> = ({
               </span>
             )}
             {device.snmp_v3_users.length > 0 && (
-              <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-mono text-indigo-300">
+              <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
                 v3
               </span>
             )}
@@ -276,7 +272,7 @@ export const DeviceCard: React.FC<Props> = ({
             type="button"
             onClick={(e) => handleCopy(e, "endpoint")}
             title={`Copy UDP endpoint ${endpoint}`}
-            className="inline-flex items-center gap-1.5 font-mono text-sky-300 hover:text-sky-200 transition min-w-0"
+            className="inline-flex items-center gap-1.5 font-mono text-slate-200 hover:text-sky-300 transition min-w-0"
           >
             <span className="truncate">UDP {endpoint}</span>
             {copiedKey === "endpoint" ? (
