@@ -68,7 +68,7 @@ from backend.snmp.oid_store import OidStore
 from backend.snmp.poller import run_self_poll
 from backend.snmp.trap_receiver import BuiltInTrapReceiver
 from backend.snmp.trap_sender import SnmpTrapSender
-from backend.snmp.types import make_engine_id_hex
+from backend.snmp.types import make_engine_id_hex, parse_oid
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +128,29 @@ class SimulatedDevice:
     def compute_headline_metrics(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for spec in self.headline_metrics:
+            if spec.aggregate == "count_match":
+                prefix = parse_oid(spec.oid)
+                prefix_len = len(prefix)
+                matches = [
+                    e
+                    for e in self.store.iter_entries()
+                    if len(e.oid_tuple) > prefix_len and e.oid_tuple[:prefix_len] == prefix
+                ]
+                if not matches:
+                    continue
+                total = len(matches)
+                healthy = sum(
+                    1
+                    for e in matches
+                    if str(self.store.get_live_value(e)) == str(spec.match_value)
+                )
+                suffix = f" {spec.unit}" if spec.unit else ""
+                out[spec.key] = {
+                    "label": spec.label,
+                    "raw": f"{healthy}/{total}",
+                    "display": f"{healthy}/{total}{suffix}",
+                }
+                continue
             entry = self.store.get_entry(spec.oid)
             if entry is None:
                 continue

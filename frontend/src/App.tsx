@@ -155,6 +155,7 @@ export default function App() {
   // Admin auth & runtime mode
   const [simMode, setSimMode] = useState<string>("standalone");
   const [switchingMode, setSwitchingMode] = useState(false);
+  const [showPortModeInfo, setShowPortModeInfo] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [authenticated, setAuthenticated] = useState(true);
   const [tokenInput, setTokenInput] = useState("");
@@ -936,31 +937,124 @@ export default function App() {
   const renderSidebarContent = (compact: boolean) => (
     <>
       <div
-        className={`border-b border-noc-border flex items-center ${
-          compact ? "justify-center p-3" : "justify-between p-4"
+        className={`border-b border-noc-border ${
+          compact ? "flex flex-col items-center gap-2.5 p-3" : "p-4 space-y-3"
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 shrink-0 rounded-lg bg-sky-500/15 border border-sky-500/35 flex items-center justify-center">
-            <Cpu className="w-5 h-5 text-sky-400" />
+        <div className={`flex items-center w-full ${compact ? "justify-center" : "justify-between"}`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 shrink-0 rounded-lg bg-sky-500/15 border border-sky-500/35 flex items-center justify-center">
+              <Cpu className="w-5 h-5 text-sky-400" />
+            </div>
+            {!compact && (
+              <div className="min-w-0">
+                <h1 className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</h1>
+                <p className="text-[11px] text-slate-400 truncate">SNMP Validation Bench</p>
+              </div>
+            )}
           </div>
           {!compact && (
-            <div className="min-w-0">
-              <div className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</div>
-              <p className="text-[11px] text-slate-400 truncate">SNMP Validation Bench</p>
-            </div>
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+              className="hidden lg:flex rounded-lg p-1.5 text-slate-400 hover:bg-noc-elevated hover:text-slate-200 transition"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
           )}
         </div>
-        {!compact && (
-          <button
-            type="button"
-            onClick={toggleSidebarCollapsed}
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-            className="hidden lg:flex rounded-lg p-1.5 text-slate-400 hover:bg-noc-elevated hover:text-slate-200 transition"
-          >
-            <PanelLeftClose className="w-4 h-4" />
-          </button>
+
+        {simMode === "standalone" && devices.length > 0 && (
+          compact ? (
+            <button
+              type="button"
+              disabled={switchingMode}
+              onClick={() =>
+                handleSwitchPortMode(isSinglePort161Mode ? "multi_port" : "single_161")
+              }
+              title={
+                isSinglePort161Mode
+                  ? `SNMP Port Mode: Port 161 (1 / ${devices.length} active on shared IP:161). Click to switch to Multi-Port (1161+).`
+                  : `SNMP Port Mode: Multi-Port (1161+, all ${devices.length} agents concurrent). Click to switch to Port 161.`
+              }
+              className={`w-full rounded-lg border px-1.5 py-1 font-mono text-[10px] font-semibold transition disabled:opacity-60 ${
+                isSinglePort161Mode
+                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+                  : "border-noc-borderStrong bg-noc-inset text-slate-300 hover:border-sky-500/40 hover:text-sky-300"
+              }`}
+            >
+              {isSinglePort161Mode ? ":161" : "1161+"}
+            </button>
+          ) : (
+            <div className="pt-2.5 border-t border-noc-border/70 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="relative flex items-center gap-1 group/portinfo">
+                  <span>SNMP Port Mode</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPortModeInfo((v) => !v)}
+                    onBlur={() => setShowPortModeInfo(false)}
+                    aria-label="Why Port 161 restricts active agents"
+                    aria-expanded={showPortModeInfo}
+                    className="rounded-full p-0.5 text-slate-400 hover:text-sky-300 focus:text-sky-300 transition"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
+                  <div
+                    role="tooltip"
+                    className={`absolute left-0 top-full mt-1.5 z-50 w-60 rounded-lg border border-noc-borderStrong bg-noc-elevated p-2.5 text-[11px] leading-relaxed text-slate-200 shadow-xl transition-opacity duration-150 ${
+                      showPortModeInfo
+                        ? "opacity-100 pointer-events-auto"
+                        : "opacity-0 pointer-events-none group-hover/portinfo:opacity-100 group-focus-within/portinfo:opacity-100"
+                    }`}
+                  >
+                    <p className="font-semibold text-sky-300 mb-1">
+                      Why Port 161 limits you to 1 / {devices.length} active
+                    </p>
+                    <p className="text-slate-300">
+                      Port 161 binds every device to UDP :161 on the same host IP. Only one SNMP
+                      agent can listen per IP:port at a time. Switch to{" "}
+                      <span className="font-medium text-white">Multi-Port</span> (1161+) to run all{" "}
+                      {devices.length} agents concurrently.
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-sky-300">
+                  {isSinglePort161Mode ? "UDP 161" : "UDP 1161+"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  disabled={switchingMode || isSinglePort161Mode}
+                  onClick={() => handleSwitchPortMode("single_161")}
+                  title={`Standard UDP 161 — 1 / ${devices.length} active device at a time on a single IP`}
+                  className={`rounded-md py-1 font-medium transition ${
+                    isSinglePort161Mode
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                  }`}
+                >
+                  Port 161
+                </button>
+                <button
+                  type="button"
+                  disabled={switchingMode || !isSinglePort161Mode}
+                  onClick={() => handleSwitchPortMode("multi_port")}
+                  title="Custom UDP 1161+ — run multiple devices concurrently on 1 IP"
+                  className={`rounded-md py-1 font-medium transition ${
+                    !isSinglePort161Mode
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                  }`}
+                >
+                  Multi-Port
+                </button>
+              </div>
+            </div>
+          )
         )}
       </div>
 
@@ -1026,44 +1120,6 @@ export default function App() {
           </div>
         ) : (
           <>
-            {simMode === "standalone" && devices.length > 0 && (
-              <div className="space-y-1.5 pb-2 border-b border-noc-border">
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>SNMP Port Mode</span>
-                  <span className="font-mono text-slate-200">
-                    {isSinglePort161Mode ? "UDP 161" : "UDP 1161+"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]">
-                  <button
-                    type="button"
-                    disabled={switchingMode || isSinglePort161Mode}
-                    onClick={() => handleSwitchPortMode("single_161")}
-                    title="Standard UDP 161 — 1 active device at a time on a single IP"
-                    className={`rounded-md py-1 font-medium transition ${
-                      isSinglePort161Mode
-                        ? "bg-sky-600 text-white"
-                        : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
-                    }`}
-                  >
-                    Port 161
-                  </button>
-                  <button
-                    type="button"
-                    disabled={switchingMode || !isSinglePort161Mode}
-                    onClick={() => handleSwitchPortMode("multi_port")}
-                    title="Custom UDP 1161+ — run multiple devices concurrently on 1 IP"
-                    className={`rounded-md py-1 font-medium transition ${
-                      !isSinglePort161Mode
-                        ? "bg-sky-600 text-white"
-                        : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
-                    }`}
-                  >
-                    Multi-Port
-                  </button>
-                </div>
-              </div>
-            )}
             <div className="flex items-center justify-between">
               <span className="text-slate-400">Live Stream</span>
               <div className="flex items-center gap-1.5">
@@ -1185,7 +1241,7 @@ export default function App() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 overflow-y-auto">
+      <main className="flex-1 min-w-0 py-4 sm:py-5 overflow-y-auto">
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
         <ConfirmDialog
@@ -1198,7 +1254,7 @@ export default function App() {
 
         {/* FLEET DASHBOARD */}
         {page === "dashboard" && (
-          <div className="space-y-5 max-w-7xl mx-auto">
+          <div className="noc-container space-y-5">
             {/* Top Page Header + Fleet Actions */}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -1613,27 +1669,29 @@ export default function App() {
 
         {/* DEVICE WORKBENCH (PRIMARY HOME) */}
         {page === "device" && !loadingDevices && devices.length === 0 && (
-          <div className="max-w-3xl mx-auto rounded-xl border border-noc-border bg-noc-surface p-8 text-center space-y-3">
-            <h2 className="text-base font-semibold text-white">No simulated devices configured</h2>
-            <p className="text-xs text-slate-400">
-              Add a simulated device to begin testing SNMP polling, OIDs, and traps.
-            </p>
-            {simMode !== "hub" && (
-              <button
-                type="button"
-                onClick={openAddDeviceModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
-              >
-                <Plus className="w-4 h-4" /> Add Device
-              </button>
-            )}
+          <div className="noc-container">
+            <div className="max-w-3xl mx-auto rounded-xl border border-noc-border bg-noc-surface p-8 text-center space-y-3">
+              <h2 className="text-base font-semibold text-white">No simulated devices configured</h2>
+              <p className="text-xs text-slate-400">
+                Add a simulated device to begin testing SNMP polling, OIDs, and traps.
+              </p>
+              {simMode !== "hub" && (
+                <button
+                  type="button"
+                  onClick={openAddDeviceModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+                >
+                  <Plus className="w-4 h-4" /> Add Device
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {page === "device" && (loadingDeviceDetail || (loadingDevices && !deviceDetail)) && !deviceDetail && (
-          <div className="max-w-7xl mx-auto space-y-4 animate-pulse">
-            <div className="h-12 w-72 rounded-xl bg-noc-surface border border-noc-border" />
-            <div className="h-24 w-full rounded-xl bg-noc-surface border border-noc-border" />
+          <div className="noc-container space-y-3.5 animate-pulse">
+            <div className="h-11 w-72 rounded-xl bg-noc-surface border border-noc-border" />
+            <div className="h-11 w-full rounded-xl bg-noc-surface border border-noc-border" />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="h-56 rounded-xl bg-noc-surface border border-noc-border" />
               <div className="h-56 rounded-xl bg-noc-surface border border-noc-border" />
@@ -1647,7 +1705,7 @@ export default function App() {
             : null;
           const displayEndpoint = `${resolveDisplayHost(liveDeviceDetail)}:${liveDeviceDetail.port}`;
           return (
-          <div className="space-y-5 max-w-7xl mx-auto">
+          <div className="noc-container space-y-3.5">
             {/* Merged Device Switcher Header + Isolated Destructive Actions */}
             <DeviceHeader
               device={liveDeviceDetail}
@@ -1725,126 +1783,105 @@ export default function App() {
               </div>
             )}
 
-            {/* Live Device Telemetry Strip (WS-synced) */}
-            <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyDeviceText(
-                        "dev:ep",
-                        displayEndpoint,
-                        `Copied endpoint ${displayEndpoint}`
-                      )
-                    }
-                    title="Copy UDP endpoint"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-code px-2.5 py-1 font-mono text-slate-200 hover:border-noc-borderStrong hover:text-white transition"
-                  >
-                    <span>UDP {displayEndpoint}</span>
-                    {copiedDeviceKey === "dev:ep" ? (
-                      <Check className="w-3 h-3 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-3 h-3 text-slate-500" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const meta = getSnmpCliCopyMeta("WALK");
-                      copyDeviceText(
-                        "dev:cli",
-                        buildSnmpWalkCommand(liveDeviceDetail),
-                        `${meta.toast} for ${liveDeviceDetail.name}`
-                      );
-                    }}
-                    title={getSnmpCliCopyMeta("WALK").tooltip}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-inset px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
-                  >
-                    {copiedDeviceKey === "dev:cli" ? (
-                      <Check className="w-3 h-3 text-emerald-400" />
-                    ) : (
-                      <Terminal className="w-3 h-3" />
-                    )}
-                    {getSnmpCliCopyMeta("WALK").label}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[11px] text-slate-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-sky-400" />
-                    <strong className="text-slate-200">{liveDeviceDetail.poll_count}</strong> polls
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Radio className="w-3.5 h-3.5 text-amber-400" />
-                    <strong className="text-slate-200">{liveDeviceDetail.trap_count}</strong> traps
-                  </span>
-                  {liveDeviceDetail.active_scenarios.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-sans font-semibold text-amber-300">
-                      <AlertTriangle className="w-3 h-3" />
-                      {liveDeviceDetail.active_scenarios.length} active fault
-                      {liveDeviceDetail.active_scenarios.length === 1 ? "" : "s"}
-                    </span>
+            {/* Slim 44px Device Telemetry Ribbon (WS-synced) */}
+            <div className="h-11 flex items-center gap-2.5 overflow-x-auto rounded-xl bg-noc-surface px-3 text-xs">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyDeviceText(
+                      "dev:ep",
+                      displayEndpoint,
+                      `Copied endpoint ${displayEndpoint}`
+                    )
+                  }
+                  title="Copy UDP endpoint"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-code px-2 py-1 font-mono text-[11px] text-slate-200 hover:border-noc-borderStrong hover:text-white transition whitespace-nowrap"
+                >
+                  <span>UDP {displayEndpoint}</span>
+                  {copiedDeviceKey === "dev:ep" ? (
+                    <Check className="w-3 h-3 text-emerald-400" />
                   ) : (
-                    <span className="font-sans font-medium text-emerald-400">Healthy</span>
+                    <Copy className="w-3 h-3 text-slate-500" />
                   )}
-                </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const meta = getSnmpCliCopyMeta("WALK");
+                    copyDeviceText(
+                      "dev:cli",
+                      buildSnmpWalkCommand(liveDeviceDetail),
+                      `${meta.toast} for ${liveDeviceDetail.name}`
+                    );
+                  }}
+                  title={getSnmpCliCopyMeta("WALK").tooltip}
+                  className="inline-flex items-center gap-1 rounded-md border border-noc-border bg-noc-inset px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition whitespace-nowrap"
+                >
+                  {copiedDeviceKey === "dev:cli" ? (
+                    <Check className="w-3 h-3 text-emerald-400" />
+                  ) : (
+                    <Terminal className="w-3 h-3" />
+                  )}
+                  {getSnmpCliCopyMeta("WALK").label}
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {Object.entries(liveDeviceDetail.metrics).map(([k, m]) => {
-                  const sem = analyzeMetric(m.display);
-                  const valueColor =
-                    sem.tone === "critical"
-                      ? "text-rose-400"
-                      : sem.tone === "warning"
-                      ? "text-amber-400"
-                      : sem.tone === "healthy" && sem.hasStatusDot
-                      ? "text-emerald-300"
-                      : "text-slate-100";
-                  const dotColor =
-                    sem.tone === "critical"
-                      ? "bg-rose-400"
-                      : sem.tone === "warning"
-                      ? "bg-amber-400"
-                      : "bg-emerald-400";
-                  const barColor =
-                    sem.tone === "critical"
-                      ? "bg-rose-500"
-                      : sem.tone === "warning"
-                      ? "bg-amber-400"
-                      : "bg-sky-400";
+              <div className="h-5 w-px bg-noc-border shrink-0" aria-hidden="true" />
 
-                  return (
+              <div className="flex items-center gap-3 font-mono tabular-nums text-[11px] text-slate-400 shrink-0 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1">
+                  <Activity className="w-3.5 h-3.5 text-sky-400" />
+                  <strong className="text-slate-200">{liveDeviceDetail.poll_count}</strong> polls
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Radio className="w-3.5 h-3.5 text-amber-400" />
+                  <strong className="text-slate-200">{liveDeviceDetail.trap_count}</strong> traps
+                </span>
+                {liveDeviceDetail.active_scenarios.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-sans text-[10px] font-semibold text-amber-300">
+                    <AlertTriangle className="w-3 h-3" />
+                    {liveDeviceDetail.active_scenarios.length} fault
+                    {liveDeviceDetail.active_scenarios.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+
+              {Object.entries(liveDeviceDetail.metrics).map(([k, m]) => {
+                const sem = analyzeMetric(m.display);
+                const valueColor =
+                  sem.tone === "critical"
+                    ? "text-rose-400"
+                    : sem.tone === "warning"
+                    ? "text-amber-400"
+                    : sem.tone === "healthy" && sem.hasStatusDot
+                    ? "text-emerald-300"
+                    : "text-slate-100";
+                const dotColor =
+                  sem.tone === "critical"
+                    ? "bg-rose-400"
+                    : sem.tone === "warning"
+                    ? "bg-amber-400"
+                    : "bg-emerald-400";
+
+                return (
+                  <React.Fragment key={k}>
+                    <div className="h-5 w-px bg-noc-border shrink-0" aria-hidden="true" />
                     <div
-                      key={k}
-                      className="rounded-lg bg-noc-elevated px-3 py-2"
+                      className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+                      title={`${m.label}: ${m.display}`}
                     >
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 truncate">
-                        {m.label}
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-                        {sem.hasStatusDot && (
-                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} />
-                        )}
-                        <span
-                          className={`text-sm font-semibold font-mono tabular-nums truncate ${valueColor}`}
-                        >
-                          {m.display}
-                        </span>
-                      </div>
-                      {sem.percent !== null && (
-                        <div className="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-                            style={{ width: `${sem.percent}%` }}
-                          />
-                        </div>
+                      <span className="text-[11px] text-slate-400">{m.label}:</span>
+                      {sem.hasStatusDot && (
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} />
                       )}
+                      <span className={`text-xs font-semibold font-mono tabular-nums ${valueColor}`}>
+                        {m.display}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+                  </React.Fragment>
+                );
+              })}
             </div>
 
             {/* Sub-tabs */}
@@ -2033,7 +2070,7 @@ export default function App() {
 
         {/* TRAP STUDIO */}
         {page === "traps" && (
-          <div className="max-w-7xl mx-auto">
+          <div className="noc-container">
             <h2 className="text-xl font-bold text-white mb-4">SNMP Trap &amp; Inform Studio</h2>
             <TrapStudio
               devices={devices}
@@ -2048,7 +2085,7 @@ export default function App() {
 
         {/* LIVE POLL MONITOR */}
         {page === "monitor" && (
-          <div className="max-w-7xl mx-auto">
+          <div className="noc-container">
             <h2 className="text-xl font-bold text-white mb-4">Live SNMP Polling Monitor</h2>
             <PollMonitor devices={devices} pollLogs={pollLogs} onRefresh={refreshLogs} />
           </div>
@@ -2056,7 +2093,7 @@ export default function App() {
 
         {/* YAML PROFILES */}
         {page === "profiles" && (
-          <div className="max-w-7xl mx-auto">
+          <div className="noc-container">
             <h2 className="text-xl font-bold text-white mb-4">YAML Device Profiles</h2>
             <ProfileEditor
               onNotify={notify}
