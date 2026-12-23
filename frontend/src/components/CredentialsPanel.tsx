@@ -527,22 +527,27 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {isDirty && (
-          <button
-            type="button"
-            onClick={handleDiscard}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
-          </button>
+          <>
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
+              Unsaved changes
+            </span>
+            <button
+              type="button"
+              onClick={handleDiscard}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
+            </button>
+          </>
         )}
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
+          disabled={saving || !isDirty}
+          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Save className="w-4 h-4" />
           {saving ? "Reloading SNMP Agent..." : "Save & Reload Agent"}

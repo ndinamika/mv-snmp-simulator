@@ -806,6 +806,23 @@ export default function App() {
     };
   }, [deviceDetail, devices]);
 
+  // Periodically refresh open device OIDs while telemetry is live so Quick Controls / OID Browser reflect background jitter
+  useEffect(() => {
+    if (!authenticated || page !== "device" || !selectedDeviceId) return;
+    if (deviceTab !== "controls" && deviceTab !== "oids") return;
+    const id = window.setInterval(() => {
+      api
+        .listOids(selectedDeviceId)
+        .then((list) => {
+          if (selectedDeviceIdRef.current === selectedDeviceId) {
+            setDeviceOids(list);
+          }
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [authenticated, page, selectedDeviceId, deviceTab]);
+
   const [copiedDeviceKey, setCopiedDeviceKey] = useState<string | null>(null);
   const copyDeviceText = async (key: string, text: string, label: string) => {
     const ok = await copyToClipboard(text);
