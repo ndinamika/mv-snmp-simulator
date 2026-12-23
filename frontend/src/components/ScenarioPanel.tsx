@@ -248,7 +248,15 @@ export const ScenarioPanel: React.FC<Props> = ({
   const chaosActive =
     Boolean(chaos?.blackhole) ||
     (chaos?.latency_ms ?? 0) > 0 ||
+    (chaos?.jitter_ms ?? 0) > 0 ||
     (chaos?.packet_loss_pct ?? 0) > 0;
+
+  const chaosDirty =
+    latencyMs !== (chaos?.latency_ms ?? 0) ||
+    jitterMs !== (chaos?.jitter_ms ?? 0) ||
+    lossPct !== (chaos?.packet_loss_pct ?? 0);
+
+  const canClearChaos = chaosActive || chaosDirty;
 
   return (
     <div className="space-y-4">
@@ -292,17 +300,22 @@ export const ScenarioPanel: React.FC<Props> = ({
             </span>
             <button
               type="button"
-              disabled={chaosBusy}
-              onClick={() =>
-                applyChaos({
-                  latency_ms: 0,
-                  jitter_ms: 0,
-                  packet_loss_pct: 0,
-                  blackhole: false,
-                  reset_counters: true,
-                })
-              }
-              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition disabled:opacity-50"
+              disabled={chaosBusy || !canClearChaos}
+              onClick={() => {
+                setLatencyMs(0);
+                setJitterMs(0);
+                setLossPct(0);
+                if (chaosActive) {
+                  applyChaos({
+                    latency_ms: 0,
+                    jitter_ms: 0,
+                    packet_loss_pct: 0,
+                    blackhole: false,
+                    reset_counters: true,
+                  });
+                }
+              }}
+              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Clear Impairments
             </button>
@@ -325,6 +338,10 @@ export const ScenarioPanel: React.FC<Props> = ({
               onChange={(e) => setLatencyMs(Number(e.target.value))}
               className="w-full accent-sky-400 cursor-pointer"
             />
+            <div className="flex justify-between font-mono text-[10px] text-slate-500 tabular-nums">
+              <span>0 ms</span>
+              <span>5000 ms</span>
+            </div>
           </div>
 
           <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
@@ -342,6 +359,10 @@ export const ScenarioPanel: React.FC<Props> = ({
               onChange={(e) => setJitterMs(Number(e.target.value))}
               className="w-full accent-sky-400 cursor-pointer"
             />
+            <div className="flex justify-between font-mono text-[10px] text-slate-500 tabular-nums">
+              <span>0 ms</span>
+              <span>2000 ms</span>
+            </div>
           </div>
 
           <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
@@ -359,23 +380,34 @@ export const ScenarioPanel: React.FC<Props> = ({
               onChange={(e) => setLossPct(Number(e.target.value))}
               className="w-full accent-amber-400 cursor-pointer"
             />
+            <div className="flex justify-between font-mono text-[10px] text-slate-500 tabular-nums">
+              <span>0%</span>
+              <span>100%</span>
+            </div>
           </div>
 
           <div className="flex flex-col justify-between gap-2 rounded-lg bg-noc-elevated p-2.5">
-            <button
-              type="button"
-              disabled={chaosBusy}
-              onClick={() =>
-                applyChaos({
-                  latency_ms: latencyMs,
-                  jitter_ms: jitterMs,
-                  packet_loss_pct: lossPct,
-                })
-              }
-              className="w-full rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
-            >
-              Apply Latency / Loss
-            </button>
+            <div className="flex items-center gap-2">
+              {chaosDirty && (
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Unsaved changes
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={chaosBusy || !chaosDirty}
+                onClick={() =>
+                  applyChaos({
+                    latency_ms: latencyMs,
+                    jitter_ms: jitterMs,
+                    packet_loss_pct: lossPct,
+                  })
+                }
+                className="flex-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Apply Latency / Loss
+              </button>
+            </div>
             <button
               type="button"
               disabled={chaosBusy}
