@@ -30,7 +30,7 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b101b;
+    background: #090d16;
   }
   ::-webkit-scrollbar-thumb {
     background: #24324a;
@@ -50,9 +50,9 @@
     padding: 0 24px;
   }
   .noc-card {
-    @apply rounded-xl border border-noc-border bg-noc-surface;
+    @apply rounded-xl bg-noc-surface;
   }
   .noc-inset {
-    @apply rounded-lg border border-noc-border/80 bg-noc-inset;
+    @apply rounded-lg bg-noc-elevated;
   }
 }

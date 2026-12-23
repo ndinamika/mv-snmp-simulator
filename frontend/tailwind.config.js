@@ -26,11 +26,11 @@ export default {
       },
       colors: {
         noc: {
-          bg: "#080c14",
-          sidebar: "#0b101b",
-          surface: "#111827",
+          bg: "#090d16",
+          sidebar: "#0c111d",
+          surface: "#101726",
           elevated: "#162033",
-          inset: "#0c121e",
+          inset: "#0d1321",
           code: "#070b12",
           border: "#1f2b40",
           borderStrong: "#2c3d59",

@@ -1347,7 +1347,7 @@ export default function App() {
             )}
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5">
+              <div className="rounded-xl bg-noc-surface p-3.5">
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
                   <span>Agents Online</span>
                   <Server className="w-3.5 h-3.5 text-emerald-400" />
@@ -1370,10 +1370,10 @@ export default function App() {
               </div>
 
               <div
-                className={`rounded-xl border p-3.5 ${
+                className={`rounded-xl p-3.5 ${
                   faultCount > 0
-                    ? "border-amber-500/40 bg-amber-950/15"
-                    : "border-noc-border bg-noc-surface"
+                    ? "border border-amber-500/40 bg-amber-950/15"
+                    : "bg-noc-surface"
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
@@ -1403,7 +1403,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate({ page: "monitor" })}
-                className="text-left rounded-xl border border-noc-border bg-noc-surface p-3.5 hover:border-sky-500/40 transition"
+                className="text-left rounded-xl bg-noc-surface p-3.5 hover:bg-noc-elevated transition"
               >
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
                   <span>SNMP Polls Served</span>
@@ -1426,7 +1426,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigate({ page: "traps" })}
-                className="text-left rounded-xl border border-noc-border bg-noc-surface p-3.5 hover:border-amber-500/40 transition"
+                className="text-left rounded-xl bg-noc-surface p-3.5 hover:bg-noc-elevated transition"
               >
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
                   <span>Traps Dispatched</span>
@@ -1442,7 +1442,7 @@ export default function App() {
             </div>
 
             {/* Search, Status & Dynamic Filters + View Toggle */}
-            <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
+            <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 min-w-[220px]">
                   <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1858,7 +1858,7 @@ export default function App() {
             )}
 
             {/* Slim 44px Device Telemetry Ribbon (WS-synced) */}
-            <div className="h-11 flex items-center gap-2.5 overflow-x-auto rounded-xl border border-noc-border bg-noc-surface px-3 text-xs">
+            <div className="h-11 flex items-center gap-2.5 overflow-x-auto rounded-xl bg-noc-surface px-3 text-xs">
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -1986,10 +1986,10 @@ export default function App() {
                     role="tab"
                     aria-selected={deviceTab === t.id}
                     onClick={() => selectDeviceTab(t.id as DeviceTab)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-semibold transition ${
+                    className={`flex items-center gap-1.5 rounded-lg border px-3.5 py-2 font-semibold transition ${
                       deviceTab === t.id
-                        ? "bg-sky-600 text-white"
-                        : "bg-noc-surface border border-noc-border text-slate-400 hover:text-slate-200"
+                        ? "border-sky-400/60 bg-sky-600 text-white"
+                        : "border-transparent bg-noc-surface text-slate-400 hover:bg-noc-elevated hover:text-slate-200"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
