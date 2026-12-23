@@ -73,6 +73,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  getSnmpCliCopyMeta,
   resolveDisplayHost,
 } from "./utils/snmpCli";
 
@@ -1824,14 +1825,15 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const meta = getSnmpCliCopyMeta("WALK");
                       copyDeviceText(
                         "dev:cli",
                         buildSnmpWalkCommand(liveDeviceDetail),
-                        `Copied snmpwalk command for ${liveDeviceDetail.name}`
-                      )
-                    }
-                    title="Copy snmpwalk CLI test command"
+                        `${meta.toast} for ${liveDeviceDetail.name}`
+                      );
+                    }}
+                    title={getSnmpCliCopyMeta("WALK").tooltip}
                     className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-inset px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
                   >
                     {copiedDeviceKey === "dev:cli" ? (
@@ -1839,7 +1841,7 @@ export default function App() {
                     ) : (
                       <Terminal className="w-3 h-3" />
                     )}
-                    Copy snmpwalk
+                    {getSnmpCliCopyMeta("WALK").label}
                   </button>
                 </div>
 

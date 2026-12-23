@@ -81,6 +81,23 @@ export function buildSnmpWalkCommand(device: DeviceSummary, oid = "1.3.6.1.2.1.1
   return buildSnmpCommand(device, "WALK", oid);
 }
 
+export function getSnmpCliCopyMeta(
+  op: "GET" | "WALK",
+  version?: "v2c" | "v3",
+  oid?: string
+): { bin: "snmpget" | "snmpwalk"; label: string; tooltip: string; toast: string } {
+  const bin = op === "GET" ? "snmpget" : "snmpwalk";
+  const label = `Copy ${bin} CLI`;
+  const verSuffix = version ? ` (${version})` : "";
+  const oidSuffix = oid ? ` for .${oid.replace(/^\.+/, "")}` : "";
+  return {
+    bin,
+    label,
+    tooltip: `${label}${verSuffix}${oidSuffix}`,
+    toast: `Copied ${bin} CLI${oidSuffix}`,
+  };
+}
+
 export interface MetricSemantics {
   percent: number | null;
   tone: "healthy" | "warning" | "critical" | "neutral";

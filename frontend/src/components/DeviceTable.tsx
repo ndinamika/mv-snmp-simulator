@@ -10,7 +10,12 @@ import {
   Terminal,
 } from "lucide-react";
 import type { DeviceSummary } from "../api/client";
-import { analyzeMetric, buildSnmpWalkCommand, copyToClipboard } from "../utils/snmpCli";
+import {
+  analyzeMetric,
+  buildSnmpWalkCommand,
+  copyToClipboard,
+  getSnmpCliCopyMeta,
+} from "../utils/snmpCli";
 import { DeviceIcon } from "./DeviceCard";
 
 interface Props {
@@ -182,15 +187,17 @@ export const DeviceTable: React.FC<Props> = ({
                   <div className="inline-flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={(e) =>
+                      onClick={(e) => {
+                        const cliMeta = getSnmpCliCopyMeta("WALK");
                         handleCopy(
                           e,
                           `cli:${d.id}`,
                           buildSnmpWalkCommand(d),
-                          `Copied snmpwalk command for ${d.name}`
-                        )
-                      }
-                      title="Copy snmpwalk CLI test command"
+                          `${cliMeta.toast} for ${d.name}`
+                        );
+                      }}
+                      title={getSnmpCliCopyMeta("WALK").tooltip}
+                      aria-label={getSnmpCliCopyMeta("WALK").tooltip}
                       className="rounded-lg border border-noc-border bg-noc-inset p-1.5 text-slate-400 hover:border-sky-500/40 hover:text-sky-300 transition"
                     >
                       {copiedId === `cli:${d.id}` ? (
