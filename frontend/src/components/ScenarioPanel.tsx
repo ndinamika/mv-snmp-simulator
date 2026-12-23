@@ -262,12 +262,12 @@ export const ScenarioPanel: React.FC<Props> = ({
     <div className="space-y-4">
       {/* 1. Network Chaos & Timeout Simulation */}
       <div
-        className={`rounded-xl border p-4 space-y-3 transition-all ${
+        className={`rounded-xl p-4 space-y-3 transition-all ${
           chaos?.blackhole
-            ? "border-rose-500/60 bg-rose-950/20"
+            ? "border border-rose-500/60 bg-rose-950/20"
             : chaosActive
-            ? "border-amber-500/50 bg-amber-950/15"
-            : "border-noc-border bg-noc-surface"
+            ? "border border-amber-500/50 bg-amber-950/15"
+            : "bg-noc-surface"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -323,7 +323,7 @@ export const ScenarioPanel: React.FC<Props> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
+          <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Response Latency</span>
               <span className="font-mono tabular-nums text-sky-300">{latencyMs} ms</span>
@@ -344,7 +344,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
+          <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Latency Jitter (±)</span>
               <span className="font-mono tabular-nums text-sky-300">{jitterMs} ms</span>
@@ -365,7 +365,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="rounded-lg border border-noc-border/80 bg-noc-inset p-2.5 space-y-1.5">
+          <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Packet Loss</span>
               <span className="font-mono tabular-nums text-amber-300">{lossPct}%</span>
@@ -386,7 +386,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-2 rounded-lg border border-noc-border/80 bg-noc-inset p-2.5">
+          <div className="flex flex-col justify-between gap-2 rounded-lg bg-noc-elevated p-2.5">
             <div className="flex items-center gap-2">
               {chaosDirty && (
                 <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
@@ -453,15 +453,19 @@ export const ScenarioPanel: React.FC<Props> = ({
       )}
 
       {/* 3. Execution Options & Scenario Filter Toolbar */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4 text-xs">
+      <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          {/* Left-hand Trigger Settings zone */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-noc-elevated px-3 py-2 text-xs">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Trigger Settings
+            </span>
             <label className="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={emitTrap}
                 onChange={(e) => setEmitTrap(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-800 text-sky-500"
+                className="rounded border-noc-borderStrong bg-noc-inset text-sky-500"
               />
               <Radio className="w-3.5 h-3.5 text-amber-400" />
               Emit coupled SNMP Trap(s)
@@ -502,11 +506,12 @@ export const ScenarioPanel: React.FC<Props> = ({
             </label>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right-aligned Table/State Actions zone */}
+          <div className="flex flex-wrap items-center justify-end gap-2 xl:pl-4 xl:border-l xl:border-noc-border/70">
             <button
               type="button"
               onClick={() => toggleAllOids(anyCollapsed)}
-              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-noc-elevated hover:text-white transition"
+              className="rounded-lg border border-noc-borderStrong bg-noc-elevated px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-noc-inset hover:text-white transition"
             >
               {anyCollapsed ? "Expand All OIDs" : "Collapse All OIDs"}
             </button>
@@ -514,7 +519,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               type="button"
               onClick={() => run("__reset", onResetAll)}
               disabled={busyId !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-noc-elevated transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-elevated px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-noc-inset hover:text-white transition disabled:opacity-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset All OIDs to Baseline
@@ -522,7 +527,7 @@ export const ScenarioPanel: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-noc-border/70 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-noc-border/60 text-xs">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -549,7 +554,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
               activeOnly
                 ? "border-rose-500/50 bg-rose-500/20 text-rose-200"
-                : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
+                : "border-transparent bg-noc-elevated text-slate-400 hover:text-slate-200"
             }`}
           >
             <AlertTriangle className="w-3 h-3" />
@@ -562,10 +567,10 @@ export const ScenarioPanel: React.FC<Props> = ({
                 key={sev}
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition ${
+                className={`rounded-md border px-2.5 py-1 text-[11px] font-medium capitalize transition ${
                   severityFilter === sev
-                    ? "bg-sky-600 text-white"
-                    : "bg-noc-inset border border-noc-border text-slate-400 hover:text-slate-200"
+                    ? "border-sky-400/50 bg-sky-600 text-white"
+                    : "border-transparent bg-noc-elevated text-slate-400 hover:text-slate-200"
                 }`}
               >
                 {sev}
@@ -592,7 +597,7 @@ export const ScenarioPanel: React.FC<Props> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {filtered.map((sc) => {
             const actions = sc.actions ?? [];
             const hasOids =
@@ -607,10 +612,10 @@ export const ScenarioPanel: React.FC<Props> = ({
             return (
               <div
                 key={sc.id}
-                className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
+                className={`flex flex-col rounded-xl p-4 transition-all ${
                   isRunning
-                    ? "border-rose-500/60 bg-rose-950/20 shadow-[0_0_24px_-12px_rgba(244,63,94,0.45)]"
-                    : "border-noc-border bg-noc-surface hover:border-noc-borderStrong"
+                    ? "border border-rose-500/60 bg-rose-950/20 shadow-[0_0_24px_-12px_rgba(244,63,94,0.45)]"
+                    : "bg-noc-surface"
                 }`}
               >
                 <div>
@@ -652,13 +657,13 @@ export const ScenarioPanel: React.FC<Props> = ({
                   <p className="mt-2 text-xs leading-relaxed text-slate-400">{sc.description}</p>
 
                   {hasOids && (
-                    <div className="mt-3 rounded-lg border border-noc-border/80 bg-noc-inset overflow-hidden">
+                    <div className="mt-3 rounded-lg bg-noc-elevated overflow-hidden">
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedMap((prev) => ({ ...prev, [sc.id]: !expanded }))
                         }
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-noc-elevated/50 hover:text-slate-200 transition"
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:bg-white/[0.03] hover:text-slate-200 transition"
                       >
                         <span className="flex items-center gap-1.5">
                           {expanded ? (
@@ -850,7 +855,7 @@ export const ScenarioPanel: React.FC<Props> = ({
       )}
 
       {/* 5. Threshold-Triggered Traps */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
+      <div className="rounded-xl bg-noc-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
@@ -874,18 +879,18 @@ export const ScenarioPanel: React.FC<Props> = ({
         {showAddRule && (
           <form
             onSubmit={handleSaveRule}
-            className="grid grid-cols-1 md:grid-cols-12 gap-2 rounded-lg border border-sky-500/40 bg-noc-inset p-3 text-xs"
+            className="grid grid-cols-1 md:grid-cols-12 gap-2 rounded-lg bg-noc-elevated p-3 text-xs"
           >
             <input
               value={ruleName}
               onChange={(e) => setRuleName(e.target.value)}
               placeholder="Rule name (optional)"
-              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
+              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
             />
             <select
               value={ruleOid}
               onChange={(e) => setRuleOid(e.target.value)}
-              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
+              className="md:col-span-3 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
             >
               {numericOids.map((o) => (
                 <option key={o.oid} value={o.oid}>
@@ -896,7 +901,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             <select
               value={ruleOp}
               onChange={(e) => setRuleOp(e.target.value as ThresholdOperator)}
-              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 font-mono text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
             >
               {(Object.keys(OP_LABELS) as ThresholdOperator[]).map((op) => (
                 <option key={op} value={op}>
@@ -911,12 +916,12 @@ export const ScenarioPanel: React.FC<Props> = ({
               value={ruleThreshold}
               onChange={(e) => setRuleThreshold(e.target.value)}
               placeholder="Threshold"
-              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 font-mono text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
             />
             <select
               value={ruleTrapId}
               onChange={(e) => setRuleTrapId(e.target.value)}
-              className="md:col-span-2 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 text-slate-100"
+              className="md:col-span-2 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 text-slate-100"
             >
               {traps.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -927,7 +932,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             <select
               value={ruleRecTrapId}
               onChange={(e) => setRuleRecTrapId(e.target.value)}
-              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2 py-1.5 text-slate-100"
+              className="md:col-span-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 text-slate-100"
               title="Optional Recovery Trap"
             >
               <option value="">No Recv</option>
@@ -945,7 +950,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                 onChange={(e) => setRuleCooldown(e.target.value)}
                 title="Cooldown seconds"
                 placeholder="CD(s)"
-                className="w-14 rounded-lg border border-noc-borderStrong bg-noc-surface px-1.5 py-1.5 font-mono text-slate-100"
+                className="w-14 rounded-lg border border-noc-borderStrong bg-noc-inset px-1.5 py-1.5 font-mono text-slate-100"
               />
               <button
                 type="submit"
@@ -958,7 +963,7 @@ export const ScenarioPanel: React.FC<Props> = ({
         )}
 
         {thresholds.length === 0 ? (
-          <div className="rounded-lg border border-noc-border bg-noc-inset py-5 text-center text-xs text-slate-500">
+          <div className="rounded-lg bg-noc-elevated py-5 text-center text-xs text-slate-500">
             No threshold rules configured for this device. Click &quot;Add Threshold Rule&quot; to auto-fire traps on metric breaches.
           </div>
         ) : (
@@ -966,10 +971,10 @@ export const ScenarioPanel: React.FC<Props> = ({
             {thresholds.map((rule) => (
               <div
                 key={rule.id}
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs ${
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-xs ${
                   rule.breached
-                    ? "border-rose-500/50 bg-rose-950/20"
-                    : "border-noc-border bg-noc-inset"
+                    ? "border border-rose-500/50 bg-rose-950/20"
+                    : "bg-noc-elevated"
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
