@@ -607,7 +607,14 @@ export const ScenarioPanel: React.FC<Props> = ({
               ? Math.max(0, Math.ceil((new Date(sc.auto_recover_at).getTime() - nowMs) / 1000))
               : null;
             const expanded = isOidsExpanded(sc);
-            const trapCount = (sc.trap_oid ? 1 : 0) + (sc.recovery_trap_oid ? 1 : 0);
+            const trapSummary =
+              sc.trap_oid && sc.recovery_trap_oid
+                ? "1 on fault + 1 on recovery"
+                : sc.trap_oid
+                ? "1 trap on fault"
+                : sc.recovery_trap_oid
+                ? "1 trap on recovery"
+                : "";
 
             return (
               <div
@@ -675,7 +682,7 @@ export const ScenarioPanel: React.FC<Props> = ({
                         </span>
                         <span className="font-mono text-[10px] font-normal normal-case text-slate-500">
                           {actions.length} poll{actions.length === 1 ? "" : "s"}
-                          {trapCount > 0 ? ` · ${trapCount} trap${trapCount === 1 ? "" : "s"}` : ""}
+                          {trapSummary ? ` · ${trapSummary}` : ""}
                         </span>
                       </button>
 

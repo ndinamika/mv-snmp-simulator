@@ -393,17 +393,17 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
 
       {/* Expandable Polling Table */}
       <div className="overflow-x-auto rounded-xl bg-noc-surface">
-        <table className="w-full table-fixed text-left text-xs">
+        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
           <thead className="border-b border-noc-border bg-noc-elevated/70 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
               <th className="w-7 px-2 py-2.5" aria-label="Expand row" />
-              <th className="w-[9%] px-2 py-2.5">Time</th>
-              <th className="w-[12%] px-2 py-2.5">Source NMS</th>
-              <th className="w-[14%] px-2 py-2.5">Device</th>
-              <th className="w-[12%] px-2 py-2.5">Auth</th>
-              <th className="w-[9%] px-2 py-2.5">Op</th>
-              <th className="w-[17%] px-2 py-2.5">Requested OID(s)</th>
-              <th className="w-[19%] px-2 py-2.5">Result / Diagnostic</th>
+              <th className="w-[8%] px-2 py-2.5">Time</th>
+              <th className="w-[11%] px-2 py-2.5">Source NMS</th>
+              <th className="w-[13%] px-2 py-2.5">Device</th>
+              <th className="w-[10%] px-2 py-2.5">Auth</th>
+              <th className="w-[8%] px-2 py-2.5">Op</th>
+              <th className="w-[16%] px-2 py-2.5">Requested OID(s)</th>
+              <th className="w-[26%] px-2 py-2.5">Result / Diagnostic</th>
               <th className="w-[8%] px-2.5 py-2.5 text-right">Latency</th>
             </tr>
           </thead>
@@ -422,6 +422,17 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                 const isError = ev.status === "error";
                 const isMiss = !isError && hasOidMiss(ev);
                 const isExpanded = expandedKey === rowKey;
+                const isNextOp = ev.operation === "GETNEXT" || ev.operation === "GETBULK";
+                const showResponseOid =
+                  !isError &&
+                  ev.results.length > 0 &&
+                  (isNextOp ||
+                    ev.results.some((r, ri) => r.oid !== ev.requested_oids[ri]));
+                const resultTooltip = isError
+                  ? ev.error || "SNMP error"
+                  : ev.results
+                      .map((r) => `.${r.oid} = ${r.value} (${r.type})`)
+                      .join(" | ");
 
                 return (
                   <React.Fragment key={rowKey}>
@@ -489,12 +500,36 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                             ? "text-amber-300"
                             : "text-emerald-300"
                         }`}
+                        title={resultTooltip || undefined}
                       >
-                        {isError
-                          ? ev.error || "SNMP error"
-                          : ev.results.length > 1
-                          ? `${ev.results.length} varbinds — ${ev.results[0].value} (${ev.results[0].type})`
-                          : ev.results.map((r) => `${r.value} (${r.type})`).join(" | ") || "—"}
+                        {isError ? (
+                          ev.error || "SNMP error"
+                        ) : ev.results.length === 0 ? (
+                          "—"
+                        ) : ev.results.length > 1 ? (
+                          showResponseOid ? (
+                            <>
+                              <span className="text-slate-400">{ev.results.length} varbinds — </span>
+                              <span className="text-sky-400">.{ev.results[0].oid}</span>
+                              <span className="text-slate-500"> = </span>
+                              <span>
+                                {ev.results[0].value} ({ev.results[0].type})
+                              </span>
+                            </>
+                          ) : (
+                            `${ev.results.length} varbinds — ${ev.results[0].value} (${ev.results[0].type})`
+                          )
+                        ) : showResponseOid ? (
+                          <>
+                            <span className="text-sky-400">.{ev.results[0].oid}</span>
+                            <span className="text-slate-500"> = </span>
+                            <span>
+                              {ev.results[0].value} ({ev.results[0].type})
+                            </span>
+                          </>
+                        ) : (
+                          ev.results.map((r) => `${r.value} (${r.type})`).join(" | ") || "—"
+                        )}
                       </td>
                       <td className="px-2.5 py-2 text-right text-slate-400 whitespace-nowrap tabular-nums">
                         {ev.latency_ms}ms

@@ -363,6 +363,23 @@ export default function App() {
           api.listTrapTemplates(id),
         ]);
         setDeviceDetail(det);
+        setDevices((prev) =>
+          prev.map((d) =>
+            d.id === det.id
+              ? {
+                  ...d,
+                  name: det.name,
+                  running: det.running,
+                  metrics: det.metrics,
+                  poll_count: det.poll_count,
+                  trap_count: det.trap_count,
+                  active_scenarios: det.active_scenarios,
+                  oid_count: det.oid_count,
+                  chaos: det.chaos ?? d.chaos,
+                }
+              : d
+          )
+        );
         setDeviceOids(oids);
         setDeviceScenarios(scens);
         setDeviceThresholds(thresholds);
@@ -1713,7 +1730,10 @@ export default function App() {
               <div className="flex items-center gap-3 min-w-0">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-xl font-bold text-white truncate">
+                    <h2
+                      className="text-xl font-bold text-white break-words"
+                      title={liveDeviceDetail.name}
+                    >
                       {liveDeviceDetail.name}
                     </h2>
                     <span
@@ -1734,7 +1754,10 @@ export default function App() {
                       {liveDeviceDetail.vendor} · {liveDeviceDetail.device_type}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5 truncate">
+                  <p
+                    className="text-xs text-slate-400 mt-0.5 truncate"
+                    title={liveDeviceDetail.platform}
+                  >
                     {liveDeviceDetail.platform}
                   </p>
                 </div>
@@ -1752,7 +1775,8 @@ export default function App() {
                         deviceTab,
                       })
                     }
-                    className="rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-xs font-medium text-slate-200 max-w-[290px] focus:border-sky-500"
+                    className="rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-xs font-medium text-slate-200 max-w-[340px] focus:border-sky-500"
+                    title={liveDeviceDetail.name}
                   >
                     {devices
                       .filter((d) => d.reachable !== false)
@@ -1961,7 +1985,11 @@ export default function App() {
                     <div className="h-5 w-px bg-noc-border shrink-0" aria-hidden="true" />
                     <div
                       className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-                      title={`${m.label}: ${m.display}`}
+                      title={
+                        /^\d+\/\d+$/.test(String(m.raw))
+                          ? `${m.label}: ${m.display} (counts table status rows independently of scalar metrics)`
+                          : `${m.label}: ${m.display}`
+                      }
                     >
                       <span className="text-[11px] text-slate-400">{m.label}:</span>
                       {sem.hasStatusDot && (
@@ -2030,6 +2058,22 @@ export default function App() {
                     emit_trap: emitTrap,
                   });
                   setDeviceDetail(updated);
+                  setDevices((prev) =>
+                    prev.map((d) =>
+                      d.id === updated.id
+                        ? {
+                            ...d,
+                            running: updated.running,
+                            metrics: updated.metrics,
+                            poll_count: updated.poll_count,
+                            trap_count: updated.trap_count,
+                            active_scenarios: updated.active_scenarios,
+                            oid_count: updated.oid_count,
+                            chaos: updated.chaos ?? d.chaos,
+                          }
+                        : d
+                    )
+                  );
                   setDeviceOids(await api.listOids(liveDeviceDetail.id));
                   notify(`Updated ${ctrlId} → ${String(val)}`, "success");
                 }}

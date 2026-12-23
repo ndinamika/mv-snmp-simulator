@@ -153,7 +153,10 @@ export const DeviceCard: React.FC<Props> = ({
               <DeviceIcon role={device.device_type} className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-semibold text-sm text-slate-100 truncate group-hover:text-sky-300 transition-colors">
+              <h3
+                className="font-semibold text-sm leading-tight text-slate-100 line-clamp-2 group-hover:text-sky-300 transition-colors"
+                title={device.name}
+              >
                 {device.name}
               </h3>
               <p className="text-[11px] text-slate-400 truncate mt-0.5" title={device.platform}>
