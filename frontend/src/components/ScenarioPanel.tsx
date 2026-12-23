@@ -289,6 +289,12 @@ export const ScenarioPanel: React.FC<Props> = ({
                 Normal
               </span>
             )}
+            <span
+              title="Latency, packet loss, and blackhole reset automatically when the simulator restarts so you never leave stale impairments enabled."
+              className="rounded-full bg-slate-800/80 border border-noc-border px-2 py-0.5 text-[10px] font-medium text-slate-400"
+            >
+              Session only
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-400">
@@ -870,7 +876,7 @@ export const ScenarioPanel: React.FC<Props> = ({
               Threshold-Triggered Traps ({thresholds.length})
             </h3>
             <p className="text-xs text-slate-400">
-              Automatically emits SNMP traps when a Quick Control slider, OID edit, or dynamic telemetry value crosses a threshold.
+              Automatically emits SNMP traps when a Quick Control slider, OID edit, or dynamic telemetry value crosses a threshold. Rules persist across restarts.
             </p>
           </div>
           <button

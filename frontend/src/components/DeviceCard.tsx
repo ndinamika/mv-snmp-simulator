@@ -22,6 +22,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  formatCliCopyToast,
   getSnmpCliCopyMeta,
   resolveDisplayHost,
 } from "../utils/snmpCli";
@@ -101,7 +102,7 @@ export const DeviceCard: React.FC<Props> = ({
       onNotify?.(
         key === "endpoint"
           ? `Copied endpoint ${endpoint}`
-          : `${cliMeta.toast} for ${device.name}`
+          : formatCliCopyToast(`${cliMeta.toast} for ${device.name}`, text)
       );
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1600);
     }

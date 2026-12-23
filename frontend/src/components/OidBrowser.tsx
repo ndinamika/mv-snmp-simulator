@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { DeviceDetail, OidEntry, SelfPollResponse, SnmpValueType } from "../api/client";
 import { decodeOidValueHint } from "../utils/oidDecode";
-import { buildSnmpCommand, copyToClipboard, getSnmpCliCopyMeta } from "../utils/snmpCli";
+import { buildSnmpCommand, copyToClipboard, formatCliCopyToast, getSnmpCliCopyMeta } from "../utils/snmpCli";
 
 const VALUE_TYPES: SnmpValueType[] = [
   "OctetString",
@@ -82,6 +82,8 @@ export const OidBrowser: React.FC<Props> = ({
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [writableOnly, setWritableOnly] = useState(false);
   const [animatedOnly, setAnimatedOnly] = useState(false);
+  const [pageIdx, setPageIdx] = useState(0);
+  const PAGE_SIZE = 100;
 
   const [editingOid, setEditingOid] = useState<string | null>(null);
   const [editVal, setEditVal] = useState("");
@@ -175,6 +177,18 @@ export const OidBrowser: React.FC<Props> = ({
 
   const hasFilters =
     search.trim() !== "" || mibFilter !== "All" || pinnedOnly || writableOnly || animatedOnly;
+
+  useEffect(() => {
+    setPageIdx(0);
+  }, [search, mibFilter, pinnedOnly, writableOnly, animatedOnly, device?.id]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePageIdx = Math.min(pageIdx, totalPages - 1);
+  const pageStart = safePageIdx * PAGE_SIZE;
+  const visibleRows = useMemo(
+    () => (filtered.length > PAGE_SIZE ? filtered.slice(pageStart, pageStart + PAGE_SIZE) : filtered),
+    [filtered, pageStart]
+  );
 
   const flashTester = () => {
     setHighlightTester(true);
@@ -390,13 +404,10 @@ export const OidBrowser: React.FC<Props> = ({
           {device && (
             <button
               type="button"
-              onClick={() =>
-                handleCopy(
-                  "tester:cli",
-                  buildSnmpCommand(device, pollOp, pollOid, pollVer),
-                  testerCliMeta.toast
-                )
-              }
+              onClick={() => {
+                const cmd = buildSnmpCommand(device, pollOp, pollOid, pollVer);
+                handleCopy("tester:cli", cmd, formatCliCopyToast(testerCliMeta.toast, cmd));
+              }}
               title={testerCliMeta.tooltip}
               className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
             >
@@ -590,8 +601,9 @@ export const OidBrowser: React.FC<Props> = ({
       {showAdd && (
         <form
           onSubmit={handleAddOid}
-          className="grid grid-cols-1 md:grid-cols-5 gap-2 rounded-xl border border-noc-borderStrong bg-noc-surface p-3"
+          className="rounded-xl border border-noc-borderStrong bg-noc-surface p-3 space-y-2"
         >
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
           <input
             required
             value={newOid}
@@ -638,6 +650,10 @@ export const OidBrowser: React.FC<Props> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Custom OIDs persist across restarts and profile reloads. Inline edits to built-in profile OIDs are session overrides.
+          </p>
         </form>
       )}
 
@@ -676,7 +692,7 @@ export const OidBrowser: React.FC<Props> = ({
                   </td>
                 </tr>
               ) : (
-                filtered.map((o) => {
+                visibleRows.map((o) => {
                   const isEditing = editingOid === o.oid;
                   const baselineDiffers =
                     o.pinned && String(o.value) !== String(o.baseline_value);
@@ -855,13 +871,10 @@ export const OidBrowser: React.FC<Props> = ({
                             <div className="relative group/cli inline-flex">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleCopy(
-                                    `cli:${o.oid}`,
-                                    buildSnmpCommand(device, "GET", o.oid, pollVer),
-                                    rowCliMeta.toast
-                                  )
-                                }
+                                onClick={() => {
+                                  const cmd = buildSnmpCommand(device, "GET", o.oid, pollVer);
+                                  handleCopy(`cli:${o.oid}`, cmd, formatCliCopyToast(rowCliMeta.toast, cmd));
+                                }}
                                 title={rowCliMeta.tooltip}
                                 aria-label={rowCliMeta.tooltip}
                                 className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-sky-300"
@@ -909,6 +922,35 @@ export const OidBrowser: React.FC<Props> = ({
               )}
             </tbody>
           </table>
+          {filtered.length > PAGE_SIZE && (
+            <div className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-noc-border bg-noc-elevated/95 backdrop-blur px-3 py-1.5 text-[11px] text-slate-300">
+              <span className="font-mono tabular-nums text-slate-400">
+                Showing {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, filtered.length)} of{" "}
+                {filtered.length} OIDs
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePageIdx === 0}
+                  onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
+                  className="rounded border border-noc-borderStrong bg-noc-inset px-2 py-0.5 text-xs hover:text-white disabled:opacity-40"
+                >
+                  Prev
+                </button>
+                <span className="font-mono tabular-nums text-slate-400">
+                  {safePageIdx + 1} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePageIdx >= totalPages - 1}
+                  onClick={() => setPageIdx((p) => Math.min(totalPages - 1, p + 1))}
+                  className="rounded border border-noc-borderStrong bg-noc-inset px-2 py-0.5 text-xs hover:text-white disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Drag Resize Handle + Resizable Poll Output Pane / Terminal Drawer */}
@@ -1009,13 +1051,10 @@ export const OidBrowser: React.FC<Props> = ({
                   {device && (
                     <button
                       type="button"
-                      onClick={() =>
-                        handleCopy(
-                          "output:cli",
-                          buildSnmpCommand(device, outputPollOp, outputPollOid, outputPollVer),
-                          outputCliMeta.toast
-                        )
-                      }
+                      onClick={() => {
+                        const cmd = buildSnmpCommand(device, outputPollOp, outputPollOid, outputPollVer);
+                        handleCopy("output:cli", cmd, formatCliCopyToast(outputCliMeta.toast, cmd));
+                      }}
                       title={outputCliMeta.tooltip}
                       className="inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-surface px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
                     >
@@ -1130,13 +1169,10 @@ export const OidBrowser: React.FC<Props> = ({
                           <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover/res:opacity-100 focus-within:opacity-100 transition-opacity">
                             <button
                               type="button"
-                              onClick={() =>
-                                handleCopy(
-                                  `res:cli:${cleanResOid}:${i}`,
-                                  buildSnmpCommand(device, "GET", cleanResOid, outputPollVer),
-                                  resCliMeta.toast
-                                )
-                              }
+                              onClick={() => {
+                                const cmd = buildSnmpCommand(device, "GET", cleanResOid, outputPollVer);
+                                handleCopy(`res:cli:${cleanResOid}:${i}`, cmd, formatCliCopyToast(resCliMeta.toast, cmd));
+                              }}
                               title={resCliMeta.tooltip}
                               aria-label={resCliMeta.tooltip}
                               className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-sky-300"
