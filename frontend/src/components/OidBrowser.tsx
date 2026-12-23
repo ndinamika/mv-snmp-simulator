@@ -531,7 +531,7 @@ export const OidBrowser: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setShowAdd((s) => !s)}
-              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500 transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-noc-elevated hover:text-white transition"
             >
               <Plus className="w-3.5 h-3.5" /> Add OID
             </button>
@@ -590,7 +590,7 @@ export const OidBrowser: React.FC<Props> = ({
       {showAdd && (
         <form
           onSubmit={handleAddOid}
-          className="grid grid-cols-1 md:grid-cols-5 gap-2 rounded-xl border border-indigo-500/40 bg-noc-surface p-3"
+          className="grid grid-cols-1 md:grid-cols-5 gap-2 rounded-xl border border-noc-borderStrong bg-noc-surface p-3"
         >
           <input
             required
@@ -626,7 +626,7 @@ export const OidBrowser: React.FC<Props> = ({
           <div className="flex gap-1.5">
             <button
               type="submit"
-              className="flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="flex-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition"
             >
               Save OID
             </button>
@@ -688,7 +688,7 @@ export const OidBrowser: React.FC<Props> = ({
                       key={o.oid}
                       className="group/row hover:bg-noc-elevated/70 transition-colors"
                     >
-                      <td className="px-2.5 py-1.5 font-mono text-sky-300">
+                      <td className="px-2.5 py-1.5 font-mono text-slate-200">
                         <div className="flex items-center gap-1 min-w-0">
                           <button
                             type="button"
@@ -699,7 +699,7 @@ export const OidBrowser: React.FC<Props> = ({
                               flashTester();
                               onNotify?.(`Loaded .${o.oid} into UDP Poll`);
                             }}
-                            className="truncate hover:underline text-left"
+                            className="truncate hover:text-sky-300 hover:underline text-left transition-colors"
                           >
                             .{o.oid}
                           </button>
@@ -743,7 +743,7 @@ export const OidBrowser: React.FC<Props> = ({
                               <span className="text-slate-600 shrink-0">·</span>
                               <span
                                 title="SNMP-writable (responds to SNMP SET)"
-                                className="shrink-0 rounded bg-sky-500/15 border border-sky-500/30 px-1 py-px text-[9px] font-semibold text-sky-300"
+                                className="shrink-0 rounded bg-noc-inset border border-noc-borderStrong px-1 py-px text-[9px] font-semibold text-slate-300"
                               >
                                 RW
                               </span>
