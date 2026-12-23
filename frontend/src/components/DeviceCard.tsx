@@ -119,16 +119,16 @@ export const DeviceCard: React.FC<Props> = ({
           onSelect(device.id);
         }
       }}
-      className={`group relative flex flex-col justify-between rounded-xl border bg-noc-surface p-4 transition-all duration-150 ${
+      className={`group relative flex flex-col justify-between rounded-xl bg-noc-surface p-4 transition-all duration-150 ${
         isUnreachable
-          ? "cursor-not-allowed border-rose-500/60 opacity-85"
+          ? "cursor-not-allowed border border-rose-500/60 opacity-85"
           : hasBlackhole
-          ? "cursor-pointer border-amber-500/60 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
+          ? "cursor-pointer border border-amber-500/60 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
           : hasFault || hasChaos
-          ? "cursor-pointer border-amber-500/55 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
+          ? "cursor-pointer border border-amber-500/55 shadow-[0_0_24px_-10px_rgba(245,158,11,0.45)]"
           : !device.running
-          ? "cursor-pointer border-noc-border/80 opacity-85 hover:opacity-100"
-          : "cursor-pointer border-noc-border"
+          ? "cursor-pointer border border-transparent opacity-85 hover:opacity-100 hover:bg-noc-elevated/60"
+          : "cursor-pointer border border-transparent hover:border-noc-borderStrong/80"
       } ${isUnreachable ? "" : style.border}`}
     >
       {(hasFault || hasBlackhole) && !isUnreachable && (
@@ -262,7 +262,7 @@ export const DeviceCard: React.FC<Props> = ({
         </div>
 
         {/* Endpoint & Quick CLI Bar */}
-        <div className="mt-2 flex items-center justify-between gap-1.5 rounded-lg border border-noc-border/80 bg-noc-code px-2.5 py-1.5 text-[11px]">
+        <div className="mt-2 flex items-center justify-between gap-1.5 rounded-lg bg-noc-code px-2.5 py-1.5 text-[11px]">
           <button
             type="button"
             onClick={(e) => handleCopy(e, "endpoint")}
@@ -325,7 +325,7 @@ export const DeviceCard: React.FC<Props> = ({
             return (
               <div
                 key={k}
-                className="rounded-lg bg-noc-inset border border-noc-border/80 px-2.5 py-2"
+                className="rounded-lg bg-noc-elevated px-2.5 py-2"
               >
                 <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 truncate">
                   {m.label}
@@ -381,7 +381,7 @@ export const DeviceCard: React.FC<Props> = ({
 };
 
 export const DeviceCardSkeleton: React.FC = () => (
-  <div className="rounded-xl border border-noc-border bg-noc-surface p-4 animate-pulse space-y-3.5">
+  <div className="rounded-xl bg-noc-surface p-4 animate-pulse space-y-3.5">
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3">
         <div className="h-10 w-10 rounded-lg bg-slate-800" />
@@ -398,10 +398,10 @@ export const DeviceCardSkeleton: React.FC = () => (
       <div className="h-5 w-28 rounded bg-slate-800" />
     </div>
     <div className="grid grid-cols-2 gap-2">
-      <div className="h-14 rounded-lg bg-noc-inset border border-noc-border/60" />
-      <div className="h-14 rounded-lg bg-noc-inset border border-noc-border/60" />
-      <div className="h-14 rounded-lg bg-noc-inset border border-noc-border/60" />
-      <div className="h-14 rounded-lg bg-noc-inset border border-noc-border/60" />
+      <div className="h-14 rounded-lg bg-noc-elevated" />
+      <div className="h-14 rounded-lg bg-noc-elevated" />
+      <div className="h-14 rounded-lg bg-noc-elevated" />
+      <div className="h-14 rounded-lg bg-noc-elevated" />
     </div>
     <div className="pt-2.5 border-t border-noc-border flex justify-between">
       <div className="h-3 w-36 rounded bg-slate-800" />

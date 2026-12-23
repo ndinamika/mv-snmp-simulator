@@ -149,7 +149,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
   return (
     <div className="space-y-4">
       {/* Control & Filter Toolbar */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
+      <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-100">
             <Activity className="w-4 h-4 text-sky-400" />
@@ -288,7 +288,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
 
       {/* Optional Raw Log File Drawer */}
       {showLogFile && (
-        <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-2.5">
+        <div className="rounded-xl bg-noc-surface p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -392,9 +392,9 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
       )}
 
       {/* Expandable Polling Table */}
-      <div className="overflow-x-auto rounded-xl border border-noc-border bg-noc-surface">
+      <div className="overflow-x-auto rounded-xl bg-noc-surface">
         <table className="w-full table-fixed text-left text-xs">
-          <thead className="border-b border-noc-border bg-noc-inset text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+          <thead className="border-b border-noc-border bg-noc-elevated/70 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
               <th className="w-7 px-2 py-2.5" aria-label="Expand row" />
               <th className="w-[9%] px-2 py-2.5">Time</th>

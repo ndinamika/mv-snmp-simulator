@@ -39,9 +39,9 @@ export const DeviceTable: React.FC<Props> = ({
   };
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-noc-border bg-noc-surface">
+    <div className="overflow-x-auto rounded-xl bg-noc-surface">
       <table className="w-full text-left text-xs">
-        <thead className="border-b border-noc-border bg-noc-inset text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <thead className="border-b border-noc-border bg-noc-elevated/70 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
           <tr>
             <th className="px-3 py-2.5">Device</th>
             <th className="px-2.5 py-2.5">Endpoint</th>
@@ -129,12 +129,12 @@ export const DeviceTable: React.FC<Props> = ({
                           ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
                           : sem.tone === "healthy" && sem.hasStatusDot
                           ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                          : "border-noc-border bg-noc-inset text-slate-200";
+                          : "bg-noc-elevated text-slate-200";
                       return (
                         <span
                           key={k}
                           title={`${m.label}: ${m.display}`}
-                          className={`inline-flex items-center justify-between gap-1 rounded border px-1.5 py-0.5 text-[10px] font-mono tabular-nums min-w-0 ${cls}`}
+                          className={`inline-flex items-center justify-between gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums min-w-0 ${cls}`}
                         >
                           <span className="font-sans text-slate-400 truncate">{m.label}</span>
                           <span className="shrink-0 font-semibold">{m.display}</span>

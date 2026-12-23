@@ -324,7 +324,7 @@ export const TrapStudio: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* Top Row: Trap Destinations & Built-In Receiver Status */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
+      <div className="rounded-xl bg-noc-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -366,7 +366,7 @@ export const TrapStudio: React.FC<Props> = ({
         {showDestForm && (
           <form
             onSubmit={handleSaveDest}
-            className="rounded-xl border border-sky-500/40 bg-noc-inset p-3.5 space-y-3 text-xs"
+            className="rounded-xl bg-noc-elevated p-3.5 space-y-3 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-sky-300">
@@ -500,21 +500,32 @@ export const TrapStudio: React.FC<Props> = ({
                   <label className="text-[11px] text-slate-400">Auth Key</label>
                   <div className="mt-1 flex items-center gap-1">
                     <input
-                      type={revealAuthKey ? "text" : "password"}
+                      type={revealAuthKey && destDraft.v3_auth_key !== "********" ? "text" : "password"}
                       disabled={destDraft.v3_auth_protocol === "NONE"}
                       required={destDraft.v3_auth_protocol !== "NONE"}
                       value={destDraft.v3_auth_key}
-                      onChange={(e) => setDestDraft({ ...destDraft, v3_auth_key: e.target.value })}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        if (nextVal === "********") setRevealAuthKey(false);
+                        setDestDraft({ ...destDraft, v3_auth_key: nextVal });
+                      }}
                       placeholder="Auth Passphrase"
-                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
+                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
                     />
                     <button
                       type="button"
-                      disabled={destDraft.v3_auth_protocol === "NONE"}
+                      disabled={destDraft.v3_auth_protocol === "NONE" || destDraft.v3_auth_key === "********"}
                       onClick={() => setRevealAuthKey((v) => !v)}
-                      className="rounded-lg border border-noc-borderStrong bg-noc-surface p-1.5 text-slate-400 hover:text-white"
+                      title={
+                        destDraft.v3_auth_key === "********"
+                          ? "Stored secret is masked — type a new value to reveal"
+                          : revealAuthKey
+                          ? "Hide auth key"
+                          : "Show auth key"
+                      }
+                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed"
                     >
-                      {revealAuthKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      {revealAuthKey && destDraft.v3_auth_key !== "********" ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                 </div>
@@ -548,7 +559,7 @@ export const TrapStudio: React.FC<Props> = ({
                   <label className="text-[11px] text-slate-400">Priv Key</label>
                   <div className="mt-1 flex items-center gap-1">
                     <input
-                      type={revealPrivKey ? "text" : "password"}
+                      type={revealPrivKey && destDraft.v3_priv_key !== "********" ? "text" : "password"}
                       disabled={
                         destDraft.v3_auth_protocol === "NONE" ||
                         destDraft.v3_priv_protocol === "NONE"
@@ -558,20 +569,32 @@ export const TrapStudio: React.FC<Props> = ({
                         destDraft.v3_priv_protocol !== "NONE"
                       }
                       value={destDraft.v3_priv_key}
-                      onChange={(e) => setDestDraft({ ...destDraft, v3_priv_key: e.target.value })}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        if (nextVal === "********") setRevealPrivKey(false);
+                        setDestDraft({ ...destDraft, v3_priv_key: nextVal });
+                      }}
                       placeholder="Priv Passphrase"
-                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
+                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
                     />
                     <button
                       type="button"
                       disabled={
                         destDraft.v3_auth_protocol === "NONE" ||
-                        destDraft.v3_priv_protocol === "NONE"
+                        destDraft.v3_priv_protocol === "NONE" ||
+                        destDraft.v3_priv_key === "********"
                       }
                       onClick={() => setRevealPrivKey((v) => !v)}
-                      className="rounded-lg border border-noc-borderStrong bg-noc-surface p-1.5 text-slate-400 hover:text-white"
+                      title={
+                        destDraft.v3_priv_key === "********"
+                          ? "Stored secret is masked — type a new value to reveal"
+                          : revealPrivKey
+                          ? "Hide priv key"
+                          : "Show priv key"
+                      }
+                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed"
                     >
-                      {revealPrivKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      {revealPrivKey && destDraft.v3_priv_key !== "********" ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                 </div>
@@ -603,10 +626,10 @@ export const TrapStudio: React.FC<Props> = ({
           {destinations.map((d) => (
             <div
               key={d.id}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs transition ${
+              className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs transition ${
                 d.enabled
-                  ? "border-emerald-500/40 bg-emerald-950/15"
-                  : "border-noc-border bg-noc-inset opacity-75"
+                  ? "bg-emerald-950/20 ring-1 ring-emerald-500/35"
+                  : "bg-noc-elevated opacity-75"
               }`}
             >
               <div className="min-w-0">
@@ -674,7 +697,7 @@ export const TrapStudio: React.FC<Props> = ({
       {/* Split Pane: Composer (Left) + Live Trap Stream (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Trap Composer */}
-        <div className="xl:col-span-7 rounded-xl border border-noc-border bg-noc-surface p-4 space-y-4">
+        <div className="xl:col-span-7 rounded-xl bg-noc-surface p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-xs">
               <button
@@ -919,7 +942,7 @@ export const TrapStudio: React.FC<Props> = ({
         </div>
 
         {/* Live Outbound & Built-In Receiver Trap Stream */}
-        <div className="xl:col-span-5 rounded-xl border border-noc-border bg-noc-surface p-4 space-y-3">
+        <div className="xl:col-span-5 rounded-xl bg-noc-surface p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-100">Live Trap Stream</h3>
             <div className="flex items-center gap-1.5 text-xs">
@@ -1013,10 +1036,10 @@ export const TrapStudio: React.FC<Props> = ({
                 return (
                   <div
                     key={rowKey}
-                    className={`rounded-lg border text-xs transition ${
+                    className={`rounded-lg text-xs transition ${
                       t.status === "error"
-                        ? "border-rose-500/40 bg-rose-950/20"
-                        : "border-noc-border bg-noc-inset"
+                        ? "border border-rose-500/40 bg-rose-950/20"
+                        : "bg-noc-elevated"
                     }`}
                   >
                     <button
