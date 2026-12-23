@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { DeviceDetail, SnmpV2Config, SnmpV3User } from "../api/client";
-import { buildSnmpCommand, copyToClipboard } from "../utils/snmpCli";
+import { buildSnmpCommand, copyToClipboard, getSnmpCliCopyMeta } from "../utils/snmpCli";
 
 const HEX_ENGINE_ID_RE = /^[0-9a-fA-F]{10,64}$/;
 const MASKED_SENTINEL = "********";
@@ -412,14 +412,15 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          const cliMeta = getSnmpCliCopyMeta("WALK", "v3");
                           handleCopy(
                             `v3cli:${idx}`,
                             buildSnmpCommand(device, "WALK", "1.3.6.1.2.1.1", "v3", u),
-                            `Copied SNMPv3 snmpwalk for ${u.username}`
-                          )
-                        }
-                        title="Copy snmpwalk -v3 command for this user"
+                            `${cliMeta.toast} for ${u.username}`
+                          );
+                        }}
+                        title={`${getSnmpCliCopyMeta("WALK", "v3").tooltip} for ${u.username || "this user"}`}
                         className="inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-inset px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
                       >
                         {copiedKey === `v3cli:${idx}` ? (
@@ -427,7 +428,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                         ) : (
                           <Terminal className="w-3 h-3" />
                         )}
-                        Copy CLI
+                        {getSnmpCliCopyMeta("WALK", "v3").label}
                       </button>
                       <button
                         type="button"
@@ -593,22 +594,27 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {isDirty && (
-          <button
-            type="button"
-            onClick={handleDiscard}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
-          </button>
+          <>
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
+              Unsaved changes
+            </span>
+            <button
+              type="button"
+              onClick={handleDiscard}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
+            </button>
+          </>
         )}
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
+          disabled={saving || !isDirty}
+          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Save className="w-4 h-4" />
           {saving ? "Reloading SNMP Agent..." : "Save & Reload Agent"}

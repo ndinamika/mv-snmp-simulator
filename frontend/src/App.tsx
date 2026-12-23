@@ -71,6 +71,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  getSnmpCliCopyMeta,
   resolveDisplayHost,
 } from "./utils/snmpCli";
 
@@ -803,6 +804,23 @@ export default function App() {
       chaos: liveSummary.chaos ?? deviceDetail.chaos,
     };
   }, [deviceDetail, devices]);
+
+  // Periodically refresh open device OIDs while telemetry is live so Quick Controls / OID Browser reflect background jitter
+  useEffect(() => {
+    if (!authenticated || page !== "device" || !selectedDeviceId) return;
+    if (deviceTab !== "controls" && deviceTab !== "oids") return;
+    const id = window.setInterval(() => {
+      api
+        .listOids(selectedDeviceId)
+        .then((list) => {
+          if (selectedDeviceIdRef.current === selectedDeviceId) {
+            setDeviceOids(list);
+          }
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [authenticated, page, selectedDeviceId, deviceTab]);
 
   const [copiedDeviceKey, setCopiedDeviceKey] = useState<string | null>(null);
   const copyDeviceText = async (key: string, text: string, label: string) => {
@@ -1732,14 +1750,15 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const meta = getSnmpCliCopyMeta("WALK");
                       copyDeviceText(
                         "dev:cli",
                         buildSnmpWalkCommand(liveDeviceDetail),
-                        `Copied snmpwalk command for ${liveDeviceDetail.name}`
-                      )
-                    }
-                    title="Copy snmpwalk CLI test command"
+                        `${meta.toast} for ${liveDeviceDetail.name}`
+                      );
+                    }}
+                    title={getSnmpCliCopyMeta("WALK").tooltip}
                     className="inline-flex items-center gap-1.5 rounded-md border border-noc-border bg-noc-inset px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
                   >
                     {copiedDeviceKey === "dev:cli" ? (
@@ -1747,7 +1766,7 @@ export default function App() {
                     ) : (
                       <Terminal className="w-3 h-3" />
                     )}
-                    Copy snmpwalk
+                    {getSnmpCliCopyMeta("WALK").label}
                   </button>
                 </div>
 

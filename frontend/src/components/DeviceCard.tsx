@@ -22,6 +22,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  getSnmpCliCopyMeta,
   resolveDisplayHost,
 } from "../utils/snmpCli";
 
@@ -93,13 +94,14 @@ export const DeviceCard: React.FC<Props> = ({
   const handleCopy = async (e: React.MouseEvent, key: "endpoint" | "cli") => {
     e.stopPropagation();
     const text = key === "endpoint" ? endpoint : buildSnmpWalkCommand(device);
+    const cliMeta = getSnmpCliCopyMeta("WALK");
     const ok = await copyToClipboard(text);
     if (ok) {
       setCopiedKey(key);
       onNotify?.(
         key === "endpoint"
           ? `Copied endpoint ${endpoint}`
-          : `Copied snmpwalk command for ${device.name}`
+          : `${cliMeta.toast} for ${device.name}`
       );
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1600);
     }
@@ -280,7 +282,7 @@ export const DeviceCard: React.FC<Props> = ({
           <button
             type="button"
             onClick={(e) => handleCopy(e, "cli")}
-            title="Copy snmpwalk CLI test command"
+            title={getSnmpCliCopyMeta("WALK").tooltip}
             className="inline-flex shrink-0 items-center gap-1 rounded border border-noc-border bg-noc-inset px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:border-sky-500/40 hover:text-sky-300 transition"
           >
             {copiedKey === "cli" ? (
@@ -289,7 +291,7 @@ export const DeviceCard: React.FC<Props> = ({
               </>
             ) : (
               <>
-                <Terminal className="w-3 h-3" /> snmpwalk
+                <Terminal className="w-3 h-3" /> {getSnmpCliCopyMeta("WALK").label}
               </>
             )}
           </button>
