@@ -20,10 +20,12 @@ headline_metrics:
     label: Wi-Fi Clients
     oid: "1.3.6.1.4.1.14179.1.1.4.1.0"
     unit: ""
-  - key: ap1_status
-    label: AP-FL1-LOBBY
-    oid: "1.3.6.1.4.1.14179.2.2.1.1.6.1"
-    enum: { "1": "Associated", "2": "Disassociated", "3": "Downloading" }
+  - key: ap_health
+    label: AP Health
+    oid: "1.3.6.1.4.1.14179.2.2.1.1.6"
+    aggregate: count_match
+    match_value: "1"
+    unit: "Online"
 
 oids:
   # --- SNMPv2-MIB System ---
