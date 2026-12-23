@@ -270,6 +270,17 @@ function inferBaseSymbol(oid: string, name?: string): string {
   return "";
 }
 
+const NUMERIC_SNMP_TYPES = new Set([
+  "integer",
+  "integer32",
+  "gauge",
+  "gauge32",
+  "counter",
+  "counter32",
+  "counter64",
+  "unsigned32",
+]);
+
 /**
  * Returns a concise human-readable decoded hint for encoded SNMP protocol values,
  * or null when the raw value is already self-explanatory.
@@ -304,7 +315,11 @@ export function decodeOidValueHint(
     return null;
   }
 
-  // Numeric types (Integer32, Gauge32, Counter32, Counter64)
+  // 3. Only decode numeric SNMP types (avoid misinterpreting OctetString values like "1")
+  if (!NUMERIC_SNMP_TYPES.has(typeLower)) {
+    return null;
+  }
+
   const num = Number(rawStr);
   if (!Number.isFinite(num)) return null;
 

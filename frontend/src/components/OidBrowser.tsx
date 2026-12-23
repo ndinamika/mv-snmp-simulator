@@ -1082,7 +1082,7 @@ export const OidBrowser: React.FC<Props> = ({
                       name: matched?.name,
                       description: matched?.description,
                     });
-                    const resCliMeta = getSnmpCliCopyMeta("GET", pollVer, cleanResOid);
+                    const resCliMeta = getSnmpCliCopyMeta("GET", outputPollVer, cleanResOid);
 
                     return (
                       <div
@@ -1116,7 +1116,7 @@ export const OidBrowser: React.FC<Props> = ({
                               onClick={() =>
                                 handleCopy(
                                   `res:cli:${cleanResOid}:${i}`,
-                                  buildSnmpCommand(device, "GET", cleanResOid, pollVer),
+                                  buildSnmpCommand(device, "GET", cleanResOid, outputPollVer),
                                   resCliMeta.toast
                                 )
                               }
