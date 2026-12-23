@@ -115,9 +115,9 @@ export const OidBrowser: React.FC<Props> = ({
   const [outputOpen, setOutputOpen] = useState(false);
   const [paneDock, setPaneDock] = useState<PollPaneDock>(() => {
     try {
-      return localStorage.getItem(STORAGE_DOCK_KEY) === "bottom" ? "bottom" : "right";
+      return localStorage.getItem(STORAGE_DOCK_KEY) === "right" ? "right" : "bottom";
     } catch {
-      return "right";
+      return "bottom";
     }
   });
   const [paneWidth, setPaneWidth] = useState<number>(() =>
@@ -263,7 +263,7 @@ export const OidBrowser: React.FC<Props> = ({
     const initialW = paneWidth;
     const initialH = paneHeight;
     const containerWidth = splitContainerRef.current?.clientWidth ?? 1200;
-    const maxAllowedWidth = Math.max(300, Math.min(620, containerWidth - 420));
+    const maxAllowedWidth = Math.max(280, Math.min(620, containerWidth - 700));
 
     setResizing(true);
     const prevUserSelect = document.body.style.userSelect;
@@ -645,20 +645,20 @@ export const OidBrowser: React.FC<Props> = ({
       <div
         ref={splitContainerRef}
         className={`flex gap-0 ${
-          outputOpen && paneDock === "right" ? "flex-col lg:flex-row lg:items-stretch" : "flex-col"
+          outputOpen && paneDock === "right" ? "flex-col 2xl:flex-row 2xl:items-stretch" : "flex-col"
         }`}
       >
         {/* OID Table Pane */}
         <div
           className={`min-w-0 flex-1 overflow-auto rounded-xl bg-noc-surface ${
             outputOpen && paneDock === "right"
-              ? "lg:max-h-[calc(100vh-19rem)] min-h-[360px]"
+              ? "2xl:max-h-[calc(100vh-19rem)] max-h-[420px] min-h-[240px] 2xl:min-h-[360px]"
               : outputOpen && paneDock === "bottom"
               ? "max-h-[420px] min-h-[240px]"
               : "max-h-[calc(100vh-19rem)] min-h-[360px]"
           }`}
         >
-          <table className="w-full min-w-[680px] table-fixed text-left text-xs">
+          <table className="w-full min-w-[740px] table-fixed text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-noc-border bg-noc-elevated/95 backdrop-blur text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
               <tr>
                 <th className="w-[23%] px-2.5 py-2">OID</th>
@@ -915,21 +915,38 @@ export const OidBrowser: React.FC<Props> = ({
         {outputOpen && (
           <>
             {paneDock === "right" ? (
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="Resize poll output pane"
-                onPointerDown={startResize}
-                className="hidden lg:flex w-2.5 shrink-0 cursor-col-resize items-center justify-center group/sep select-none"
-              >
+              <>
                 <div
-                  className={`h-12 w-1 rounded-full transition-colors ${
-                    resizing
-                      ? "bg-sky-400"
-                      : "bg-noc-border group-hover/sep:bg-sky-400/80"
-                  }`}
-                />
-              </div>
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize poll output pane"
+                  onPointerDown={startResize}
+                  className="hidden 2xl:flex w-2.5 shrink-0 cursor-col-resize items-center justify-center group/sep select-none"
+                >
+                  <div
+                    className={`h-12 w-1 rounded-full transition-colors ${
+                      resizing
+                        ? "bg-sky-400"
+                        : "bg-noc-border group-hover/sep:bg-sky-400/80"
+                    }`}
+                  />
+                </div>
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize poll output drawer"
+                  onPointerDown={startResize}
+                  className="2xl:hidden h-2.5 shrink-0 cursor-row-resize flex items-center justify-center group/sep select-none"
+                >
+                  <div
+                    className={`w-14 h-1 rounded-full transition-colors ${
+                      resizing
+                        ? "bg-sky-400"
+                        : "bg-noc-border group-hover/sep:bg-sky-400/80"
+                    }`}
+                  />
+                </div>
+              </>
             ) : (
               <div
                 role="separator"
@@ -957,7 +974,7 @@ export const OidBrowser: React.FC<Props> = ({
               }
               className={`flex flex-col rounded-xl border border-noc-border bg-noc-code overflow-hidden ${
                 paneDock === "right"
-                  ? "w-full lg:w-[var(--poll-pane-w)] shrink-0 min-h-[220px] lg:max-h-[calc(100vh-19rem)] mt-2.5 lg:mt-0"
+                  ? "w-full 2xl:w-[var(--poll-pane-w)] shrink-0 h-[240px] 2xl:h-auto 2xl:min-h-[220px] 2xl:max-h-[calc(100vh-19rem)]"
                   : "w-full shrink-0"
               }`}
             >
@@ -1019,7 +1036,7 @@ export const OidBrowser: React.FC<Props> = ({
                         ? "Dock output as bottom terminal drawer"
                         : "Dock output as right-hand split pane"
                     }
-                    className="hidden lg:inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-surface px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
+                    className="hidden 2xl:inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-surface px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
                   >
                     {paneDock === "right" ? (
                       <>

@@ -1217,9 +1217,23 @@ class SimulatorManager:
             data = await self._hub_proxy(
                 device_id, "POST", f"/api/devices/{device_id}/oids/{oid}/unpin"
             )
-            return OidEntryModel(**data)
+            entry_model = OidEntryModel(**data)
+            try:
+                summary = DeviceSummary(
+                    **(await self._hub_proxy(device_id, "GET", f"/api/devices/{device_id}"))
+                )
+                self._publish_event("device_updated", summary.model_dump())
+            except Exception:
+                pass
+            return entry_model
         dev = self._require_local(device_id)
         entry = dev.store.unpin(oid)
+        if entry.generator is None:
+            restored = dev.store.restore_oid_baseline(oid)
+            if restored is not None:
+                entry = restored
+        await self.evaluate_thresholds(device_id, target_oids={entry.oid_str})
+        self._publish_event("device_updated", dev.to_summary().model_dump())
         return OidEntryModel(
             oid=entry.oid_str,
             name=entry.name,
@@ -1331,6 +1345,23 @@ class SimulatorManager:
         for action in sc.actions:
             dev.store.restore_oid_baseline(action.oid)
         dev.active_scenarios.discard(sc.id)
+        # Prevent duplicate recovery trap when a threshold rule maps to the same recovery template
+        if sc.recovery_trap_template_id:
+            for rule in dev.thresholds.values():
+                if (
+                    rule.enabled
+                    and rule.breached
+                    and rule.recovery_trap_template_id == sc.recovery_trap_template_id
+                ):
+                    entry = dev.store.get_entry(rule.oid)
+                    if entry is not None:
+                        try:
+                            val = float(dev.store.get_live_value(entry))
+                            if not _compare_threshold(val, rule.operator, rule.threshold):
+                                rule.breached = False
+                                rule.last_value = val
+                        except (TypeError, ValueError):
+                            pass
         return await self.evaluate_thresholds(dev.id)
 
     async def _run_auto_recover(

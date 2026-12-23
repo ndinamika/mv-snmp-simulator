@@ -170,7 +170,9 @@ export const DeviceHeader: React.FC<Props> = ({
                       : "border-transparent bg-transparent hover:border-noc-borderStrong hover:bg-noc-surface/80"
                   }`}
                 >
-                  <span className="truncate">{device.name}</span>
+                  <span className="truncate" title={device.name}>
+                    {device.name}
+                  </span>
                   <ChevronDown
                     className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:text-slate-200 ${
                       switcherOpen ? "rotate-180 text-slate-200" : ""
@@ -179,7 +181,10 @@ export const DeviceHeader: React.FC<Props> = ({
                 </button>
               </h1>
             ) : (
-              <h1 className="text-xl font-bold tracking-tight text-white truncate">
+              <h1
+                className="text-xl font-bold tracking-tight text-white truncate"
+                title={device.name}
+              >
                 {device.name}
               </h1>
             )}
@@ -223,7 +228,9 @@ export const DeviceHeader: React.FC<Props> = ({
                             title={d.running ? "Online" : "Stopped"}
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold truncate">{d.name}</div>
+                            <div className="font-semibold truncate" title={d.name}>
+                              {d.name}
+                            </div>
                             <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
                               <span className="font-mono">:{d.port}</span>
                               <span>·</span>

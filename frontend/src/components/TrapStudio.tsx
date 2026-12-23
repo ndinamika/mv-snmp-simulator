@@ -633,7 +633,9 @@ export const TrapStudio: React.FC<Props> = ({
               }`}
             >
               <div className="min-w-0">
-                <div className="font-semibold text-slate-100 truncate">{d.name}</div>
+                <div className="font-semibold text-slate-100 truncate" title={d.name}>
+                  {d.name}
+                </div>
                 <div className="font-mono text-[11px] text-slate-400 truncate">
                   {d.host}:{d.port} · {d.version.toUpperCase()} {d.pdu_type.toUpperCase()}
                   {d.version === "v3"
@@ -1023,6 +1025,16 @@ export const TrapStudio: React.FC<Props> = ({
               ))}
             </div>
           </div>
+
+          {receiverStatus?.running &&
+            inboundCount === 0 &&
+            destinations.some((d) => d.port === receiverStatus.port && !d.enabled) &&
+            !activeDestinations.some((d) => d.port === receiverStatus.port) && (
+              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
+                Built-In Test Receiver (UDP :{receiverStatus.port}) is disabled in Targets above —
+                enable it to see inbound self-test traps in &quot;In&quot;.
+              </div>
+            )}
 
           <div className="max-h-[540px] overflow-y-auto space-y-2 pr-0.5">
             {visibleLogs.length === 0 ? (

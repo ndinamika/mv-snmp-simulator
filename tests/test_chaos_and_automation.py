@@ -333,3 +333,105 @@ async def test_scenario_recovery_fires_threshold_recovery_trap(tmp_path):
                 t["direction"] == "outbound" and t["trap_oid"] == "1.3.6.1.4.1.2620.1.2000.6.1"
                 for t in traps
             )
+
+
+@pytest.mark.asyncio
+async def test_wlc_ap_disconnect_no_duplicate_recovery_trap_and_unpin_sync(tmp_path):
+    """Regression: WLC ap_disconnect sends exactly 1 trap on inject & 1 on recovery; unpin emits device_updated."""
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    p_wlc = _free_udp_port()
+    rx_port = _free_udp_port()
+
+    (cfg_dir / "devices.yaml").write_text(
+        f"""
+devices:
+  - id: wlc-01
+    name: Cisco 9800 WLC 01
+    profile: cisco_wlc
+    bind_ip: "127.0.0.1"
+    display_ip: "127.0.0.1"
+    port: {p_wlc}
+    auto_start: true
+""",
+        encoding="utf-8",
+    )
+    (cfg_dir / "trap_destinations.yaml").write_text(
+        f"""
+destinations:
+  - id: local-rx
+    name: Local Test RX
+    host: "127.0.0.1"
+    port: {rx_port}
+    enabled: true
+    version: v2c
+    community: public
+""",
+        encoding="utf-8",
+    )
+
+    app = create_app(
+        config_dir=cfg_dir,
+        enable_trap_receiver=True,
+        trap_receiver_port=rx_port,
+    )
+
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # 1. Trigger ap_disconnect -> exactly 1 ap_disassociated trap (threshold suppressed)
+            trig = await client.post(
+                "/api/devices/wlc-01/scenarios/ap_disconnect/trigger",
+                json={"emit_trap": True},
+            )
+            assert trig.status_code == 200
+            trig_traps = trig.json()["traps_sent"]
+            assert len(trig_traps) == 1
+            assert trig_traps[0]["trap_oid"] == "1.3.6.1.4.1.9.9.513.0.1"
+
+            # 2. Recover ap_disconnect -> exactly 1 ap_associated trap (no duplicate from wlc_low_aps)
+            rec = await client.post(
+                "/api/devices/wlc-01/scenarios/ap_disconnect/recover",
+                json={"emit_trap": True},
+            )
+            assert rec.status_code == 200
+            rec_traps = rec.json()["traps_sent"]
+            assert len(rec_traps) == 1
+            assert rec_traps[0]["trap_oid"] == "1.3.6.1.4.1.9.9.513.0.2"
+
+            # Threshold breach must still be cleared
+            rules = (await client.get("/api/devices/wlc-01/thresholds")).json()
+            wlc_rule = next(r for r in rules if r["id"] == "wlc_low_aps")
+            assert wlc_rule["breached"] is False
+
+            # 3. Override Joined APs (static OID) 5 -> 6, then unpin -> restores 5 and emits device_updated
+            mgr = app.state.manager
+            ws_q = mgr.subscribe_ws()
+            try:
+                upd = await client.post(
+                    "/api/devices/wlc-01/controls/active_ap_count",
+                    json={"value": 6, "pin": True},
+                )
+                assert upd.status_code == 200
+                assert upd.json()["metrics"]["active_aps"]["display"] == "6"
+
+                # Drain queued WS events before unpin
+                while not ws_q.empty():
+                    ws_q.get_nowait()
+
+                unpin = await client.post(
+                    "/api/devices/wlc-01/oids/1.3.6.1.4.1.14179.1.1.1.1.0/unpin"
+                )
+                assert unpin.status_code == 200
+                assert unpin.json()["pinned"] is False
+                assert unpin.json()["value"] == 5
+
+                emitted = []
+                while not ws_q.empty():
+                    emitted.append(ws_q.get_nowait())
+                dev_updates = [e for e in emitted if e["type"] == "device_updated"]
+                assert len(dev_updates) >= 1
+                assert dev_updates[-1]["data"]["metrics"]["active_aps"]["display"] == "5"
+            finally:
+                mgr.unsubscribe_ws(ws_q)

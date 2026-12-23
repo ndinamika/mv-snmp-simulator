@@ -75,7 +75,7 @@ export const DeviceTable: React.FC<Props> = ({
                 } ${hasFault ? "bg-amber-950/10" : ""}`}
               >
                 <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-2.5 min-w-[175px] max-w-[220px]">
+                  <div className="flex items-center gap-2.5 min-w-[190px] max-w-[260px]">
                     <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-noc-border bg-noc-inset text-slate-300">
                       <DeviceIcon role={d.device_type} className="w-4 h-4" />
                       <span
