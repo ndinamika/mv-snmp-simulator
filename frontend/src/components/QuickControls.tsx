@@ -23,6 +23,8 @@ export const QuickControls: React.FC<Props> = ({
   const [appliedId, setAppliedId] = useState<string | null>(null);
   const [copiedOid, setCopiedOid] = useState<string | null>(null);
   const appliedTimerRef = useRef<number | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const suppressBlurRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     return () => {
@@ -103,15 +105,18 @@ export const QuickControls: React.FC<Props> = ({
   };
 
   const commit = async (c: ControlDefinition, val: unknown) => {
+    if (inFlightRef.current.has(c.id)) return;
+    inFlightRef.current.add(c.id);
     setBusyId(c.id);
     setDrafts((prev) => ({ ...prev, [c.id]: val }));
     try {
       await onUpdateControl(c.id, val, emitTrapOnToggle);
       flashApplied(c.id);
     } finally {
+      inFlightRef.current.delete(c.id);
       clearDraft(c.id);
       clearTextDraft(c.id);
-      setBusyId(null);
+      setBusyId((cur) => (cur === c.id ? null : cur));
     }
   };
 
@@ -339,11 +344,21 @@ export const QuickControls: React.FC<Props> = ({
                                 }));
                               }
                             }}
-                            onBlur={(e) => commitNumericInput(c, e.target.value, numericVal)}
+                            onFocus={() => {
+                              suppressBlurRef.current.delete(c.id);
+                            }}
+                            onBlur={(e) => {
+                              if (suppressBlurRef.current.delete(c.id) || inFlightRef.current.has(c.id)) {
+                                return;
+                              }
+                              commitNumericInput(c, e.target.value, numericVal);
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
-                                commitNumericInput(c, (e.target as HTMLInputElement).value, numericVal);
+                                suppressBlurRef.current.add(c.id);
+                                commitNumericInput(c, e.currentTarget.value, numericVal);
+                                e.currentTarget.blur();
                               } else if (e.key === "Escape") {
                                 e.preventDefault();
                                 clearTextDraft(c.id);
@@ -531,11 +546,21 @@ export const QuickControls: React.FC<Props> = ({
                           onChange={(e) =>
                             setTextDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))
                           }
-                          onBlur={(e) => commitNumericInput(c, e.target.value, numericVal)}
+                          onFocus={() => {
+                            suppressBlurRef.current.delete(c.id);
+                          }}
+                          onBlur={(e) => {
+                            if (suppressBlurRef.current.delete(c.id) || inFlightRef.current.has(c.id)) {
+                              return;
+                            }
+                            commitNumericInput(c, e.target.value, numericVal);
+                          }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
-                              commitNumericInput(c, (e.target as HTMLInputElement).value, numericVal);
+                              suppressBlurRef.current.add(c.id);
+                              commitNumericInput(c, e.currentTarget.value, numericVal);
+                              e.currentTarget.blur();
                             } else if (e.key === "Escape") {
                               e.preventDefault();
                               clearTextDraft(c.id);
@@ -583,7 +608,13 @@ export const QuickControls: React.FC<Props> = ({
                       onChange={(e) =>
                         setTextDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))
                       }
+                      onFocus={() => {
+                        suppressBlurRef.current.delete(c.id);
+                      }}
                       onBlur={(e) => {
+                        if (suppressBlurRef.current.delete(c.id) || inFlightRef.current.has(c.id)) {
+                          return;
+                        }
                         const nextText = e.target.value;
                         if (nextText !== String(device.control_values[c.id] ?? "")) {
                           commit(c, nextText);
@@ -594,7 +625,9 @@ export const QuickControls: React.FC<Props> = ({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          commit(c, (e.target as HTMLInputElement).value);
+                          suppressBlurRef.current.add(c.id);
+                          commit(c, e.currentTarget.value);
+                          e.currentTarget.blur();
                         } else if (e.key === "Escape") {
                           clearTextDraft(c.id);
                           clearDraft(c.id);
