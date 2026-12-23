@@ -319,10 +319,10 @@ export const ProfileEditor: React.FC<Props> = ({
               key={p.id}
               type="button"
               onClick={() => handleSelectProfile(p.id)}
-              className={`w-full text-left rounded-xl border p-3 transition ${
+              className={`w-full text-left rounded-xl p-3 transition ${
                 active
-                  ? "border-sky-500/60 bg-sky-950/25"
-                  : "border-noc-border bg-noc-surface hover:border-noc-borderStrong"
+                  ? "border border-sky-500/60 bg-sky-950/25"
+                  : "border border-transparent bg-noc-surface hover:bg-noc-elevated"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -349,7 +349,7 @@ export const ProfileEditor: React.FC<Props> = ({
       </div>
 
       {/* Right: YAML Editor Workspace */}
-      <div className="lg:col-span-9 rounded-xl border border-noc-border bg-noc-surface p-4 flex flex-col space-y-3">
+      <div className="lg:col-span-9 rounded-xl bg-noc-surface p-4 flex flex-col space-y-3">
         {/* Editor Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

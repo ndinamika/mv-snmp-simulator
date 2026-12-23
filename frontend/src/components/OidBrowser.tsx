@@ -182,10 +182,10 @@ export const OidBrowser: React.FC<Props> = ({
       {/* Built-in Real UDP SNMP GET / WALK Tester */}
       <div
         ref={testerRef}
-        className={`rounded-xl border bg-[#0e1726] p-4 space-y-3 transition-colors duration-300 ${
+        className={`rounded-xl bg-noc-surface p-4 space-y-3 transition-shadow duration-300 ${
           highlightTester
-            ? "border-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
-            : "border-sky-500/30"
+            ? "ring-1 ring-sky-400 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
+            : ""
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -281,7 +281,7 @@ export const OidBrowser: React.FC<Props> = ({
         </div>
 
         {pollRes && (
-          <div className="rounded-lg border border-noc-border bg-noc-code p-3 text-xs font-mono">
+          <div className="rounded-lg bg-noc-code p-3 text-xs font-mono">
             <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400 mb-2">
               <span>
                 Target: <strong className="text-slate-200">{pollRes.target}</strong> (
@@ -319,7 +319,7 @@ export const OidBrowser: React.FC<Props> = ({
       </div>
 
       {/* Search + MIB Chips + State Toggles + Add Custom OID */}
-      <div className="rounded-xl border border-noc-border bg-noc-surface p-3.5 space-y-3">
+      <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -489,9 +489,9 @@ export const OidBrowser: React.FC<Props> = ({
       )}
 
       {/* OID Table */}
-      <div className="overflow-x-auto rounded-xl border border-noc-border bg-noc-surface">
+      <div className="overflow-x-auto rounded-xl bg-noc-surface">
         <table className="w-full table-fixed text-left text-xs">
-          <thead className="border-b border-noc-border bg-noc-inset text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+          <thead className="border-b border-noc-border bg-noc-elevated/70 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
               <th className="w-[24%] px-2.5 py-2.5">OID</th>
               <th className="w-[22%] px-2.5 py-2.5">Symbol / MIB</th>
