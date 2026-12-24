@@ -826,7 +826,7 @@ export const TrapStudio: React.FC<Props> = ({
                 aria-label="Source device"
                 value={selectedDeviceId}
                 onChange={(e) => setSelectedDeviceId(e.target.value)}
-                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100 max-w-[200px]"
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100 min-w-[220px] max-w-[320px]"
               >
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -1193,11 +1193,23 @@ export const TrapStudio: React.FC<Props> = ({
 
           {receiverStatus?.running &&
             inboundCount === 0 &&
-            destinations.some((d) => d.port === receiverStatus.port && !d.enabled) &&
             !activeDestinations.some((d) => d.port === receiverStatus.port) && (
-              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
-                Built-In Test Receiver (UDP :{receiverStatus.port}) is disabled in Targets above —
-                enable it to see inbound self-test traps in &quot;In&quot;.
+              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 leading-relaxed">
+                {destinations.some((d) => d.port === receiverStatus.port && !d.enabled) ? (
+                  <>
+                    Built-In Test Receiver (UDP :{receiverStatus.port}) is disabled in Targets
+                    above — enable it to see inbound self-test traps in &quot;In&quot;.
+                  </>
+                ) : (
+                  <>
+                    No target points at the built-in receiver (UDP :{receiverStatus.port}) — add a
+                    destination on{" "}
+                    <code className="font-mono text-sky-100">
+                      127.0.0.1:{receiverStatus.port}
+                    </code>{" "}
+                    to see inbound self-test traps in &quot;In&quot;.
+                  </>
+                )}
               </div>
             )}
 
@@ -1210,12 +1222,18 @@ export const TrapStudio: React.FC<Props> = ({
               visibleLogs.map((t) => {
                 const rowKey = `${t.id}:${t.timestamp}:${t.direction}`;
                 const expanded = Boolean(expandedLogs[rowKey]);
+                const destHostPort = (t.destination || "").split(" ")[0] || t.destination;
+                const endpointLabel =
+                  t.direction === "outbound" ? destHostPort : t.source || destHostPort;
+                const unconfirmedUdp = t.status === "sent" && Boolean(t.delivery_note);
                 return (
                   <div
                     key={rowKey}
                     className={`rounded-lg text-xs transition ${
                       t.status === "error"
                         ? "border border-rose-500/40 bg-rose-950/20"
+                        : unconfirmedUdp
+                        ? "border border-amber-500/30 bg-noc-elevated"
                         : "bg-noc-elevated"
                     }`}
                   >
@@ -1247,22 +1265,48 @@ export const TrapStudio: React.FC<Props> = ({
                           </span>
                         </div>
                         <span className="shrink-0 font-mono text-[10px] text-slate-400 tabular-nums">
-                          {new Date(t.timestamp).toLocaleTimeString()}
+                          {new Date(t.timestamp).toLocaleTimeString([], { hour12: false })}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-1.5 pl-5 text-[11px]">
-                        <span className="font-mono text-slate-300 truncate">.{t.trap_oid}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-slate-300 truncate">.{t.trap_oid}</span>
+                          {endpointLabel && (
+                            <span
+                              className="shrink-0 rounded bg-noc-code border border-noc-border px-1.5 py-px font-mono text-[10px] text-sky-300"
+                              title={
+                                t.direction === "outbound"
+                                  ? `Destination: ${t.destination}`
+                                  : `Source: ${t.source}`
+                              }
+                            >
+                              {t.direction === "outbound" ? "→ " : "← "}
+                              {endpointLabel}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono text-slate-300 uppercase">
                             {t.version} {t.pdu_type}
                           </span>
                           <span
+                            title={
+                              unconfirmedUdp
+                                ? "UDP trap was transmitted, but no listener is confirmed on this destination port."
+                                : undefined
+                            }
                             className={`text-[10px] font-semibold ${
-                              t.status === "error" ? "text-rose-400" : "text-emerald-400"
+                              t.status === "error"
+                                ? "text-rose-400"
+                                : unconfirmedUdp
+                                ? "text-amber-300"
+                                : "text-emerald-400"
                             }`}
                           >
-                            {t.status.toUpperCase()}
+                            {unconfirmedUdp
+                              ? `SENT — ${t.delivery_note!.toUpperCase()}`
+                              : t.status.toUpperCase()}
                           </span>
                         </div>
                       </div>
@@ -1283,6 +1327,12 @@ export const TrapStudio: React.FC<Props> = ({
                             </span>
                           )}
                         </div>
+                        {unconfirmedUdp && (
+                          <div className="rounded border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-amber-200">
+                            UDP traps are unconfirmed fire-and-forget packets. Status:{" "}
+                            <strong>sent — {t.delivery_note}</strong>.
+                          </div>
+                        )}
                         {t.engine_id && (
                           <div className="font-mono text-[10px] text-slate-500">
                             EngineID: {t.engine_id}

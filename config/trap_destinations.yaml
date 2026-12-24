@@ -24,7 +24,7 @@ destinations:
     v3_priv_key: "PrivPass123!"
 
   - id: external-nms-example
-    name: External NMS Trap Receiver (Port 162)
+    name: External NMS Trap Receiver (:162)
     host: "127.0.0.1"
     port: 162
     enabled: false

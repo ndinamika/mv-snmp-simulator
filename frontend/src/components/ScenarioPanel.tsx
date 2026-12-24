@@ -99,11 +99,18 @@ export const ScenarioPanel: React.FC<Props> = ({
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
 
-  // Local draft state for network chaos inputs
+  // Local draft state for network chaos inputs (collapsed when inactive to keep fault triggers above the fold)
   const [latencyMs, setLatencyMs] = useState<number>(chaos?.latency_ms ?? 0);
   const [jitterMs, setJitterMs] = useState<number>(chaos?.jitter_ms ?? 0);
   const [lossPct, setLossPct] = useState<number>(chaos?.packet_loss_pct ?? 0);
   const [chaosBusy, setChaosBusy] = useState(false);
+  const [chaosExpanded, setChaosExpanded] = useState<boolean>(
+    () =>
+      Boolean(chaos?.blackhole) ||
+      (chaos?.latency_ms ?? 0) > 0 ||
+      (chaos?.jitter_ms ?? 0) > 0 ||
+      (chaos?.packet_loss_pct ?? 0) > 0
+  );
 
   // Add threshold rule form state
   const numericOids = useMemo(() => oids.filter((o) => NUMERIC_TYPES.has(o.type)), [oids]);
@@ -257,12 +264,13 @@ export const ScenarioPanel: React.FC<Props> = ({
     lossPct !== (chaos?.packet_loss_pct ?? 0);
 
   const canClearChaos = chaosActive || chaosDirty;
+  const showChaosControls = chaosExpanded || chaosActive || chaosDirty;
 
   return (
-    <div className="space-y-4">
-      {/* 1. Network Chaos & Timeout Simulation */}
+    <div className="space-y-3">
+      {/* 1. Network Chaos & Timeout Simulation (collapsible when normal) */}
       <div
-        className={`rounded-xl p-4 space-y-3 transition-all ${
+        className={`rounded-xl px-4 py-2.5 space-y-2.5 transition-all ${
           chaos?.blackhole
             ? "border border-amber-500/60 bg-amber-950/20"
             : chaosActive
@@ -271,10 +279,19 @@ export const ScenarioPanel: React.FC<Props> = ({
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-400" />
+          <button
+            type="button"
+            onClick={() => setChaosExpanded((v) => !v)}
+            className="flex items-center gap-2 text-left hover:opacity-90 transition"
+          >
+            {showChaosControls ? (
+              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+            ) : (
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+            <Zap className="w-4 h-4 text-amber-400 shrink-0" />
             <h3 className="text-sm font-semibold text-slate-100">
-              Network Chaos &amp; SNMP Timeout Simulation
+              Network Chaos &amp; Timeout Simulation
             </h3>
             {chaos?.blackhole ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
@@ -295,7 +312,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             >
               Session only
             </span>
-          </div>
+          </button>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-slate-400">
             <span>
@@ -304,31 +321,42 @@ export const ScenarioPanel: React.FC<Props> = ({
             <span>
               Dropped: <strong className="text-amber-300">{chaos?.dropped_packets ?? 0}</strong>
             </span>
-            <button
-              type="button"
-              disabled={chaosBusy || !canClearChaos}
-              onClick={() => {
-                setLatencyMs(0);
-                setJitterMs(0);
-                setLossPct(0);
-                if (chaosActive) {
-                  applyChaos({
-                    latency_ms: 0,
-                    jitter_ms: 0,
-                    packet_loss_pct: 0,
-                    blackhole: false,
-                    reset_counters: true,
-                  });
-                }
-              }}
-              className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Clear Impairments
-            </button>
+            {canClearChaos ? (
+              <button
+                type="button"
+                disabled={chaosBusy}
+                onClick={() => {
+                  setLatencyMs(0);
+                  setJitterMs(0);
+                  setLossPct(0);
+                  if (chaosActive) {
+                    applyChaos({
+                      latency_ms: 0,
+                      jitter_ms: 0,
+                      packet_loss_pct: 0,
+                      blackhole: false,
+                      reset_counters: true,
+                    });
+                  }
+                }}
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Clear Impairments
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setChaosExpanded((v) => !v)}
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1 font-sans text-xs text-slate-300 hover:bg-noc-elevated hover:text-white transition"
+              >
+                {showChaosControls ? "Hide" : "Configure"}
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        {showChaosControls && (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs pt-1">
           <div className="rounded-lg bg-noc-elevated p-2.5 space-y-1.5">
             <div className="flex items-center justify-between text-slate-400">
               <span>Response Latency</span>
@@ -429,6 +457,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* 2. Active Faults Summary Banner */}
@@ -459,10 +488,10 @@ export const ScenarioPanel: React.FC<Props> = ({
       )}
 
       {/* 3. Execution Options & Scenario Filter Toolbar */}
-      <div className="rounded-xl bg-noc-surface p-3.5 space-y-3">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div className="rounded-xl bg-noc-surface p-2.5 space-y-2">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
           {/* Left-hand Trigger Settings zone */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-noc-elevated px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg bg-noc-elevated px-2.5 py-1.5 text-xs">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               Trigger Settings
             </span>
@@ -625,7 +654,7 @@ export const ScenarioPanel: React.FC<Props> = ({
             return (
               <div
                 key={sc.id}
-                className={`flex flex-col rounded-xl p-4 transition-all ${
+                className={`flex flex-col rounded-xl p-3.5 transition-all ${
                   isRunning
                     ? "border border-amber-500/60 bg-amber-950/20 shadow-[0_0_24px_-12px_rgba(245,158,11,0.45)]"
                     : "bg-noc-surface"
@@ -633,8 +662,8 @@ export const ScenarioPanel: React.FC<Props> = ({
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase ${
                             SEV_BADGE[sc.severity] || SEV_BADGE.info
@@ -643,34 +672,78 @@ export const ScenarioPanel: React.FC<Props> = ({
                           {sc.severity}
                         </span>
                         <span className="text-xs text-slate-400">{sc.category}</span>
+                        {sc.flapping ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-medium text-amber-300 font-mono tabular-nums">
+                            <Repeat className="w-2.5 h-2.5 animate-spin" />
+                            Flap {sc.flap_interval_sec}s · #{sc.flap_count ?? 0}
+                          </span>
+                        ) : sc.active ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/35 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                            <AlertTriangle className="w-2.5 h-2.5" /> Active
+                          </span>
+                        ) : null}
+                        {remainingSec !== null && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 font-mono text-[10px] tabular-nums text-sky-300">
+                            <Clock className="w-2.5 h-2.5" /> {remainingSec}s left
+                          </span>
+                        )}
                       </div>
-                      <h4 className="mt-1.5 text-sm font-semibold text-slate-100">{sc.name}</h4>
+                      <h4 className="mt-1 text-sm font-semibold text-slate-100">{sc.name}</h4>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      {sc.flapping ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 font-mono tabular-nums">
-                          <Repeat className="w-3 h-3 animate-spin" />
-                          Flap {sc.flap_interval_sec}s · #{sc.flap_count ?? 0}
-                        </span>
-                      ) : sc.active ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/35 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                          <AlertTriangle className="w-3 h-3" /> Active
-                        </span>
-                      ) : null}
-
-                      {remainingSec !== null && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 font-mono text-[10px] tabular-nums text-sky-300">
-                          <Clock className="w-3 h-3" /> {remainingSec}s left
-                        </span>
+                    <div className="shrink-0">
+                      {isRunning ? (
+                        <button
+                          type="button"
+                          disabled={busyId === sc.id}
+                          onClick={() => run(sc.id, () => onRecover(sc.id, emitTrap))}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {sc.flapping ? "Stop & Recover" : "Recover"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === sc.id}
+                          onClick={() =>
+                            run(sc.id, () =>
+                              onTrigger(sc.id, {
+                                emit_trap: emitTrap,
+                                duration_sec: durationSec > 0 ? durationSec : null,
+                                flap_interval_sec: flapIntervalSec > 0 ? flapIntervalSec : null,
+                              })
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 transition disabled:opacity-50"
+                        >
+                          {flapIntervalSec > 0 ? (
+                            <>
+                              <Repeat className="w-3.5 h-3.5" /> Start Flap
+                            </>
+                          ) : (
+                            <>
+                              <Flame className="w-3.5 h-3.5" /> Inject Fault
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                   </div>
 
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">{sc.description}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{sc.description}</p>
+
+                  {sc.trap_template_id && (
+                    <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <Radio className="w-3 h-3 text-amber-400" />
+                      <span>
+                        {emitTrap ? "Will emit coupled trap" : "Coupled trap muted"}
+                      </span>
+                    </div>
+                  )}
 
                   {hasOids && (
-                    <div className="mt-3 rounded-lg bg-noc-elevated overflow-hidden">
+                    <div className="mt-2.5 rounded-lg bg-noc-elevated overflow-hidden">
                       <button
                         type="button"
                         onClick={() =>
@@ -806,60 +879,6 @@ export const ScenarioPanel: React.FC<Props> = ({
                       )}
                     </div>
                   )}
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2 pt-3 border-t border-noc-border">
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    {sc.trap_template_id ? (
-                      <>
-                        <Radio className="w-3 h-3 text-amber-400" />
-                        <span>
-                          {emitTrap ? "Will emit coupled trap" : "Coupled trap muted"}
-                        </span>
-                      </>
-                    ) : (
-                      <span>Polling state mutation only</span>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    {isRunning ? (
-                      <button
-                        type="button"
-                        disabled={busyId === sc.id}
-                        onClick={() => run(sc.id, () => onRecover(sc.id, emitTrap))}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {sc.flapping ? "Stop & Recover" : "Recover"}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busyId === sc.id}
-                        onClick={() =>
-                          run(sc.id, () =>
-                            onTrigger(sc.id, {
-                              emit_trap: emitTrap,
-                              duration_sec: durationSec > 0 ? durationSec : null,
-                              flap_interval_sec: flapIntervalSec > 0 ? flapIntervalSec : null,
-                            })
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 transition disabled:opacity-50"
-                      >
-                        {flapIntervalSec > 0 ? (
-                          <>
-                            <Repeat className="w-3.5 h-3.5" /> Start Flap
-                          </>
-                        ) : (
-                          <>
-                            <Flame className="w-3.5 h-3.5" /> Inject Fault
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
                 </div>
               </div>
             );

@@ -1418,6 +1418,11 @@ export default function App() {
                     style={{ width: `${onlinePct}%` }}
                   />
                 </div>
+                {isSinglePort161Mode && (
+                  <p className="mt-1.5 text-[11px] leading-snug text-sky-300/85">
+                    Port 161 single-active mode: 1 agent per IP at a time.
+                  </p>
+                )}
               </div>
 
               <div
@@ -2240,9 +2245,10 @@ export default function App() {
 
         {/* YAML PROFILES */}
         {page === "profiles" && (
-          <div className="noc-container">
-            <h2 className="text-xl font-bold text-white mb-4">YAML Device Profiles</h2>
+          <div className="noc-container scroll-mt-4">
+            <h2 className="text-xl font-bold text-white mb-3">YAML Device Profiles</h2>
             <ProfileEditor
+              devices={devices}
               onNotify={notify}
               onProfilesChanged={refreshProfiles}
               onRequestConfirm={requestConfirm}

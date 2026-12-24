@@ -2090,6 +2090,14 @@ class SimulatorManager:
         dev = self._require_local(device_id)
         return list(dev.traps.values())
 
+    def _targets_local_receiver(self, destination_label: str) -> bool:
+        host_port = (destination_label or "").split(" ", 1)[0].strip()
+        suffix = f":{self.trap_receiver_port}"
+        if not host_port.endswith(suffix):
+            return False
+        host = host_port[: -len(suffix)].strip("[]").lower()
+        return host in ("127.0.0.1", "localhost", "::1", "0.0.0.0")
+
     def _resolve_destinations(
         self,
         destination_ids: Optional[list[str]],
@@ -2119,6 +2127,14 @@ class SimulatorManager:
             )
             logs = [TrapLogEntry(**item) for item in raw]
             for entry in logs:
+                if (
+                    self.trap_receiver.running
+                    and entry.direction == "outbound"
+                    and entry.status == "sent"
+                    and entry.pdu_type != "inform"
+                    and self._targets_local_receiver(entry.destination)
+                ):
+                    entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
             return logs
@@ -2147,6 +2163,7 @@ class SimulatorManager:
             trap_name=tpl.name,
             severity=tpl.severity,
             uptime_ticks=dev.store.uptime_ticks,
+            known_receiver_port=self.trap_receiver_port if self.trap_receiver.running else None,
         )
         dev.trap_count += len(logs)
         for entry in logs:
@@ -2166,6 +2183,14 @@ class SimulatorManager:
             )
             logs = [TrapLogEntry(**item) for item in raw]
             for entry in logs:
+                if (
+                    self.trap_receiver.running
+                    and entry.direction == "outbound"
+                    and entry.status == "sent"
+                    and entry.pdu_type != "inform"
+                    and self._targets_local_receiver(entry.destination)
+                ):
+                    entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
             return logs
@@ -2188,6 +2213,7 @@ class SimulatorManager:
             trap_name=f"Custom ({req.trap_oid})",
             severity="info",
             uptime_ticks=dev.store.uptime_ticks,
+            known_receiver_port=self.trap_receiver_port if self.trap_receiver.running else None,
         )
         dev.trap_count += len(logs)
         for entry in logs:

@@ -190,13 +190,29 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
 
           <div className={`space-y-3 transition-opacity ${v2.enabled ? "" : "opacity-50"}`}>
             <div>
-              <label className="text-xs font-medium text-slate-400">Read-Only Community</label>
-              <div className="mt-1 flex items-center gap-1.5">
-                {(() => {
-                  const roMasked = v2.read_community === MASKED_SENTINEL;
-                  const roShown = Boolean(revealed["v2_ro"]) && !roMasked;
-                  return (
-                    <>
+              {(() => {
+                const roMasked = v2.read_community === MASKED_SENTINEL;
+                const roSet = Boolean(v2.read_community);
+                const roShown = Boolean(revealed["v2_ro"]) && !roMasked;
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-slate-400">
+                        Read-Only Community
+                      </label>
+                      <span
+                        className={`rounded px-1.5 py-px text-[10px] font-medium ${
+                          roMasked
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : roSet
+                            ? "bg-sky-500/15 text-sky-300"
+                            : "bg-amber-500/15 text-amber-300"
+                        }`}
+                      >
+                        {roMasked ? "Set (masked)" : roSet ? "Set" : "Not set"}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5">
                       <input
                         type={roShown ? "text" : "password"}
                         disabled={!v2.enabled}
@@ -214,6 +230,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                         type="button"
                         disabled={!v2.enabled || roMasked}
                         onClick={() => toggleReveal("v2_ro")}
+                        aria-label={roShown ? "Hide read-only community" : "Show read-only community"}
                         title={
                           roMasked
                             ? "Stored secret is masked — type a new value to reveal"
@@ -221,43 +238,56 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                             ? "Hide community"
                             : "Show community"
                         }
-                        className="rounded-lg border border-noc-borderStrong bg-noc-elevated p-1.5 text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
                       >
-                        {roShown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {roShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
-                    </>
-                  );
-                })()}
-                <button
-                  type="button"
-                  disabled={!v2.enabled || v2.read_community === MASKED_SENTINEL}
-                  onClick={() => handleCopy("v2_ro", v2.read_community, "Copied RO community string")}
-                  title={
-                    v2.read_community === MASKED_SENTINEL
-                      ? "Stored secret is masked"
-                      : "Copy RO community"
-                  }
-                  className="rounded-lg border border-noc-borderStrong bg-noc-elevated p-1.5 text-slate-400 hover:text-sky-300 disabled:opacity-35 disabled:cursor-not-allowed"
-                >
-                  {copiedKey === "v2_ro" ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
+                      <button
+                        type="button"
+                        disabled={!v2.enabled || roMasked}
+                        onClick={() =>
+                          handleCopy("v2_ro", v2.read_community, "Copied RO community string")
+                        }
+                        aria-label="Copy read-only community"
+                        title={roMasked ? "Stored secret is masked" : "Copy RO community"}
+                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-sky-300 disabled:opacity-35 disabled:cursor-not-allowed transition"
+                      >
+                        {copiedKey === "v2_ro" ? (
+                          <Check className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <div>
-              <label className="text-xs font-medium text-slate-400">
-                Read-Write Community (for SNMP SET)
-              </label>
-              <div className="mt-1 flex items-center gap-1.5">
-                {(() => {
-                  const rwMasked = v2.write_community === MASKED_SENTINEL;
-                  const rwShown = Boolean(revealed["v2_rw"]) && !rwMasked;
-                  return (
-                    <>
+              {(() => {
+                const rwMasked = v2.write_community === MASKED_SENTINEL;
+                const rwSet = Boolean(v2.write_community);
+                const rwShown = Boolean(revealed["v2_rw"]) && !rwMasked;
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-slate-400">
+                        Read-Write Community (for SNMP SET)
+                      </label>
+                      <span
+                        className={`rounded px-1.5 py-px text-[10px] font-medium ${
+                          rwMasked
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : rwSet
+                            ? "bg-sky-500/15 text-sky-300"
+                            : "bg-amber-500/15 text-amber-300"
+                        }`}
+                      >
+                        {rwMasked ? "Set (masked)" : rwSet ? "Modified" : "Not set"}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5">
                       <input
                         type={rwShown ? "text" : "password"}
                         disabled={!v2.enabled}
@@ -269,13 +299,14 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           }
                           setV2({ ...v2, write_community: nextVal });
                         }}
-                        placeholder="******** (unchanged)"
+                        placeholder={rwMasked ? "******** (unchanged)" : "Unset (optional)"}
                         className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-elevated px-3 py-1.5 text-xs font-mono text-slate-100"
                       />
                       <button
                         type="button"
                         disabled={!v2.enabled || rwMasked}
                         onClick={() => toggleReveal("v2_rw")}
+                        aria-label={rwShown ? "Hide read-write community" : "Show read-write community"}
                         title={
                           rwMasked
                             ? "Stored secret is masked — type a new value to reveal"
@@ -283,14 +314,14 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                             ? "Hide community"
                             : "Show community"
                         }
-                        className="rounded-lg border border-noc-borderStrong bg-noc-elevated p-1.5 text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
                       >
-                        {rwShown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {rwShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
-                    </>
-                  );
-                })()}
-              </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -314,13 +345,14 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
               <button
                 type="button"
                 onClick={() => handleCopy("engineId", engineId, "Copied snmpEngineID")}
+                aria-label="Copy EngineID"
                 title="Copy EngineID"
-                className="rounded-lg border border-noc-borderStrong bg-noc-elevated p-1.5 text-slate-400 hover:text-sky-300"
+                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-sky-300 transition"
               >
                 {copiedKey === "engineId" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-4 h-4 text-emerald-400" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="w-4 h-4" />
                 )}
               </button>
             </div>
@@ -434,10 +466,11 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                       <button
                         type="button"
                         onClick={() => setUsers(users.filter((_, i) => i !== idx))}
+                        aria-label={`Remove ${u.username || "user"}`}
                         title="Remove user"
-                        className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
+                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -475,9 +508,30 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                     </div>
 
                     <div className={authDisabled ? "opacity-45" : ""}>
-                      <label className="text-[11px] font-medium text-slate-400">
-                        Auth Passphrase
-                      </label>
+                      <div className="flex items-center justify-between gap-1">
+                        <label className="text-[11px] font-medium text-slate-400">
+                          Auth Passphrase
+                        </label>
+                        <span
+                          className={`rounded px-1 py-px text-[9px] font-medium ${
+                            authDisabled
+                              ? "bg-slate-800 text-slate-400"
+                              : authMasked
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : u.auth_key
+                              ? "bg-sky-500/15 text-sky-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {authDisabled
+                            ? "Off"
+                            : authMasked
+                            ? "Set"
+                            : u.auth_key
+                            ? "New"
+                            : "Unset"}
+                        </span>
+                      </div>
                       <div className="mt-1 flex items-center gap-1">
                         <input
                           type={authShown ? "text" : "password"}
@@ -499,6 +553,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           type="button"
                           disabled={authDisabled || authMasked}
                           onClick={() => toggleReveal(authRevKey)}
+                          aria-label={authShown ? "Hide auth passphrase" : "Show auth passphrase"}
                           title={
                             authMasked
                               ? "Stored secret is masked — type a new value to reveal"
@@ -506,12 +561,12 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                               ? "Hide key"
                               : "Show key"
                           }
-                          className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
                         >
                           {authShown ? (
-                            <EyeOff className="w-3.5 h-3.5" />
+                            <EyeOff className="w-4 h-4" />
                           ) : (
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-4 h-4" />
                           )}
                         </button>
                       </div>
@@ -543,9 +598,30 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                     </div>
 
                     <div className={privDisabled ? "opacity-45" : ""}>
-                      <label className="text-[11px] font-medium text-slate-400">
-                        Priv Passphrase
-                      </label>
+                      <div className="flex items-center justify-between gap-1">
+                        <label className="text-[11px] font-medium text-slate-400">
+                          Priv Passphrase
+                        </label>
+                        <span
+                          className={`rounded px-1 py-px text-[9px] font-medium ${
+                            privDisabled
+                              ? "bg-slate-800 text-slate-400"
+                              : privMasked
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : u.priv_key
+                              ? "bg-sky-500/15 text-sky-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {privDisabled
+                            ? "Off"
+                            : privMasked
+                            ? "Set"
+                            : u.priv_key
+                            ? "New"
+                            : "Unset"}
+                        </span>
+                      </div>
                       <div className="mt-1 flex items-center gap-1">
                         <input
                           type={privShown ? "text" : "password"}
@@ -567,6 +643,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           type="button"
                           disabled={privDisabled || privMasked}
                           onClick={() => toggleReveal(privRevKey)}
+                          aria-label={privShown ? "Hide priv passphrase" : "Show priv passphrase"}
                           title={
                             privMasked
                               ? "Stored secret is masked — type a new value to reveal"
@@ -574,12 +651,12 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                               ? "Hide key"
                               : "Show key"
                           }
-                          className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400"
+                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
                         >
                           {privShown ? (
-                            <EyeOff className="w-3.5 h-3.5" />
+                            <EyeOff className="w-4 h-4" />
                           ) : (
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-4 h-4" />
                           )}
                         </button>
                       </div>
@@ -596,7 +673,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {isDirty && (
+        {isDirty ? (
           <>
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
               Unsaved changes
@@ -610,11 +687,20 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
               <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
             </button>
           </>
+        ) : (
+          !saving && <span className="text-xs text-slate-500">No changes</span>
         )}
         <button
           type="button"
           onClick={handleSave}
           disabled={saving || !isDirty}
+          title={
+            !isDirty
+              ? "No changes to save — edit a credential or EngineID to enable"
+              : saving
+              ? "Reloading SNMP agent..."
+              : "Save credential changes and reload the live SNMP agent"
+          }
           className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Save className="w-4 h-4" />
