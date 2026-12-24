@@ -1,6 +1,5 @@
 ---
 applyTo: "**"
-excludeAgent: "cloud-agent"
 ---
 
 # Pull Request Code Review Guidelines
