@@ -48,6 +48,7 @@ class SnmpTrapSender:
         trap_name: str = "",
         severity: str = "info",
         uptime_ticks: Optional[int] = None,
+        known_receiver_port: Optional[int] = None,
     ) -> TrapLogEntry:
         clean_trap_oid = format_oid(parse_oid(trap_oid))
         ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -166,6 +167,22 @@ class SnmpTrapSender:
             except Exception:
                 pass
 
+        delivery_note: Optional[str] = None
+        if status == "sent" and destination.pdu_type != "inform":
+            is_local_host = destination.host.strip().lower() in (
+                "127.0.0.1",
+                "localhost",
+                "::1",
+                "0.0.0.0",
+            )
+            targets_builtin_rx = (
+                known_receiver_port is not None
+                and destination.port == known_receiver_port
+                and is_local_host
+            )
+            if not targets_builtin_rx:
+                delivery_note = "no listener confirmed"
+
         entry = TrapLogEntry(
             id=str(uuid.uuid4())[:8],
             timestamp=ts,
@@ -181,6 +198,7 @@ class SnmpTrapSender:
             severity=severity,
             varbinds=vb_log,
             status=status,
+            delivery_note=delivery_note,
             error=err_msg,
             security_name=security_name,
             security_level=security_level,
@@ -203,7 +221,7 @@ class SnmpTrapSender:
             )
         else:
             traffic_logger.info(
-                "[TRAP_OUT] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s varbinds=%d status=sent",
+                "[TRAP_OUT] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s varbinds=%d status=sent%s",
                 device_id or "simulator",
                 destination.host,
                 destination.port,
@@ -215,6 +233,7 @@ class SnmpTrapSender:
                 entry.engine_id or "-",
                 clean_trap_oid,
                 len(vb_log),
+                f' note="{delivery_note}"' if delivery_note else "",
             )
         return entry
 

@@ -226,6 +226,7 @@ export interface TrapLogEntry {
   severity: string;
   varbinds: { oid: string; name: string; type: string; value: string }[];
   status: "sent" | "received" | "error";
+  delivery_note?: string | null;
   error?: string | null;
   security_name?: string;
   security_level?: string;

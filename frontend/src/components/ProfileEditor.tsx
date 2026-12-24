@@ -11,10 +11,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, type ProfileSummary } from "../api/client";
+import { api, type DeviceSummary, type ProfileSummary } from "../api/client";
 import type { ConfirmDialogOptions } from "./ConfirmDialog";
 
 interface Props {
+  devices?: DeviceSummary[];
   onNotify: (msg: string) => void;
   onProfilesChanged?: () => void;
   onRequestConfirm?: (opts: ConfirmDialogOptions, action: () => Promise<void>) => void;
@@ -56,6 +57,7 @@ oids:
 `;
 
 export const ProfileEditor: React.FC<Props> = ({
+  devices = [],
   onNotify,
   onProfilesChanged,
   onRequestConfirm,
@@ -67,6 +69,7 @@ export const ProfileEditor: React.FC<Props> = ({
   const [loadingYaml, setLoadingYaml] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reloadDevices, setReloadDevices] = useState(true);
+  const [wordWrap, setWordWrap] = useState(true);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Create / clone profile bar
@@ -81,6 +84,10 @@ export const ProfileEditor: React.FC<Props> = ({
   const selectedProfile = useMemo(
     () => profiles.find((p) => p.id === selectedId) ?? null,
     [profiles, selectedId]
+  );
+  const affectedDevices = useMemo(
+    () => devices.filter((d) => d.profile === selectedId),
+    [devices, selectedId]
   );
 
   const loadProfiles = useCallback(async (selectId?: string) => {
@@ -374,7 +381,23 @@ export const ProfileEditor: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1">
+            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={wordWrap}
+                onChange={(e) => setWordWrap(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-800 text-sky-500"
+              />
+              Wrap lines
+            </label>
+            <label
+              className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1"
+              title={
+                affectedDevices.length > 0
+                  ? `Will hot-reload: ${affectedDevices.map((d) => d.name).join(", ")}`
+                  : "No devices currently use this profile"
+              }
+            >
               <input
                 type="checkbox"
                 checked={reloadDevices}
@@ -383,6 +406,9 @@ export const ProfileEditor: React.FC<Props> = ({
               />
               <RefreshCw className="w-3 h-3 text-sky-400" />
               Hot-reload devices
+              <span className="rounded bg-slate-800 px-1.5 py-px font-mono text-[10px] text-sky-300 tabular-nums">
+                {affectedDevices.length}
+              </span>
             </label>
             {isDirty && (
               <button
@@ -441,17 +467,19 @@ export const ProfileEditor: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Synchronized Line-Numbered YAML Editor */}
-        <div className="relative flex h-[calc(100vh-16rem)] min-h-[460px] rounded-lg border border-noc-border bg-noc-code overflow-hidden focus-within:border-sky-500/70">
-          <div
-            ref={gutterRef}
-            aria-hidden="true"
-            className="select-none overflow-hidden border-r border-noc-border/80 bg-noc-sidebar/80 px-2.5 py-3 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums shrink-0"
-          >
-            {Array.from({ length: lineCount }, (_, i) => (
-              <div key={i}>{i + 1}</div>
-            ))}
-          </div>
+        {/* Line-Numbered YAML Editor */}
+        <div className="relative flex h-[calc(100vh-19rem)] min-h-[360px] max-h-[760px] rounded-lg border border-noc-border bg-noc-code overflow-hidden focus-within:border-sky-500/70">
+          {!wordWrap && (
+            <div
+              ref={gutterRef}
+              aria-hidden="true"
+              className="select-none overflow-hidden border-r border-noc-border/80 bg-noc-sidebar/80 px-2.5 py-3 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums shrink-0"
+            >
+              {Array.from({ length: lineCount }, (_, i) => (
+                <div key={i}>{i + 1}</div>
+              ))}
+            </div>
+          )}
           <textarea
             ref={textareaRef}
             aria-label={`YAML editor for ${selectedId}`}
@@ -461,18 +489,32 @@ export const ProfileEditor: React.FC<Props> = ({
             onKeyDown={handleKeyDownTextarea}
             onScroll={syncGutterScroll}
             spellCheck={false}
-            wrap="off"
-            className="flex-1 h-full resize-none bg-transparent p-3 font-mono text-xs leading-6 text-slate-200 focus:outline-none focus-visible:ring-0 overflow-auto"
+            wrap={wordWrap ? "soft" : "off"}
+            className={`flex-1 h-full resize-none bg-transparent p-3 font-mono text-xs leading-6 text-slate-200 focus:outline-none focus-visible:ring-0 overflow-y-auto ${
+              wordWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto"
+            }`}
           />
         </div>
 
         {/* Helpful Footer Hint */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-slate-500" />
-            Enable &quot;Hot-reload devices&quot; to apply saved profile updates immediately to running devices.
+            <Info className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            {!reloadDevices ? (
+              <span>Hot-reload is off — saves to disk only without touching running devices.</span>
+            ) : affectedDevices.length > 0 ? (
+              <span>
+                Will hot-reload{" "}
+                <strong className="text-slate-200">
+                  {affectedDevices.map((d) => d.name).join(", ")}
+                </strong>{" "}
+                on save.
+              </span>
+            ) : (
+              <span>No devices currently use this profile.</span>
+            )}
           </span>
-          <span className="font-mono">Tab: 2 spaces · Ctrl/Cmd+S: Save</span>
+          <span className="font-mono text-slate-500">Tab: 2 spaces · Ctrl/Cmd+S: Save</span>
         </div>
       </div>
     </div>

@@ -393,18 +393,23 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
 
       {/* Expandable Polling Table */}
       <div className="overflow-x-auto rounded-xl bg-noc-surface">
-        <table className="w-full min-w-[980px] table-fixed text-left text-xs">
+        <table className="w-full table-fixed text-left text-xs">
           <thead className="border-b border-noc-border bg-noc-elevated/70 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
               <th className="w-7 px-2 py-2.5" aria-label="Expand row" />
-              <th className="w-[8%] px-2 py-2.5">Time</th>
-              <th className="w-[11%] px-2 py-2.5">Source NMS</th>
-              <th className="w-[13%] px-2 py-2.5">Device</th>
-              <th className="w-[10%] px-2 py-2.5">Auth</th>
-              <th className="w-[8%] px-2 py-2.5">Op</th>
-              <th className="w-[16%] px-2 py-2.5">Requested OID(s)</th>
-              <th className="w-[26%] px-2 py-2.5">Result / Diagnostic</th>
-              <th className="w-[8%] px-2.5 py-2.5 text-right">Latency</th>
+              <th className="w-[82px] px-2 py-2.5 whitespace-nowrap">Time</th>
+              <th className="w-[12%] px-2 py-2.5">Source NMS</th>
+              <th className="w-[14%] px-2 py-2.5">Device</th>
+              <th className="w-[10%] px-2 py-2.5 hidden xl:table-cell">Auth</th>
+              <th className="w-[74px] px-2 py-2.5">Op</th>
+              <th className="w-[18%] px-2 py-2.5">Requested OID(s)</th>
+              <th className="px-2 py-2.5">Result / Diagnostic</th>
+              <th
+                className="w-[74px] px-2.5 py-2.5 text-right whitespace-nowrap"
+                title="Includes simulated 1–15 ms network transport RTT on sub-millisecond loopback polls"
+              >
+                Latency
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-noc-border/70 font-mono">
@@ -453,8 +458,11 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                           <ChevronRight className="w-3.5 h-3.5" />
                         )}
                       </td>
-                      <td className="px-2 py-2 text-slate-400 truncate tabular-nums">
-                        {new Date(ev.timestamp).toLocaleTimeString()}
+                      <td
+                        className="px-2 py-2 text-slate-400 whitespace-nowrap tabular-nums"
+                        title={ev.timestamp}
+                      >
+                        {new Date(ev.timestamp).toLocaleTimeString([], { hour12: false })}
                       </td>
                       <td className="px-2 py-2 text-slate-300 truncate" title={ev.source || "—"}>
                         {ev.source || "—"}
@@ -462,7 +470,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                       <td className="px-2 py-2 font-sans text-slate-200 truncate" title={ev.device_name}>
                         {ev.device_name}
                       </td>
-                      <td className="px-2 py-2 text-slate-300 truncate">
+                      <td className="px-2 py-2 text-slate-300 truncate hidden xl:table-cell">
                         {ev.version ? (
                           <span>
                             <span className="uppercase text-slate-400">{ev.version}</span>

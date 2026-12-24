@@ -102,5 +102,81 @@ async def test_v2c_and_v3_traps_end_to_end():
         inbound_versions = {t.version for t in inbound}
         assert "v2c" in inbound_versions
         assert "v3" in inbound_versions
+        assert all(l.delivery_note is None for l in out_logs)
+    finally:
+        await mgr.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_udp_trap_and_default_destinations():
+    import yaml
+    from pathlib import Path
+
+    cfg = yaml.safe_load(
+        (Path(__file__).resolve().parent.parent / "config" / "trap_destinations.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    by_id = {d["id"]: d for d in cfg["destinations"]}
+    assert by_id["builtin-v2c"]["enabled"] is True
+    assert by_id["external-nms-example"]["name"] == "External NMS Trap Receiver (:162)"
+    assert by_id["external-nms-example"]["enabled"] is False
+
+    rx_port = _free_udp_port()
+    unheard_port = _free_udp_port()
+    dev_port = _free_udp_port()
+
+    mgr = SimulatorManager(enable_trap_receiver=True, trap_receiver_port=rx_port)
+    mgr.profiles = __import__(
+        "backend.simulation.profile_loader", fromlist=["load_all_profiles"]
+    ).load_all_profiles(mgr.profiles_dir)
+
+    try:
+        await mgr._start_trap_receiver()
+        await mgr.create_device(
+            CreateDeviceRequest(
+                id="trap-note-f5",
+                name="Trap Note F5",
+                profile="f5_bigip",
+                port=dev_port,
+                bind_ip="127.0.0.1",
+                auto_start=True,
+            ),
+            persist=False,
+        )
+        mgr.trap_destinations = {
+            "builtin": TrapDestination(
+                id="builtin",
+                name="Built-in RX",
+                host="127.0.0.1",
+                port=rx_port,
+                enabled=True,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            ),
+            "ext": TrapDestination(
+                id="ext",
+                name="External NMS Trap Receiver (:162)",
+                host="127.0.0.1",
+                port=unheard_port,
+                enabled=True,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            ),
+        }
+
+        out_logs = await mgr.send_template_trap(
+            TrapSendRequest(device_id="trap-note-f5", template_id="service_down")
+        )
+        assert len(out_logs) == 2
+        by_dest = {l.destination: l for l in out_logs}
+        builtin_entry = next(v for k, v in by_dest.items() if f":{rx_port}" in k)
+        ext_entry = next(v for k, v in by_dest.items() if f":{unheard_port}" in k)
+        assert builtin_entry.status == "sent"
+        assert builtin_entry.delivery_note is None
+        assert ext_entry.status == "sent"
+        assert ext_entry.delivery_note == "no listener confirmed"
     finally:
         await mgr.shutdown()
