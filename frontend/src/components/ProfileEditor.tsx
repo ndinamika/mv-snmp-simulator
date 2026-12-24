@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Save,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { api, type DeviceSummary, type ProfileSummary } from "../api/client";
@@ -75,6 +76,21 @@ export const ProfileEditor: React.FC<Props> = ({
   // Create / clone profile bar
   const [showNewBar, setShowNewBar] = useState(false);
   const [newProfileId, setNewProfileId] = useState("");
+
+  // Import snmpwalk / snmprec modal state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importForm, setImportForm] = useState({
+    profile_id: "",
+    format: "auto" as "auto" | "snmpwalk" | "snmprec",
+    vendor: "",
+    device_type: "",
+    platform: "",
+    overwrite: false,
+    content: "",
+  });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
@@ -252,6 +268,82 @@ export const ProfileEditor: React.FC<Props> = ({
     }
   };
 
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const baseSlug = file.name
+        .replace(/\.[^.]+$/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+      const guessedFmt = file.name.toLowerCase().endsWith(".snmprec")
+        ? "snmprec"
+        : "auto";
+      setImportForm((prev) => ({
+        ...prev,
+        profile_id: prev.profile_id || baseSlug,
+        format: guessedFmt,
+        content: text,
+      }));
+      setImportError(null);
+    } catch (err) {
+      setImportError(`Could not read file: ${(err as Error).message}`);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const slug = importForm.profile_id.trim();
+    if (!/^[a-zA-Z0-9_-]+$/.test(slug)) {
+      setImportError("Profile ID must use only letters, digits, '_' or '-'.");
+      return;
+    }
+    if (!importForm.content.trim()) {
+      setImportError("Upload a file or paste snmpwalk / .snmprec output.");
+      return;
+    }
+    setImporting(true);
+    setImportError(null);
+    try {
+      const res = await api.importProfileWalk({
+        profile_id: slug,
+        content: importForm.content,
+        format: importForm.format,
+        vendor: importForm.vendor.trim() || undefined,
+        device_type: importForm.device_type.trim() || undefined,
+        platform: importForm.platform.trim() || undefined,
+        overwrite: importForm.overwrite,
+      });
+      setShowImportModal(false);
+      setImportForm({
+        profile_id: "",
+        format: "auto",
+        vendor: "",
+        device_type: "",
+        platform: "",
+        overwrite: false,
+        content: "",
+      });
+      await loadProfiles(res.id);
+      const fresh = await api.getProfileYaml(res.id);
+      setSavedYaml(fresh.yaml_content);
+      setYamlText(fresh.yaml_content);
+      onProfilesChanged?.();
+      const skipNote = res.skipped_lines > 0 ? ` (${res.skipped_lines} skipped)` : "";
+      onNotify(
+        `Imported '${res.id}' (${res.vendor}, ${res.oid_count} OIDs from ${res.format})${skipNote}`
+      );
+    } catch (err) {
+      setImportError((err as Error).message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleKeyDownTextarea = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Tab") {
       e.preventDefault();
@@ -276,18 +368,31 @@ export const ProfileEditor: React.FC<Props> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Left: Profile List + New/Clone Creator */}
       <div className="lg:col-span-3 space-y-2">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between gap-2 px-1">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Vendor YAML Profiles ({profiles.length})
           </h3>
-          <button
-            type="button"
-            onClick={() => setShowNewBar((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md bg-sky-600/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-600/30 transition"
-          >
-            {showNewBar ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-            {showNewBar ? "Close" : "New"}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setImportError(null);
+                setShowImportModal(true);
+              }}
+              title="Import snmpwalk -On or .snmprec capture"
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-600/20 border border-emerald-500/40 px-2 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-600/30 transition"
+            >
+              <Upload className="w-3 h-3" /> Import
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNewBar((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-md bg-sky-600/20 border border-sky-500/40 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-600/30 transition"
+            >
+              {showNewBar ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+              {showNewBar ? "Close" : "New"}
+            </button>
+          </div>
         </div>
 
         {showNewBar && (
@@ -517,6 +622,170 @@ export const ProfileEditor: React.FC<Props> = ({
           <span className="font-mono text-slate-500">Tab: 2 spaces · Ctrl/Cmd+S: Save</span>
         </div>
       </div>
+
+      {/* Import snmpwalk / snmprec Modal */}
+      {showImportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
+          onClick={() => !importing && setShowImportModal(false)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-walk-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleImportSubmit}
+            className="animate-fade-scale-in w-full max-w-2xl rounded-xl border border-noc-borderStrong bg-noc-surface p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="import-walk-title" className="text-base font-bold text-white flex items-center gap-2">
+                  <Upload className="w-4 h-4 text-emerald-400" />
+                  Import snmpwalk / .snmprec Profile
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Turn a capture from real hardware into a ready-to-run YAML profile. Auto-detects vendor from{" "}
+                  <code className="text-slate-300">sysObjectID.0</code> and animates{" "}
+                  <code className="text-slate-300">sysUpTime.0</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => setShowImportModal(false)}
+                aria-label="Close import modal"
+                className="rounded-md p-1 text-slate-400 hover:bg-white/5 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg border border-noc-border bg-noc-code px-3 py-2 text-[11px] font-mono text-slate-300">
+              snmpwalk -On -v2c -c public &lt;device-ip&gt; 1.3.6.1.2.1.1 &gt; device.walk
+            </div>
+
+            {importError && (
+              <div className="rounded-lg border border-rose-500/45 bg-rose-950/30 px-3 py-2 text-xs text-rose-200">
+                {importError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="text-slate-300 font-medium">Profile ID</label>
+                <input
+                  required
+                  value={importForm.profile_id}
+                  onChange={(e) => setImportForm({ ...importForm, profile_id: e.target.value })}
+                  placeholder="e.g. paloalto_pa440"
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 font-mono text-slate-100 placeholder:text-slate-500"
+                />
+              </div>
+              <div>
+                <label className="text-slate-300 font-medium">Input Format</label>
+                <select
+                  value={importForm.format}
+                  onChange={(e) =>
+                    setImportForm({
+                      ...importForm,
+                      format: e.target.value as "auto" | "snmpwalk" | "snmprec",
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-slate-100"
+                >
+                  <option value="auto">Auto-detect (snmpwalk / snmprec)</option>
+                  <option value="snmpwalk">Net-SNMP snmpwalk -On</option>
+                  <option value="snmprec">snmpsim .snmprec</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-slate-300 font-medium">
+                  Vendor <span className="text-slate-500 font-normal">(optional)</span>
+                </label>
+                <input
+                  value={importForm.vendor}
+                  onChange={(e) => setImportForm({ ...importForm, vendor: e.target.value })}
+                  placeholder="Auto-detected from sysObjectID"
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-slate-100 placeholder:text-slate-500"
+                />
+              </div>
+              <div>
+                <label className="text-slate-300 font-medium">
+                  Device Type <span className="text-slate-500 font-normal">(optional)</span>
+                </label>
+                <input
+                  value={importForm.device_type}
+                  onChange={(e) => setImportForm({ ...importForm, device_type: e.target.value })}
+                  placeholder="e.g. Firewall, Switch, UPS"
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-slate-100 placeholder:text-slate-500"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-slate-300 font-medium">Walk Capture Data</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".txt,.log,.walk,.snmprec,.snmp"
+                    onChange={handleImportFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-md border border-noc-borderStrong bg-noc-inset px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:bg-noc-elevated transition"
+                  >
+                    <Upload className="w-3 h-3" /> Choose File
+                  </button>
+                </div>
+              </div>
+              <textarea
+                rows={8}
+                required
+                value={importForm.content}
+                onChange={(e) => setImportForm({ ...importForm, content: e.target.value })}
+                placeholder={`.1.3.6.1.2.1.1.1.0 = STRING: "Example Device OS v1.0"\n.1.3.6.1.2.1.1.2.0 = OID: .1.3.6.1.4.1.9.1.2800\n.1.3.6.1.2.1.1.3.0 = Timeticks: (123456) 0:20:34.56`}
+                spellCheck={false}
+                className="w-full rounded-lg border border-noc-borderStrong bg-noc-code p-2.5 font-mono text-[11px] leading-relaxed text-slate-200 placeholder:text-slate-600 focus:border-sky-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={importForm.overwrite}
+                  onChange={(e) => setImportForm({ ...importForm, overwrite: e.target.checked })}
+                  className="rounded border-slate-600 bg-slate-800 text-sky-500"
+                />
+                Overwrite if profile ID already exists
+              </label>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => setShowImportModal(false)}
+                  className="rounded-lg border border-noc-borderStrong bg-noc-inset px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-noc-elevated hover:text-white transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={importing}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {importing ? "Importing..." : "Import Profile"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

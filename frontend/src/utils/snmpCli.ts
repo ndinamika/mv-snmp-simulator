@@ -35,6 +35,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+const MASKED_SENTINEL = "********";
+
 export function buildSnmpV3Flags(u: SnmpV3User): string {
   const level =
     u.auth_protocol === "NONE"
@@ -44,12 +46,24 @@ export function buildSnmpV3Flags(u: SnmpV3User): string {
       : "authPriv";
   const parts = [`-v3 -l ${level} -u ${u.username}`];
   if (u.auth_protocol !== "NONE") {
-    parts.push(`-a ${u.auth_protocol} -A "${u.auth_key}"`);
+    const authVal =
+      !u.auth_key || u.auth_key === MASKED_SENTINEL ? "<AUTH_KEY>" : u.auth_key;
+    parts.push(`-a ${u.auth_protocol} -A "${authVal}"`);
   }
   if (u.priv_protocol !== "NONE") {
-    parts.push(`-x ${u.priv_protocol} -X "${u.priv_key}"`);
+    const privVal =
+      !u.priv_key || u.priv_key === MASKED_SENTINEL ? "<PRIV_KEY>" : u.priv_key;
+    parts.push(`-x ${u.priv_protocol} -X "${privVal}"`);
   }
   return parts.join(" ");
+}
+
+export function formatCliCopyToast(baseToast: string, command: string): string {
+  const placeholders: string[] = [];
+  if (command.includes("<AUTH_KEY>")) placeholders.push("<AUTH_KEY>");
+  if (command.includes("<PRIV_KEY>")) placeholders.push("<PRIV_KEY>");
+  if (placeholders.length === 0) return baseToast;
+  return `${baseToast} — replace ${placeholders.join(" / ")} before running`;
 }
 
 export function buildSnmpCommand(

@@ -171,6 +171,7 @@ scenarios:
       - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", value: 11, pin: true }
       - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", value: 2, pin: true }
     trap_template_id: stack_member_removed
+    recovery_trap_template_id: stack_member_restored
   - id: poe_overload
     name: PoE Power Budget Exhaustion (98%)
     category: Power
@@ -179,6 +180,7 @@ scenarios:
     actions:
       - { oid: "1.3.6.1.2.1.105.1.3.1.1.4.1", value: 702, pin: true }
     trap_template_id: poe_threshold_trap
+    recovery_trap_template_id: poe_normal_clear
   - id: crc_error_storm
     name: Fiber Uplink CRC Error Storm
     category: Interface
@@ -186,6 +188,8 @@ scenarios:
     description: Spikes Te1/1/1 ifInErrors to 15,420 to simulate dirty SFP optics.
     actions:
       - { oid: "1.3.6.1.2.1.2.2.1.14.7", value: 15420, pin: true }
+    trap_template_id: crc_errors_alert
+    recovery_trap_template_id: crc_errors_clear
   - id: fan_failure
     name: Switch Fan Module Failure
     category: Hardware
@@ -194,6 +198,7 @@ scenarios:
     actions:
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", value: 3, pin: true }
     trap_template_id: fan_critical
+    recovery_trap_template_id: fan_normal
 
 traps:
   - id: uplink_down
@@ -239,6 +244,45 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, type: OctetString, value: "Switch 1 Fan 1" }
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, type: Integer32, value: 3 }
+  - id: stack_member_restored
+    name: Cisco StackWise Member Restored (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.500.0.4"
+    mib: CISCO-STACKWISE-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", name: cswSwitchState.2, type: Integer32, value: 4 }
+      - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", name: cswRingRedundant.0, type: Integer32, value: 1 }
+  - id: poe_normal_clear
+    name: PoE Power Usage Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.2.1.105.0.3"
+    mib: POWER-ETHERNET-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.105.1.3.1.1.4.1", name: pethMainPseConsumptionPower.1, type: Gauge32, value: 312 }
+  - id: crc_errors_alert
+    name: Cisco Interface Input Error Spike
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.1"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+      - { oid: "1.3.6.1.2.1.2.2.1.14.7", name: ifInErrors.7, type: Counter32, value: 15420 }
+  - id: crc_errors_clear
+    name: Cisco Interface Input Errors Cleared (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.2"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+      - { oid: "1.3.6.1.2.1.2.2.1.14.7", name: ifInErrors.7, type: Counter32, value: 2 }
+  - id: fan_normal
+    name: Cisco EnvMon Fan Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.4"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, type: OctetString, value: "Switch 1 Fan 1" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, type: Integer32, value: 1 }
 
 thresholds:
   - id: sw_poe_high
@@ -247,4 +291,5 @@ thresholds:
     operator: gte
     threshold: 650
     trap_template_id: poe_threshold_trap
+    recovery_trap_template_id: poe_normal_clear
     cooldown_sec: 30

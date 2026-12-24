@@ -484,6 +484,30 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ yaml_content, reload_devices }),
     }),
+  importProfileWalk: (body: {
+    profile_id: string;
+    content: string;
+    format?: "auto" | "snmpwalk" | "snmprec";
+    vendor?: string;
+    device_type?: string;
+    platform?: string;
+    default_port?: number;
+    overwrite?: boolean;
+  }) =>
+    req<{
+      id: string;
+      format: "snmpwalk" | "snmprec";
+      vendor: string;
+      device_type: string;
+      platform: string;
+      sys_object_id: string;
+      oid_count: number;
+      skipped_lines: number;
+      warnings: string[];
+    }>("/api/profiles/import", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   reloadProfile: (id: string) =>
     req<{ profile_id: string; reloaded_devices: string[] }>(`/api/profiles/${id}/reload`, {
       method: "POST",

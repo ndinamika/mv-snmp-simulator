@@ -128,6 +128,7 @@ controls:
     oid: "1.3.6.1.2.1.2.2.1.8.4"
     on_value: 1
     off_value: 2
+    on_trap_id: cluster_if_up
     off_trap_id: cluster_if_down
 
 scenarios:
@@ -152,6 +153,7 @@ scenarios:
       - { oid: "1.3.6.1.4.1.2620.1.5.6.0", value: "active attention", pin: true }
       - { oid: "1.3.6.1.4.1.2620.1.5.101.0", value: 1, pin: true }
     trap_template_id: cluster_if_down
+    recovery_trap_template_id: cluster_if_up
   - id: drop_attack_surge
     name: Perimeter Attack / Packet Drop Surge
     category: Security
@@ -163,6 +165,7 @@ scenarios:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.2.4.0", value: 94, pin: true }
       - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.0", value: 97, pin: true }
     trap_template_id: cpu_core_util_trap
+    recovery_trap_template_id: cpu_core_util_clear
   - id: memory_exhaustion
     name: Real Memory Threshold Breach (93%)
     category: Capacity
@@ -172,6 +175,7 @@ scenarios:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", value: 31954556682, pin: true }
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", value: 2405181686, pin: true }
     trap_template_id: real_memory_trap
+    recovery_trap_template_id: real_memory_clear
 
 traps:
   - id: clusterxl_failover_trap
@@ -215,6 +219,30 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", name: memActiveReal64.0, type: Counter64, value: 31954556682 }
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", name: memFreeReal64.0, type: Counter64, value: 2405181686 }
+  - id: cluster_if_up
+    name: Check Point Cluster Interface Up (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.6.4"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, type: OctetString, value: "eth3 (ClusterXL Sync)" }
+      - { oid: "1.3.6.1.4.1.2620.1.5.6.0", name: haState.0, type: OctetString, value: "active" }
+  - id: cpu_core_util_clear
+    name: Check Point CPU Core Utilization Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.3.2"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.2.4.0", name: procUsage.0, type: Gauge32, value: 33 }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.0", name: multiProcUsage.0, type: Gauge32, value: 36 }
+  - id: real_memory_clear
+    name: Check Point Real Memory Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.4.3"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", name: memActiveReal64.0, type: Counter64, value: 14800000000 }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", name: memFreeReal64.0, type: Counter64, value: 19559738368 }
 
 thresholds:
   - id: cp_high_cpu
@@ -223,6 +251,7 @@ thresholds:
     operator: gte
     threshold: 85
     trap_template_id: cpu_core_util_trap
+    recovery_trap_template_id: cpu_core_util_clear
     cooldown_sec: 30
   - id: cp_high_mem
     name: High Real Memory (>= 28 GB)
@@ -230,4 +259,5 @@ thresholds:
     operator: gte
     threshold: 30064771072
     trap_template_id: real_memory_trap
+    recovery_trap_template_id: real_memory_clear
     cooldown_sec: 30
