@@ -135,12 +135,22 @@ def parse_review_json(raw_text: str) -> dict[str, Any]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        return {
-            "verdict": "COMMENT",
-            "risk_summary": "Model returned non-JSON output; showing raw summary below.",
-            "findings": [],
-            "raw_note": raw_text[:4000],
-        }
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end > start:
+            try:
+                data = json.loads(text[start : end + 1])
+            except json.JSONDecodeError:
+                data = None
+        else:
+            data = None
+        if data is None:
+            return {
+                "verdict": "COMMENT",
+                "risk_summary": "Model returned non-JSON output; showing raw summary below.",
+                "findings": [],
+                "raw_note": raw_text[:4000],
+            }
 
     if not isinstance(data, dict):
         return {
@@ -322,7 +332,7 @@ def call_llm(
         f"Changed Files & Diff:\n{diff_text}"
     )
 
-    payload = {
+    payload: dict[str, Any] = {
         "model": model,
         "messages": [
             {"role": "system", "content": system_prompt},
@@ -332,6 +342,11 @@ def call_llm(
         "max_tokens": 8192,
         "response_format": {"type": "json_object"},
     }
+    reasoning_effort = os.environ.get("LLM_REASONING_EFFORT", "").strip()
+    if not reasoning_effort and "generativelanguage.googleapis.com" in endpoint:
+        reasoning_effort = "low"
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     response = _http_json(
         endpoint,
         method="POST",
@@ -428,10 +443,14 @@ def main() -> int:
         print("Missing required env vars: GITHUB_TOKEN, GITHUB_REPOSITORY, GH_PR_NUMBER", file=sys.stderr)
         return 1
     if not llm_api_key:
-        print(
-            "Missing LLM API key: add GEMINI_API_KEY (or LLM_API_KEY) in Settings -> Secrets and variables -> Actions.",
-            file=sys.stderr,
+        msg = (
+            "Missing LLM API key: add GEMINI_API_KEY (or LLM_API_KEY) in "
+            "Settings -> Secrets and variables -> Actions."
         )
+        if not blocking_mode:
+            print(f"::warning::{msg} Skipping advisory PR review.")
+            return 0
+        print(msg, file=sys.stderr)
         return 1
 
     pr_number = int(pr_raw)

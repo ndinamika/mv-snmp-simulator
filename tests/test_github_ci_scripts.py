@@ -154,6 +154,13 @@ def test_pr_review_parse_non_json_falls_back_to_comment() -> None:
     assert "plain text review" in parsed["raw_note"]
 
 
+def test_pr_review_extracts_json_after_preamble() -> None:
+    text = 'Brief analysis here.\n{"verdict": "APPROVE", "risk_summary": "Low risk.", "findings": []}'
+    parsed = pr_review.parse_review_json(text)
+    assert parsed["verdict"] == "APPROVE"
+    assert parsed["risk_summary"] == "Low risk."
+
+
 def test_pr_review_resolve_chat_completions_url() -> None:
     assert (
         pr_review.resolve_chat_completions_url("https://generativelanguage.googleapis.com/v1beta/openai/")
