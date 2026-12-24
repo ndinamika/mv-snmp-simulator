@@ -539,6 +539,115 @@ class SimulatorManager:
             }
             atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
 
+    def _read_device_state_unlocked(self) -> dict[str, dict[str, Any]]:
+        cfg_file = self.config_dir / "device_state.yaml"
+        if not cfg_file.exists():
+            return {}
+        data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        raw_devices = data.get("devices")
+        if not isinstance(raw_devices, dict):
+            return {}
+        return {
+            str(k): dict(v)
+            for k, v in raw_devices.items()
+            if isinstance(v, dict)
+        }
+
+    def _get_device_state(self, device_id: str) -> dict[str, Any]:
+        with file_lock(self.config_dir / ".device_state.yaml.lock"):
+            return dict(self._read_device_state_unlocked().get(device_id, {}))
+
+    def _mutate_device_state(self, device_id: str, mutator) -> None:
+        if self.sim_mode == "hub":
+            return
+        cfg_file = self.config_dir / "device_state.yaml"
+        with file_lock(self.config_dir / ".device_state.yaml.lock"):
+            state = self._read_device_state_unlocked()
+            entry = dict(state.get(device_id, {}))
+            mutator(entry)
+            # Drop empty device entries to keep file clean
+            has_content = any(bool(entry.get(k)) for k in ("custom_oids", "thresholds", "deleted_threshold_ids"))
+            if has_content:
+                state[device_id] = entry
+            else:
+                state.pop(device_id, None)
+            if state:
+                atomic_write_text(cfg_file, yaml.safe_dump({"devices": state}, sort_keys=False))
+            elif cfg_file.exists():
+                cfg_file.unlink()
+
+    def _delete_device_state(self, device_id: str) -> None:
+        if self.sim_mode == "hub":
+            return
+        cfg_file = self.config_dir / "device_state.yaml"
+        if not cfg_file.exists():
+            return
+        with file_lock(self.config_dir / ".device_state.yaml.lock"):
+            state = self._read_device_state_unlocked()
+            if device_id not in state:
+                return
+            state.pop(device_id, None)
+            if state:
+                atomic_write_text(cfg_file, yaml.safe_dump({"devices": state}, sort_keys=False))
+            else:
+                cfg_file.unlink()
+
+    def _is_base_profile_oid(self, dev: SimulatedDevice, oid_str: str) -> bool:
+        prof = self.profiles.get(dev.profile_id)
+        if prof is None:
+            return False
+        norm = oid_str.lstrip(".")
+        return any(str(item.get("oid", "")).lstrip(".") == norm for item in prof.raw_oids)
+
+    def _is_base_profile_threshold(self, dev: SimulatedDevice, rule_id: str) -> bool:
+        prof = self.profiles.get(dev.profile_id)
+        if prof is None:
+            return False
+        return any(r.id == rule_id for r in prof.thresholds)
+
+    def _apply_persisted_device_state(self, dev: SimulatedDevice) -> None:
+        saved = self._get_device_state(dev.id)
+        if not saved:
+            return
+        for raw_oid in saved.get("custom_oids") or []:
+            try:
+                if not isinstance(raw_oid, dict) or "oid" not in raw_oid:
+                    continue
+                oid_str = str(raw_oid["oid"]).lstrip(".")
+                if self._is_base_profile_oid(dev, oid_str):
+                    continue
+                dev.store.upsert(
+                    oid=oid_str,
+                    value=raw_oid.get("value", ""),
+                    value_type=raw_oid.get("type", "OctetString"),
+                    name=raw_oid.get("name", ""),
+                    mib=raw_oid.get("mib", "CUSTOM-MIB"),
+                    writable=bool(raw_oid.get("writable", True)),
+                    pinned=bool(raw_oid.get("pinned", True)),
+                    description=raw_oid.get("description", ""),
+                    is_baseline=True,
+                )
+            except Exception as exc:
+                logger.warning("Skipping invalid persisted custom OID for %s: %s", dev.id, exc)
+
+        for rule_id in saved.get("deleted_threshold_ids") or []:
+            dev.thresholds.pop(str(rule_id), None)
+
+        for raw_rule in saved.get("thresholds") or []:
+            try:
+                if not isinstance(raw_rule, dict):
+                    continue
+                rule = ThresholdRule(**raw_rule)
+                if rule.trap_template_id not in dev.traps:
+                    continue
+                if rule.recovery_trap_template_id and rule.recovery_trap_template_id not in dev.traps:
+                    rule.recovery_trap_template_id = None
+                rule.breached = False
+                rule.last_value = None
+                dev.thresholds[rule.id] = rule
+            except Exception as exc:
+                logger.warning("Skipping invalid persisted threshold for %s: %s", dev.id, exc)
+
     def _serialize_local_device(self, dev: SimulatedDevice) -> dict[str, Any]:
         return {
             "id": dev.id,
@@ -803,6 +912,8 @@ class SimulatorManager:
             auto_start=should_start,
         )
 
+        self._apply_persisted_device_state(dev)
+
         # Bind UDP socket BEFORE registering in local_devices so bind failures leave no zombie device
         if should_start:
             await dev.agent.start()
@@ -879,6 +990,7 @@ class SimulatorManager:
         self._cancel_all_scenario_automations(dev)
         await dev.agent.stop()
         del self.local_devices[device_id]
+        self._delete_device_state(device_id)
         self._sync_trap_receiver_credentials()
         self._save_devices_config()
         self._publish_event("device_deleted", {"id": device_id})
@@ -1197,6 +1309,29 @@ class SimulatorManager:
             pinned=req.pinned,
             description=req.description,
         )
+        # Hybrid persistence: persist custom OIDs (not defined in base profile); profile overrides stay ephemeral
+        if not self._is_base_profile_oid(dev, entry.oid_str):
+            saved_payload = {
+                "oid": entry.oid_str,
+                "name": entry.name,
+                "mib": entry.mib,
+                "type": entry.value_type,
+                "value": entry.value,
+                "writable": entry.writable,
+                "pinned": entry.pinned,
+                "description": entry.description,
+            }
+
+            def _save_oid(state: dict[str, Any]) -> None:
+                items = [
+                    x
+                    for x in (state.get("custom_oids") or [])
+                    if isinstance(x, dict) and str(x.get("oid", "")).lstrip(".") != entry.oid_str
+                ]
+                items.append(saved_payload)
+                state["custom_oids"] = items
+
+            self._mutate_device_state(device_id, _save_oid)
         await self.evaluate_thresholds(device_id, target_oids={entry.oid_str})
         self._publish_event("device_updated", dev.to_summary().model_dump())
         return OidEntryModel(
@@ -1252,7 +1387,23 @@ class SimulatorManager:
             res = await self._hub_proxy(device_id, "DELETE", f"/api/devices/{device_id}/oids/{oid}")
             return bool(res.get("deleted"))
         dev = self._require_local(device_id)
-        return dev.store.delete(oid)
+        deleted = dev.store.delete(oid)
+        if deleted and not self._is_base_profile_oid(dev, oid):
+            norm = oid.lstrip(".")
+
+            def _remove_oid(state: dict[str, Any]) -> None:
+                items = [
+                    x
+                    for x in (state.get("custom_oids") or [])
+                    if isinstance(x, dict) and str(x.get("oid", "")).lstrip(".") != norm
+                ]
+                if items:
+                    state["custom_oids"] = items
+                else:
+                    state.pop("custom_oids", None)
+
+            self._mutate_device_state(device_id, _remove_oid)
+        return deleted
 
     async def update_control(
         self, device_id: str, control_id: str, req: ControlUpdateRequest
@@ -1729,6 +1880,37 @@ class SimulatorManager:
             trigger_count=existing.trigger_count if existing else 0,
         )
         dev.thresholds[rule_id] = rule
+        saved_rule = {
+            "id": rule.id,
+            "name": rule.name,
+            "oid": rule.oid,
+            "operator": rule.operator,
+            "threshold": rule.threshold,
+            "trap_template_id": rule.trap_template_id,
+            "recovery_trap_template_id": rule.recovery_trap_template_id,
+            "cooldown_sec": rule.cooldown_sec,
+            "enabled": rule.enabled,
+        }
+
+        def _save_rule(state: dict[str, Any]) -> None:
+            rules = [
+                x
+                for x in (state.get("thresholds") or [])
+                if isinstance(x, dict) and x.get("id") != rule.id
+            ]
+            rules.append(saved_rule)
+            state["thresholds"] = rules
+            deleted_ids = [
+                str(x)
+                for x in (state.get("deleted_threshold_ids") or [])
+                if str(x) != rule.id
+            ]
+            if deleted_ids:
+                state["deleted_threshold_ids"] = deleted_ids
+            else:
+                state.pop("deleted_threshold_ids", None)
+
+        self._mutate_device_state(device_id, _save_rule)
         await self.evaluate_thresholds(device_id, target_oids={rule.oid})
         return self._enrich_threshold(dev, dev.thresholds[rule_id])
 
@@ -1743,6 +1925,25 @@ class SimulatorManager:
             return False
         del dev.thresholds[rule_id]
         dev.threshold_last_fired_mono.pop(rule_id, None)
+        is_base = self._is_base_profile_threshold(dev, rule_id)
+
+        def _remove_rule(state: dict[str, Any]) -> None:
+            rules = [
+                x
+                for x in (state.get("thresholds") or [])
+                if isinstance(x, dict) and x.get("id") != rule_id
+            ]
+            if rules:
+                state["thresholds"] = rules
+            else:
+                state.pop("thresholds", None)
+            if is_base:
+                deleted_ids = [str(x) for x in (state.get("deleted_threshold_ids") or [])]
+                if rule_id not in deleted_ids:
+                    deleted_ids.append(rule_id)
+                state["deleted_threshold_ids"] = deleted_ids
+
+        self._mutate_device_state(device_id, _remove_rule)
         return True
 
     async def evaluate_thresholds(
@@ -2081,6 +2282,7 @@ class SimulatorManager:
         dev.traps = {t.id: copy.deepcopy(t) for t in prof.traps}
         dev.thresholds = {r.id: copy.deepcopy(r) for r in prof.thresholds}
         dev.active_scenarios.clear()
+        self._apply_persisted_device_state(dev)
 
     async def reload_profile_devices(self, profile_id: str) -> list[str]:
         if self.sim_mode == "hub":
@@ -2137,6 +2339,48 @@ class SimulatorManager:
             "platform": loaded.platform,
             "oid_count": len(loaded.raw_oids),
             "reloaded_devices": reloaded,
+        }
+
+    async def import_profile_walk(
+        self,
+        profile_id: str,
+        content: str,
+        fmt: str = "auto",
+        vendor: Optional[str] = None,
+        device_type: Optional[str] = None,
+        platform: Optional[str] = None,
+        default_port: int = 161,
+        overwrite: bool = False,
+    ) -> dict[str, Any]:
+        from backend.simulation.walk_importer import convert_walk_to_profile
+
+        result = convert_walk_to_profile(
+            profile_id=profile_id,
+            content=content,
+            fmt=fmt,  # type: ignore[arg-type]
+            vendor=vendor,
+            device_type=device_type,
+            platform=platform,
+            default_port=default_port,
+        )
+        safe_id = result.profile.profile_id
+        target = self.profiles_dir / f"{safe_id}.yaml"
+        if target.exists() and not overwrite:
+            raise FileExistsError(
+                f"Profile '{safe_id}' already exists. Enable overwrite to replace it."
+            )
+        saved = save_profile_yaml(self.profiles_dir, safe_id, result.yaml_content)
+        self.profiles[saved.profile_id] = saved
+        return {
+            "id": saved.profile_id,
+            "format": result.detected_format,
+            "vendor": saved.vendor,
+            "device_type": saved.device_type,
+            "platform": saved.platform,
+            "sys_object_id": saved.sys_object_id,
+            "oid_count": result.oid_count,
+            "skipped_lines": result.skipped_lines,
+            "warnings": result.warnings,
         }
 
     async def delete_profile(self, profile_id: str) -> bool:

@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { DeviceDetail, SnmpV2Config, SnmpV3User } from "../api/client";
-import { buildSnmpCommand, copyToClipboard, getSnmpCliCopyMeta } from "../utils/snmpCli";
+import { buildSnmpCommand, copyToClipboard, formatCliCopyToast, getSnmpCliCopyMeta } from "../utils/snmpCli";
 
 const HEX_ENGINE_ID_RE = /^[0-9a-fA-F]{10,64}$/;
 const MASKED_SENTINEL = "********";
@@ -143,7 +143,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
 
       {/* Unsaved Changes Banner */}
       {isDirty && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-amber-950/20 px-4 py-2.5 text-xs">
+        <div className="sticky top-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-[#1b170e]/95 backdrop-blur px-4 py-2.5 text-xs shadow-lg">
           <div className="flex items-center gap-2 text-amber-200 font-medium">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             You have unsaved credential changes. Save to reload the live SNMP agent.
@@ -414,10 +414,11 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                         type="button"
                         onClick={() => {
                           const cliMeta = getSnmpCliCopyMeta("WALK", "v3");
+                          const cmd = buildSnmpCommand(device, "WALK", "1.3.6.1.2.1.1", "v3", u);
                           handleCopy(
                             `v3cli:${idx}`,
-                            buildSnmpCommand(device, "WALK", "1.3.6.1.2.1.1", "v3", u),
-                            `${cliMeta.toast} for ${u.username}`
+                            cmd,
+                            formatCliCopyToast(`${cliMeta.toast} for ${u.username}`, cmd)
                           );
                         }}
                         title={`${getSnmpCliCopyMeta("WALK", "v3").tooltip} for ${u.username || "this user"}`}

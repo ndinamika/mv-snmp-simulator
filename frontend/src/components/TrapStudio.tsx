@@ -9,6 +9,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Loader2,
   Pause,
   Pencil,
   Play,
@@ -112,6 +113,9 @@ export const TrapStudio: React.FC<Props> = ({
   const [repeatCount, setRepeatCount] = useState(1);
   const [intervalMs, setIntervalMs] = useState(500);
   const [sending, setSending] = useState(false);
+  const [testingDestId, setTestingDestId] = useState<string | null>(null);
+  const [selectedDestIds, setSelectedDestIds] = useState<string[]>([]);
+  const destSelectionInitRef = React.useRef(false);
 
   // Composer mode
   const [mode, setMode] = useState<"preset" | "custom">("preset");
@@ -141,7 +145,16 @@ export const TrapStudio: React.FC<Props> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadDestinations = async () => {
-    setDestinations(await api.listDestinations());
+    const list = await api.listDestinations();
+    setDestinations(list);
+    setSelectedDestIds((prev) => {
+      if (!destSelectionInitRef.current) {
+        destSelectionInitRef.current = true;
+        return list.filter((d) => d.enabled).map((d) => d.id);
+      }
+      const validIds = new Set(list.map((d) => d.id));
+      return prev.filter((id) => validIds.has(id));
+    });
   };
 
   useEffect(() => {
@@ -179,6 +192,17 @@ export const TrapStudio: React.FC<Props> = ({
     [destinations]
   );
 
+  const selectedDestinations = useMemo(
+    () => destinations.filter((d) => selectedDestIds.includes(d.id)),
+    [destinations, selectedDestIds]
+  );
+
+  const toggleSelectedDest = (id: string) => {
+    setSelectedDestIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const handleSelectTpl = (id: string) => {
     setSelectedTplId(id);
     const found = templates.find((t) => t.id === id);
@@ -187,36 +211,90 @@ export const TrapStudio: React.FC<Props> = ({
 
   const handleFire = async () => {
     if (!selectedDeviceId) return;
-    if (activeDestinations.length === 0) {
-      onNotify("Error: Enable at least one NMS trap destination before sending.");
+    if (selectedDestinations.length === 0) {
+      onNotify("Error: Select at least one trap target before sending.");
       return;
     }
+    const targetIds = selectedDestinations.map((d) => d.id);
     setSending(true);
     try {
       if (mode === "preset" && selectedTplId) {
         const logs = await api.sendTemplateTrap({
           device_id: selectedDeviceId,
           template_id: selectedTplId,
+          destination_ids: targetIds,
           override_varbinds: editableVbs,
           repeat_count: repeatCount,
           interval_ms: intervalMs,
         });
-        onNotify(`Dispatched ${logs.length} trap(s) from ${selectedDeviceId}`);
+        onNotify(
+          `Dispatched ${logs.length} trap(s) from ${selectedDeviceId} to ${targetIds.length} target(s)`
+        );
       } else {
         const logs = await api.sendCustomTrap({
           device_id: selectedDeviceId,
           trap_oid: customOid,
           varbinds: customVbs,
+          destination_ids: targetIds,
           repeat_count: repeatCount,
           interval_ms: intervalMs,
         });
-        onNotify(`Dispatched ${logs.length} custom trap(s)`);
+        onNotify(
+          `Dispatched ${logs.length} custom trap(s) to ${targetIds.length} target(s)`
+        );
       }
       onRefreshLogs();
     } catch (e) {
       onNotify(`Trap error: ${(e as Error).message}`);
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleTestSingleTarget = async (dest: TrapDestination) => {
+    if (!selectedDeviceId) {
+      onNotify("Error: Select a source device first.");
+      return;
+    }
+    setTestingDestId(dest.id);
+    try {
+      let logs: TrapLogEntry[];
+      if (selectedTplId) {
+        logs = await api.sendTemplateTrap({
+          device_id: selectedDeviceId,
+          template_id: selectedTplId,
+          destination_ids: [dest.id],
+          repeat_count: 1,
+          interval_ms: 50,
+        });
+      } else {
+        logs = await api.sendCustomTrap({
+          device_id: selectedDeviceId,
+          trap_oid: "1.3.6.1.4.1.99999.0.1",
+          varbinds: [
+            {
+              oid: "1.3.6.1.4.1.99999.1.1",
+              name: "testMessage",
+              type: "OctetString",
+              value: `NetSim test trap from ${selectedDeviceId}`,
+            },
+          ],
+          destination_ids: [dest.id],
+          repeat_count: 1,
+          interval_ms: 50,
+        });
+      }
+      const err = logs.find((l) => l.status === "error");
+      if (err) {
+        onNotify(`Test trap error (${dest.name}): ${err.error || "failed"}`);
+      } else {
+        onNotify(`Sent test trap to ${dest.name} (${dest.host}:${dest.port})`);
+      }
+      onRefreshLogs();
+    } catch (e) {
+      onNotify(`Test trap error (${dest.name}): ${(e as Error).message}`);
+    } finally {
+      setTestingDestId((cur) => (cur === dest.id ? null : cur));
     }
   };
 
@@ -647,6 +725,7 @@ export const TrapStudio: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => handleToggleDest(d)}
+                  title="Toggle target globally for automatic scenario & threshold traps"
                   className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                     d.enabled
                       ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
@@ -654,6 +733,21 @@ export const TrapStudio: React.FC<Props> = ({
                   }`}
                 >
                   {d.enabled ? "Active" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  disabled={testingDestId === d.id || !selectedDeviceId}
+                  onClick={() => handleTestSingleTarget(d)}
+                  title={`Send one test trap only to ${d.name}`}
+                  aria-label={`Send test trap to ${d.name}`}
+                  className="inline-flex items-center gap-1 rounded-md border border-noc-borderStrong bg-noc-inset px-2 py-1 text-[11px] font-medium text-amber-300 hover:border-amber-500/45 hover:bg-amber-500/15 transition disabled:opacity-50"
+                >
+                  {testingDestId === d.id ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Send className="w-3 h-3" />
+                  )}
+                  <span className="hidden sm:inline">Test</span>
                 </button>
                 <button
                   type="button"
@@ -886,8 +980,79 @@ export const TrapStudio: React.FC<Props> = ({
             ))}
           </div>
 
+          {/* Per-Send Target Selector */}
+          <div className="space-y-2 pt-3 border-t border-noc-border text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-300">
+                Targets for this send ({selectedDestinations.length}/{destinations.length})
+              </span>
+              {destinations.length > 1 && (
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedDestIds(destinations.filter((d) => d.enabled).map((d) => d.id))
+                    }
+                    className="text-sky-400 hover:underline"
+                  >
+                    Active only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDestIds(destinations.map((d) => d.id))}
+                    className="text-sky-400 hover:underline"
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDestIds([])}
+                    className="text-slate-400 hover:text-slate-200 hover:underline"
+                  >
+                    None
+                  </button>
+                </div>
+              )}
+            </div>
+            {destinations.length === 0 ? (
+              <div className="text-[11px] text-amber-400">
+                No trap destinations configured yet. Click &quot;Add NMS Target&quot; above.
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {destinations.map((d) => {
+                  const checked = selectedDestIds.includes(d.id);
+                  return (
+                    <label
+                      key={d.id}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer select-none transition ${
+                        checked
+                          ? "border-amber-500/45 bg-amber-500/15 text-amber-100"
+                          : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectedDest(d.id)}
+                        className="rounded border-noc-borderStrong bg-noc-surface text-amber-500 focus:ring-amber-500"
+                      />
+                      <span className="font-medium truncate max-w-[180px]">{d.name}</span>
+                      <span className="font-mono text-[10px] opacity-75">:{d.port}</span>
+                      {!d.enabled && (
+                        <span className="rounded bg-slate-800 px-1 py-px text-[9px] text-slate-400">
+                          Off
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Burst & Send Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-noc-border">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-noc-border/60">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-slate-400">Repeat:</span>
               <input
@@ -912,24 +1077,24 @@ export const TrapStudio: React.FC<Props> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {activeDestinations.length === 0 ? (
+              {selectedDestinations.length === 0 ? (
                 <span className="inline-flex items-center gap-1 text-xs text-amber-400">
-                  <AlertTriangle className="w-3.5 h-3.5" /> No active target enabled
+                  <AlertTriangle className="w-3.5 h-3.5" /> Select a target above
                 </span>
               ) : (
                 <span className="text-[11px] text-slate-400">
                   Sending to{" "}
-                  <strong className="text-emerald-300 font-mono">
-                    {activeDestinations.length}
+                  <strong className="text-amber-300 font-mono">
+                    {selectedDestinations.length}
                   </strong>{" "}
-                  active target{activeDestinations.length === 1 ? "" : "s"}
+                  selected target{selectedDestinations.length === 1 ? "" : "s"}
                 </span>
               )}
 
               <button
                 type="button"
                 onClick={handleFire}
-                disabled={sending || activeDestinations.length === 0}
+                disabled={sending || selectedDestinations.length === 0}
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 transition disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />

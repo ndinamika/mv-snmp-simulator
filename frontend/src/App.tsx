@@ -71,6 +71,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  formatCliCopyToast,
   getSnmpCliCopyMeta,
   resolveDisplayHost,
 } from "./utils/snmpCli";
@@ -150,7 +151,23 @@ export default function App() {
       return false;
     }
   });
+  const [showQuickStart, setShowQuickStart] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("netsim.hideQuickStart") !== "true";
+    } catch {
+      return true;
+    }
+  });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const dismissQuickStart = () => {
+    setShowQuickStart(false);
+    try {
+      localStorage.setItem("netsim.hideQuickStart", "true");
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   // Admin auth & runtime mode
   const [simMode, setSimMode] = useState<string>("standalone");
@@ -823,11 +840,12 @@ export default function App() {
     };
   }, [deviceDetail, devices]);
 
-  // Periodically refresh open device OIDs while telemetry is live so Quick Controls / OID Browser reflect background jitter
+  // Periodically refresh open device OIDs while telemetry is live (skipped when tab is hidden)
   useEffect(() => {
     if (!authenticated || page !== "device" || !selectedDeviceId) return;
     if (deviceTab !== "controls" && deviceTab !== "oids") return;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       api
         .listOids(selectedDeviceId)
         .then((list) => {
@@ -1767,6 +1785,97 @@ export default function App() {
               }}
             />
 
+            {/* Dismissible Single-IP Beginner Quick Start Guide */}
+            {showQuickStart && simMode === "standalone" && (
+              <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 px-4 py-3 text-xs space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold text-sky-200">
+                    <Info className="w-4 h-4 text-sky-400 shrink-0" />
+                    <span>Single-IP Quick Start</span>
+                    <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
+                      Beginner guide
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={dismissQuickStart}
+                    aria-label="Dismiss quick start guide"
+                    title="Hide guide"
+                    className="rounded p-0.5 text-slate-400 hover:bg-white/5 hover:text-white transition"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] leading-relaxed">
+                  <div className="rounded-lg border border-noc-border/80 bg-noc-surface/80 p-2.5 space-y-1.5">
+                    <div className="font-semibold text-slate-100">1. Choose device &amp; port</div>
+                    <p className="text-slate-400">
+                      {isSinglePort161Mode
+                        ? "Port 161 mode active — switch devices anytime with the dropdown above."
+                        : "Use Port 161 if your NMS expects standard UDP 161 (1 active device at a time on 1 IP)."}
+                    </p>
+                    {!isSinglePort161Mode && (
+                      <button
+                        type="button"
+                        disabled={switchingMode}
+                        onClick={() => handleSwitchPortMode("single_161")}
+                        className="rounded-md bg-sky-600/25 border border-sky-500/40 px-2 py-0.5 font-medium text-sky-200 hover:bg-sky-600/40 transition disabled:opacity-50"
+                      >
+                        Switch to Port 161
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="rounded-lg border border-noc-border/80 bg-noc-surface/80 p-2.5 space-y-1.5">
+                    <div className="font-semibold text-slate-100">2. Point your NMS here</div>
+                    <p className="text-slate-400">
+                      Poll <code className="font-mono text-slate-200">{displayEndpoint}</code> with v2c{" "}
+                      <code className="font-mono text-slate-200">public</code> or v3{" "}
+                      <code className="font-mono text-slate-200">snmpadmin</code>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyDeviceText("qs:ep", displayEndpoint, `Copied endpoint ${displayEndpoint}`)
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-noc-borderStrong bg-noc-inset px-2 py-0.5 font-mono text-slate-200 hover:border-sky-500/40 hover:text-sky-300 transition"
+                    >
+                      {copiedDeviceKey === "qs:ep" ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-slate-400" />
+                      )}
+                      Copy {displayEndpoint}
+                    </button>
+                  </div>
+
+                  <div className="rounded-lg border border-noc-border/80 bg-noc-surface/80 p-2.5 space-y-1.5">
+                    <div className="font-semibold text-slate-100">3. Test faults &amp; traps</div>
+                    <p className="text-slate-400">
+                      Trigger alert/recovery scenarios or send test traps to your NMS receiver (Multi-IP is optional under Fleet).
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => selectDeviceTab("scenarios")}
+                        className="rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-medium text-amber-200 hover:bg-amber-500/25 transition"
+                      >
+                        Fault Scenarios
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate({ page: "traps" })}
+                        className="rounded-md border border-noc-borderStrong bg-noc-inset px-2 py-0.5 font-medium text-slate-200 hover:border-sky-500/40 hover:text-sky-300 transition"
+                      >
+                        Trap Studio
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {!liveDeviceDetail.running && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
                 <div className="flex items-center gap-2">
@@ -1826,10 +1935,11 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     const meta = getSnmpCliCopyMeta("WALK");
+                    const cmd = buildSnmpWalkCommand(liveDeviceDetail);
                     copyDeviceText(
                       "dev:cli",
-                      buildSnmpWalkCommand(liveDeviceDetail),
-                      `${meta.toast} for ${liveDeviceDetail.name}`
+                      cmd,
+                      formatCliCopyToast(`${meta.toast} for ${liveDeviceDetail.name}`, cmd)
                     );
                   }}
                   title={getSnmpCliCopyMeta("WALK").tooltip}

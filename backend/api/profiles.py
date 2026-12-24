@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Literal, Optional
+
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.simulation.manager import SimulatorManager
 
@@ -15,6 +17,17 @@ class ProfileYamlPayload(BaseModel):
     reload_devices: bool = False
 
 
+class ProfileImportPayload(BaseModel):
+    profile_id: str
+    content: str
+    format: Literal["auto", "snmpwalk", "snmprec"] = "auto"
+    vendor: Optional[str] = None
+    device_type: Optional[str] = None
+    platform: Optional[str] = None
+    default_port: int = Field(default=161, ge=1, le=65535)
+    overwrite: bool = False
+
+
 def _mgr(request: Request) -> SimulatorManager:
     return request.app.state.manager
 
@@ -22,6 +35,25 @@ def _mgr(request: Request) -> SimulatorManager:
 @router.get("")
 async def list_profiles(request: Request):
     return _mgr(request).list_profiles()
+
+
+@router.post("/import")
+async def import_profile(request: Request, body: ProfileImportPayload):
+    try:
+        return await _mgr(request).import_profile_walk(
+            profile_id=body.profile_id,
+            content=body.content,
+            fmt=body.format,
+            vendor=body.vendor,
+            device_type=body.device_type,
+            platform=body.platform,
+            default_port=body.default_port,
+            overwrite=body.overwrite,
+        )
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/{profile_id}")

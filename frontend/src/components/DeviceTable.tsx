@@ -14,6 +14,7 @@ import {
   analyzeMetric,
   buildSnmpWalkCommand,
   copyToClipboard,
+  formatCliCopyToast,
   getSnmpCliCopyMeta,
 } from "../utils/snmpCli";
 import { DeviceIcon } from "./DeviceCard";
@@ -189,11 +190,12 @@ export const DeviceTable: React.FC<Props> = ({
                       type="button"
                       onClick={(e) => {
                         const cliMeta = getSnmpCliCopyMeta("WALK");
+                        const cmd = buildSnmpWalkCommand(d);
                         handleCopy(
                           e,
                           `cli:${d.id}`,
-                          buildSnmpWalkCommand(d),
-                          `${cliMeta.toast} for ${d.name}`
+                          cmd,
+                          formatCliCopyToast(`${cliMeta.toast} for ${d.name}`, cmd)
                         );
                       }}
                       title={getSnmpCliCopyMeta("WALK").tooltip}
