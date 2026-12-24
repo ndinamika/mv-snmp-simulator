@@ -329,7 +329,7 @@ def call_llm(
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.2,
-        "max_tokens": 2000,
+        "max_tokens": 8192,
         "response_format": {"type": "json_object"},
     }
     response = _http_json(
@@ -342,7 +342,13 @@ def call_llm(
     )
     if not isinstance(response, dict) or not response.get("choices"):
         raise RuntimeError(f"Unexpected LLM response structure from {endpoint}: {str(response)[:300]}")
-    content = response["choices"][0]["message"]["content"]
+    choice = response["choices"][0]
+    if choice.get("finish_reason") == "length":
+        print(
+            "Warning: LLM response hit max_tokens limit (finish_reason=length); output may be truncated.",
+            file=sys.stderr,
+        )
+    content = choice["message"]["content"]
     return parse_review_json(content)
 
 
