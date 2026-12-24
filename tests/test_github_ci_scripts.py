@@ -152,3 +152,18 @@ def test_pr_review_parse_non_json_falls_back_to_comment() -> None:
     parsed = pr_review.parse_review_json("plain text review without json")
     assert parsed["verdict"] == "COMMENT"
     assert "plain text review" in parsed["raw_note"]
+
+
+def test_pr_review_resolve_chat_completions_url() -> None:
+    assert (
+        pr_review.resolve_chat_completions_url("https://generativelanguage.googleapis.com/v1beta/openai/")
+        == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )
+    assert (
+        pr_review.resolve_chat_completions_url("https://api.openai.com/v1/chat/completions")
+        == "https://api.openai.com/v1/chat/completions"
+    )
+    assert (
+        pr_review.resolve_chat_completions_url("")
+        == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated PR reviewer powered by GitHub Models (advisory by default)."""
+"""Automated PR reviewer powered by an OpenAI-compatible LLM API (Gemini default)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-MODELS_ENDPOINT = "https://models.github.ai/inference/chat/completions"
+DEFAULT_LLM_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+DEFAULT_MODEL = "gemini-3.8-flash"
 GITHUB_API_BASE = "https://api.github.com"
 
 IGNORED_FILE_PATTERNS = (
@@ -37,7 +38,16 @@ LABEL_DEFINITIONS = {
     "needs-human-review": ("FBCA04", "Touches sensitive config, Docker, or workflow files"),
 }
 
-REVIEW_MARKER = "<!-- github-models-pr-review -->"
+REVIEW_MARKER = "<!-- ai-pr-review -->"
+
+
+def resolve_chat_completions_url(base_or_endpoint: str) -> str:
+    cleaned = base_or_endpoint.strip().rstrip("/")
+    if not cleaned:
+        cleaned = DEFAULT_LLM_BASE_URL
+    if cleaned.endswith("/chat/completions"):
+        return cleaned
+    return f"{cleaned}/chat/completions"
 
 
 def should_ignore_file(filename: str) -> bool:
@@ -251,11 +261,12 @@ def _http_json(
     method: str = "GET",
     token: str,
     payload: dict[str, Any] | None = None,
+    accept: str = "application/vnd.github+json",
     timeout: int = 60,
 ) -> Any:
     headers = {
         "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github+json",
+        "Accept": accept,
         "User-Agent": "mv-snmp-simulator-pr-review",
     }
     data = None
@@ -265,13 +276,24 @@ def _http_json(
 
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read().decode("utf-8")
-        return json.loads(body) if body else None
+        body = resp.read().decode("utf-8", errors="replace")
+        if not body.strip():
+            return None
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError as exc:
+            content_type = resp.headers.get("Content-Type", "unknown")
+            snippet = body[:300].replace("\n", " ")
+            raise RuntimeError(
+                f"Expected JSON from {url} (HTTP {resp.status}, Content-Type: {content_type}), "
+                f"got: {snippet!r}"
+            ) from exc
 
 
-def call_github_model(
+def call_llm(
     *,
-    token: str,
+    api_key: str,
+    endpoint: str,
     model: str,
     instructions_text: str,
     pr_title: str,
@@ -307,10 +329,19 @@ def call_github_model(
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.2,
-        "max_tokens": 1800,
+        "max_tokens": 2000,
         "response_format": {"type": "json_object"},
     }
-    response = _http_json(MODELS_ENDPOINT, method="POST", token=token, payload=payload, timeout=90)
+    response = _http_json(
+        endpoint,
+        method="POST",
+        token=api_key,
+        payload=payload,
+        accept="application/json",
+        timeout=90,
+    )
+    if not isinstance(response, dict) or not response.get("choices"):
+        raise RuntimeError(f"Unexpected LLM response structure from {endpoint}: {str(response)[:300]}")
     content = response["choices"][0]["message"]["content"]
     return parse_review_json(content)
 
@@ -376,12 +407,25 @@ def main() -> int:
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     pr_raw = os.environ.get("GH_PR_NUMBER", "").strip()
-    model = os.environ.get("PR_REVIEW_MODEL", "openai/gpt-4o").strip() or "openai/gpt-4o"
+    llm_api_key = (
+        os.environ.get("LLM_API_KEY", "").strip()
+        or os.environ.get("GEMINI_API_KEY", "").strip()
+    )
+    llm_endpoint = resolve_chat_completions_url(
+        os.environ.get("LLM_BASE_URL", DEFAULT_LLM_BASE_URL)
+    )
+    model = os.environ.get("PR_REVIEW_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     blocking_mode = os.environ.get("REVIEW_BLOCKING", "false").strip().lower() == "true"
     max_diff_chars = int(os.environ.get("MAX_DIFF_CHARS", "60000"))
 
     if not token or not repo or not pr_raw:
         print("Missing required env vars: GITHUB_TOKEN, GITHUB_REPOSITORY, GH_PR_NUMBER", file=sys.stderr)
+        return 1
+    if not llm_api_key:
+        print(
+            "Missing LLM API key: add GEMINI_API_KEY (or LLM_API_KEY) in Settings -> Secrets and variables -> Actions.",
+            file=sys.stderr,
+        )
         return 1
 
     pr_number = int(pr_raw)
@@ -404,8 +448,9 @@ def main() -> int:
     )
 
     try:
-        result = call_github_model(
-            token=token,
+        result = call_llm(
+            api_key=llm_api_key,
+            endpoint=llm_endpoint,
             model=model,
             instructions_text=instructions_text,
             pr_title=pr.get("title", ""),
@@ -414,7 +459,10 @@ def main() -> int:
         )
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")[:500]
-        print(f"GitHub Models API error ({exc.code}): {err_body}", file=sys.stderr)
+        print(f"LLM API error ({exc.code}) from {llm_endpoint}: {err_body}", file=sys.stderr)
+        return 1
+    except RuntimeError as exc:
+        print(f"LLM API error: {exc}", file=sys.stderr)
         return 1
 
     body = format_review_markdown(
