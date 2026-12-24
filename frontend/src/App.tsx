@@ -5,7 +5,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Cpu,
   FileCode2,
   Flame,
   Info,
@@ -978,12 +977,14 @@ export default function App() {
       >
         <div className={`flex items-center w-full ${compact ? "justify-center" : "justify-between"}`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 shrink-0 rounded-lg bg-sky-500/15 border border-sky-500/35 flex items-center justify-center">
-              <Cpu className="w-5 h-5 text-sky-400" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="MV SNMP Simulator logo"
+              className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_0_8px_rgba(56,189,248,0.22)]"
+            />
             {!compact && (
               <div className="min-w-0">
-                <h1 className="font-bold text-sm tracking-tight text-white truncate">NetSim SNMP</h1>
+                <h1 className="font-bold text-sm tracking-tight text-white truncate">MV SNMP Simulator</h1>
                 <p className="text-[11px] text-slate-400 truncate">SNMP Validation Bench</p>
               </div>
             )}
@@ -1227,8 +1228,12 @@ export default function App() {
             <Menu className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-sky-400" />
-            <span className="font-bold text-sm text-white">NetSim SNMP</span>
+            <img
+              src="/logo.png"
+              alt="MV SNMP Simulator logo"
+              className="h-6 w-6 shrink-0 object-contain"
+            />
+            <span className="font-bold text-sm text-white">MV SNMP Simulator</span>
           </div>
         </div>
         <button

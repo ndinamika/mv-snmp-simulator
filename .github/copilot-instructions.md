@@ -1,4 +1,4 @@
-# Repository Instructions — NetSim SNMP Simulator
+# Repository Instructions — MV SNMP Simulator
 
 ## Project Overview
 Multi-vendor SNMPv2c & SNMPv3 (USM) polling and trap simulator with:

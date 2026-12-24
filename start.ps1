@@ -16,7 +16,7 @@ if (-not (Test-Path "frontend\dist\index.html")) {
 
 Write-Host ""
 Write-Host "=====================================================" -ForegroundColor Green
-Write-Host " NetSim SNMP Simulator Starting" -ForegroundColor Green
+Write-Host " MV SNMP Simulator Starting" -ForegroundColor Green
 Write-Host " Web Dashboard : http://localhost:8080" -ForegroundColor Yellow
 Write-Host " REST API Docs : http://localhost:8080/docs" -ForegroundColor Yellow
 Write-Host " Trap Receiver : UDP 127.0.0.1:1160" -ForegroundColor Yellow

@@ -1,4 +1,4 @@
-# NetSim SNMP — Multi-Vendor Polling & Trap Simulator
+# MV SNMP Simulator — Multi-Vendor Polling & Trap Simulator
 
 An interactive **SNMPv2c & SNMPv3 (USM authPriv)** simulator with a live Web Dashboard, REST API, WebSocket monitoring stream, one-click fault injection scenarios, and editable YAML profiles covering **Cisco**, **F5 BIG-IP**, and **Check Point**.
 
