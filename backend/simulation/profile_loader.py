@@ -3,30 +3,37 @@
 from __future__ import annotations
 
 import contextlib
-from dataclasses import dataclass, field
 import os
-from pathlib import Path
 import tempfile
 import threading
 import time
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterator
+
 import yaml
-
-try:
-    import fcntl
-except ImportError:  # Windows
-    fcntl = None  # type: ignore[assignment]
-
-try:
-    import msvcrt
-except ImportError:  # POSIX
-    msvcrt = None  # type: ignore[assignment]
 
 from backend.models.device import ControlDefinition, OidGeneratorConfig
 from backend.models.scenario import ScenarioDefinition, ThresholdRule
 from backend.models.trap import TrapTemplate
 from backend.snmp.oid_store import OidStore
 from backend.snmp.types import parse_oid
+
+fcntl: Any
+try:
+    import fcntl as _fcntl
+
+    fcntl = _fcntl
+except ImportError:  # Windows
+    fcntl = None
+
+msvcrt: Any
+try:
+    import msvcrt as _msvcrt
+
+    msvcrt = _msvcrt
+except ImportError:  # POSIX
+    msvcrt = None
 
 _LOCK_REGISTRY_GUARD = threading.Lock()
 _PROCESS_LOCKS: dict[str, threading.RLock] = {}
@@ -77,6 +84,12 @@ def file_lock(lock_path: Path) -> Iterator[None]:
 def atomic_write_text(target: Path, content: str) -> None:
     """Atomically write UTF-8 text via a temporary file in the same directory."""
     target.parent.mkdir(parents=True, exist_ok=True)
+    existing_mode: int | None = None
+    if target.exists():
+        try:
+            existing_mode = target.stat().st_mode & 0o777
+        except OSError:
+            existing_mode = None
     fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
     tmp_path = Path(tmp_name)
     try:
@@ -84,7 +97,28 @@ def atomic_write_text(target: Path, content: str) -> None:
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())
+        if existing_mode is not None:
+            try:
+                os.chmod(tmp_path, existing_mode)
+            except OSError:
+                pass
+        else:
+            try:
+                os.chmod(tmp_path, 0o644)
+            except OSError:
+                pass
         os.replace(tmp_path, target)
+        # Flush parent directory entry on POSIX so rename survives power loss
+        if os.name == "posix":
+            dir_fd = -1
+            try:
+                dir_fd = os.open(str(target.parent), os.O_RDONLY)
+                os.fsync(dir_fd)
+            except OSError:
+                pass
+            finally:
+                if dir_fd >= 0:
+                    os.close(dir_fd)
     except Exception:
         try:
             tmp_path.unlink(missing_ok=True)

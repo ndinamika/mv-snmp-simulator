@@ -145,20 +145,24 @@ export const TrapStudio: React.FC<Props> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadDestinations = async () => {
-    const list = await api.listDestinations();
-    setDestinations(list);
-    setSelectedDestIds((prev) => {
-      if (!destSelectionInitRef.current) {
-        destSelectionInitRef.current = true;
-        return list.filter((d) => d.enabled).map((d) => d.id);
-      }
-      const validIds = new Set(list.map((d) => d.id));
-      return prev.filter((id) => validIds.has(id));
-    });
+    try {
+      const list = await api.listDestinations();
+      setDestinations(list);
+      setSelectedDestIds((prev) => {
+        if (!destSelectionInitRef.current) {
+          destSelectionInitRef.current = true;
+          return list.filter((d) => d.enabled).map((d) => d.id);
+        }
+        const validIds = new Set(list.map((d) => d.id));
+        return prev.filter((id) => validIds.has(id));
+      });
+    } catch (err) {
+      onNotify(`Failed loading trap destinations: ${(err as Error).message}`);
+    }
   };
 
   useEffect(() => {
-    loadDestinations();
+    loadDestinations().catch(() => {});
     api
       .trapReceiverStatus()
       .then(setReceiverStatus)
@@ -175,16 +179,28 @@ export const TrapStudio: React.FC<Props> = ({
 
   useEffect(() => {
     if (!selectedDeviceId) return;
-    api.listTrapTemplates(selectedDeviceId).then((tpls) => {
-      setTemplates(tpls);
-      if (tpls.length > 0) {
-        setSelectedTplId(tpls[0].id);
-        setEditableVbs(tpls[0].varbinds.map((v) => ({ ...v })));
-      } else {
-        setSelectedTplId("");
-        setEditableVbs([]);
-      }
-    });
+    let cancelled = false;
+    api
+      .listTrapTemplates(selectedDeviceId)
+      .then((tpls) => {
+        if (cancelled) return;
+        setTemplates(tpls);
+        if (tpls.length > 0) {
+          setSelectedTplId(tpls[0].id);
+          setEditableVbs(tpls[0].varbinds.map((v) => ({ ...v })));
+        } else {
+          setSelectedTplId("");
+          setEditableVbs([]);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          onNotify(`Failed loading trap templates: ${(err as Error).message}`);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDeviceId]);
 
   const activeDestinations = useMemo(

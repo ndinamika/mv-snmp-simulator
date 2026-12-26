@@ -154,12 +154,37 @@ The simulator writes both console logs and rotating log files (default `logs/`, 
 
 | Variable | Default | Description |
 |---|---|---|
-| `SIM_ADMIN_TOKEN` | *(empty)* | Optional API token protecting `/api/*` (via `X-API-Key` or `Authorization: Bearer`) and `/ws` (`?token=`). Prompts for unlock in the Web UI when set. |
-| `SIM_AGENT_TOKEN` | `SIM_ADMIN_TOKEN` | Shared internal secret for `hub` ↔ `agent` control traffic in Docker Compose mode. |
-| `SIM_CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173` | Comma-separated CORS allowlist for browser clients. |
+| `SIM_ADMIN_TOKEN` | *(empty)* | Optional API token protecting `/api/*` (via `X-API-Key` or `Authorization: Bearer`) and `/ws` (via `Sec-WebSocket-Protocol: netsim-token.<token>`, header, or legacy `?token=`). Static SPA serving strictly rejects path traversal outside `frontend/dist`. Prompts for unlock in the Web UI when set. |
+| `SIM_AGENT_TOKEN` | `SIM_ADMIN_TOKEN` | Shared internal secret for `hub` ↔ `agent` control traffic (including `/api/traps/internal/*`) in Docker Compose mode. |
+| `SIM_CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173` | Comma-separated CORS allowlist (validated `http://`/`https://` origins or `*`). |
 
 ## Running Automated Tests
 
+**Linux / macOS:**
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+ruff check backend tests
+mypy backend
+```
+
+**Windows:**
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -v
+```
+
+## Non-Root Linux (`systemd`) Tip for UDP 161 / 162
+
+When running natively as a non-root user on Linux and binding privileged SNMP ports (`161`/`162`), grant only `CAP_NET_BIND_SERVICE` in your `systemd` unit rather than running as `root`:
+
+```ini
+[Service]
+User=netsim
+Group=netsim
+WorkingDirectory=/opt/mv-snmp-simulator
+ExecStart=/opt/mv-snmp-simulator/.venv/bin/python -m backend.main
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
 ```

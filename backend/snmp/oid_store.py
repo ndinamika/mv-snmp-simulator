@@ -62,10 +62,19 @@ class OidStore:
     ) -> StoredOid:
         oid_tuple = parse_oid(oid)
         oid_str = format_oid(oid_tuple)
+        # Validate that the value can be encoded as the declared SMIv2 type before mutating store
+        coerced_asn = to_pysnmp_value(value_type, value)
+        normalized_value = int(coerced_asn) if value_type in (
+            "Integer32",
+            "Gauge32",
+            "Counter32",
+            "Counter64",
+            "TimeTicks",
+        ) else value
 
         existing = self._entries.get(oid_tuple)
         if existing is not None:
-            existing.value = value
+            existing.value = normalized_value
             existing.value_type = value_type
             if name:
                 existing.name = name
@@ -80,7 +89,7 @@ class OidStore:
                 if is_baseline:
                     existing.baseline_rate_per_sec = generator.rate_per_sec
             if is_baseline:
-                existing.baseline_value = copy.deepcopy(value)
+                existing.baseline_value = copy.deepcopy(normalized_value)
             return existing
 
         entry = StoredOid(
@@ -89,8 +98,8 @@ class OidStore:
             name=name or oid_str,
             mib=mib,
             value_type=value_type,
-            value=value,
-            baseline_value=copy.deepcopy(value),
+            value=normalized_value,
+            baseline_value=copy.deepcopy(normalized_value),
             writable=writable,
             pinned=pinned,
             description=description,
@@ -137,6 +146,20 @@ class OidStore:
         candidate = self._keys[idx]
         return candidate[: len(oid_tuple)] == oid_tuple
 
+    def has_object_instance(self, oid: str | OidTuple) -> bool:
+        """True if any stored OID is a direct scalar/column instance under ``oid``."""
+        parent = parse_oid(oid)
+        parent_len = len(parent)
+        idx = bisect.bisect_left(self._keys, parent)
+        while idx < len(self._keys):
+            candidate = self._keys[idx]
+            if candidate[:parent_len] != parent:
+                return False
+            if len(candidate) == parent_len + 1:
+                return True
+            idx += 1
+        return False
+
     def get_next_pysnmp(self, oid: str | OidTuple):
         """Return lexicographic strictly greater (next_oid_tuple, pysnmp_val) or None."""
         oid_tuple = parse_oid(oid)
@@ -159,7 +182,14 @@ class OidStore:
         entry = self._entries.get(oid_tuple)
         if entry is None:
             raise KeyError(f"OID {format_oid(oid_tuple)} not found")
-        entry.value = value
+        coerced_asn = to_pysnmp_value(entry.value_type, value)
+        entry.value = int(coerced_asn) if entry.value_type in (
+            "Integer32",
+            "Gauge32",
+            "Counter32",
+            "Counter64",
+            "TimeTicks",
+        ) else value
         if pin is not None:
             entry.pinned = pin
         if rate_per_sec is not None and entry.generator is not None:

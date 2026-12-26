@@ -554,8 +554,10 @@ export function connectWs(
 
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const token = getAdminToken();
-    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws${qs}`);
+    // Pass admin token via WebSocket subprotocol instead of URL query string to avoid log/history leaks
+    const ws = token
+      ? new WebSocket(`${proto}://${window.location.host}/ws`, [`netsim-token.${token}`])
+      : new WebSocket(`${proto}://${window.location.host}/ws`);
     socket = ws;
 
     ws.onopen = () => {

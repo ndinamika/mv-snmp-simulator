@@ -41,8 +41,25 @@ _DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 _RAW_CORS_ORIGINS = os.getenv("SIM_CORS_ORIGINS", "").strip()
+
+
+def validate_cors_origins(origins: list[str]) -> list[str]:
+    validated: list[str] = []
+    for origin in origins:
+        cleaned = origin.strip()
+        if not cleaned:
+            continue
+        if cleaned == "*" or cleaned.startswith("http://") or cleaned.startswith("https://"):
+            validated.append(cleaned.rstrip("/") if cleaned != "*" else cleaned)
+        else:
+            raise ValueError(
+                f"Invalid CORS origin {cleaned!r}: must be '*' or start with http:// or https://"
+            )
+    return validated
+
+
 SIM_CORS_ORIGINS = (
-    [o.strip() for o in _RAW_CORS_ORIGINS.split(",") if o.strip()]
+    validate_cors_origins(_RAW_CORS_ORIGINS.split(","))
     if _RAW_CORS_ORIGINS
     else list(_DEFAULT_CORS_ORIGINS)
 )

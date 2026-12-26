@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from backend.models.trap import CustomTrapRequest, TrapDestination, TrapSendRequest
+from backend.models.trap import (
+    CustomTrapRequest,
+    InternalCustomTrapRequest,
+    InternalTrapSendRequest,
+    TrapDestination,
+    TrapSendRequest,
+)
 from backend.simulation.manager import SimulatorManager
 
 router = APIRouter(prefix="/api/traps", tags=["traps"])
@@ -56,7 +62,45 @@ async def send_template_trap(request: Request, body: TrapSendRequest):
 async def send_custom_trap(request: Request, body: CustomTrapRequest):
     try:
         return await _mgr(request).send_custom_trap(body)
-    except (KeyError, ValueError) as exc:
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/internal/send")
+async def internal_send_template_trap(request: Request, body: InternalTrapSendRequest):
+    mgr = _mgr(request)
+    if mgr.sim_mode != "agent":
+        raise HTTPException(
+            status_code=403,
+            detail="Internal trap forwarding endpoint is only available in agent mode",
+        )
+    try:
+        return await mgr.send_template_trap(
+            body, resolved_destinations=body.resolved_destinations
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/internal/send/custom")
+async def internal_send_custom_trap(request: Request, body: InternalCustomTrapRequest):
+    mgr = _mgr(request)
+    if mgr.sim_mode != "agent":
+        raise HTTPException(
+            status_code=403,
+            detail="Internal trap forwarding endpoint is only available in agent mode",
+        )
+    try:
+        return await mgr.send_custom_trap(
+            body, resolved_destinations=body.resolved_destinations
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

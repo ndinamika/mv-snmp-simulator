@@ -242,6 +242,8 @@ export const OidBrowser: React.FC<Props> = ({
         pinned: true,
       });
       setEditingOid(null);
+    } catch (err) {
+      onNotify?.(`Failed saving OID ${o.oid}: ${(err as Error).message}`);
     } finally {
       setSavingEdit(false);
     }
@@ -249,16 +251,20 @@ export const OidBrowser: React.FC<Props> = ({
 
   const handleAddOid = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onUpsert({
-      oid: newOid.trim(),
-      name: newName.trim() || newOid.trim(),
-      mib: "CUSTOM-MIB",
-      type: newType,
-      value: newVal,
-      writable: true,
-      pinned: true,
-    });
-    setShowAdd(false);
+    try {
+      await onUpsert({
+        oid: newOid.trim(),
+        name: newName.trim() || newOid.trim(),
+        mib: "CUSTOM-MIB",
+        type: newType,
+        value: newVal,
+        writable: true,
+        pinned: true,
+      });
+      setShowAdd(false);
+    } catch (err) {
+      onNotify?.(`Failed adding OID ${newOid.trim()}: ${(err as Error).message}`);
+    }
   };
 
   const handleCopy = async (key: string, text: string, label: string) => {

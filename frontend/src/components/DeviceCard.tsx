@@ -109,18 +109,13 @@ export const DeviceCard: React.FC<Props> = ({
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={isUnreachable ? -1 : 0}
+    <article
       aria-disabled={isUnreachable}
-      onClick={() => {
-        if (!isUnreachable) onSelect(device.id);
-      }}
-      onKeyDown={(e) => {
-        if (!isUnreachable && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          onSelect(device.id);
-        }
+      onClick={(e) => {
+        if (isUnreachable) return;
+        const target = e.target as HTMLElement;
+        if (target.closest("button, a, input, select, textarea")) return;
+        onSelect(device.id);
       }}
       className={`group relative flex flex-col justify-between rounded-xl bg-noc-surface p-4 transition-all duration-150 ${
         isUnreachable
@@ -150,12 +145,15 @@ export const DeviceCard: React.FC<Props> = ({
               <DeviceIcon role={device.device_type} className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3
-                className="font-semibold text-sm leading-tight text-slate-100 line-clamp-2 group-hover:text-sky-300 transition-colors"
+              <button
+                type="button"
+                disabled={isUnreachable}
+                onClick={() => onSelect(device.id)}
+                className="text-left font-semibold text-sm leading-tight text-slate-100 line-clamp-2 group-hover:text-sky-300 transition-colors disabled:cursor-not-allowed"
                 title={device.name}
               >
                 {device.name}
-              </h3>
+              </button>
               <p className="text-[11px] text-slate-400 truncate mt-0.5" title={device.platform}>
                 {device.platform}
               </p>
@@ -382,7 +380,7 @@ export const DeviceCard: React.FC<Props> = ({
           <span className="text-emerald-400/90 text-[11px] font-medium">Healthy</span>
         )}
       </div>
-    </div>
+    </article>
   );
 };
 

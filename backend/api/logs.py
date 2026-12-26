@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from pathlib import Path
 from typing import Literal
@@ -11,6 +12,28 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from backend.logging_config import get_logging_info
 
 router = APIRouter(prefix="/api/logs", tags=["logs"])
+
+
+def _read_tail_lines(log_path: Path, lines: int) -> list[str]:
+    """Read the last N lines of a log file using bounded reverse-block reads."""
+    with log_path.open("rb") as fh:
+        fh.seek(0, 2)
+        file_size = fh.tell()
+        if file_size == 0:
+            return []
+        chunk_size = 65536
+        pos = file_size
+        chunks: list[bytes] = []
+        newline_count = 0
+        while pos > 0 and newline_count <= lines:
+            read_size = min(chunk_size, pos)
+            pos -= read_size
+            fh.seek(pos)
+            data = fh.read(read_size)
+            chunks.append(data)
+            newline_count += data.count(b"\n")
+        raw = b"".join(reversed(chunks)).decode("utf-8", errors="replace")
+        return list(deque((line.rstrip("\r") for line in raw.splitlines()), maxlen=lines))
 
 
 @router.get("/status")
@@ -50,6 +73,5 @@ async def tail_log_file(
     if not log_path.exists():
         return {"file": file, "path": str(log_path), "count": 0, "lines": []}
 
-    with log_path.open("r", encoding="utf-8", errors="replace") as fh:
-        tail = list(deque((line.rstrip("\r\n") for line in fh), maxlen=lines))
+    tail = await asyncio.to_thread(_read_tail_lines, log_path, lines)
     return {"file": file, "path": str(log_path), "count": len(tail), "lines": tail}

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 SECRET_MASK = "********"
 
@@ -62,6 +63,26 @@ class SnmpV3User(BaseModel):
     priv_key: str = "PrivPass123!"
     writable: bool = True
 
+    @model_validator(mode="after")
+    def _validate_rfc3414(self) -> "SnmpV3User":
+        if not self.username or not self.username.strip():
+            raise ValueError("SNMPv3 username cannot be empty")
+        if self.priv_protocol != "NONE" and self.auth_protocol == "NONE":
+            raise ValueError(
+                f"SNMPv3 user '{self.username}': priv_protocol requires auth_protocol != 'NONE'"
+            )
+        if self.auth_protocol != "NONE" and not is_masked_secret(self.auth_key):
+            if len(self.auth_key) < 8:
+                raise ValueError(
+                    f"SNMPv3 user '{self.username}': auth_key must be at least 8 characters (RFC 3414)"
+                )
+        if self.priv_protocol != "NONE" and not is_masked_secret(self.priv_key):
+            if len(self.priv_key) < 8:
+                raise ValueError(
+                    f"SNMPv3 user '{self.username}': priv_key must be at least 8 characters (RFC 3414)"
+                )
+        return self
+
     def redacted(self) -> "SnmpV3User":
         return self.model_copy(
             update={
@@ -69,6 +90,26 @@ class SnmpV3User(BaseModel):
                 "priv_key": SECRET_MASK if self.priv_key else "",
             }
         )
+
+
+def validate_v3_user_resolved(user: SnmpV3User) -> None:
+    """Validate an SNMPv3 user whose masked secrets have already been resolved."""
+    if not user.username or not user.username.strip():
+        raise ValueError("SNMPv3 username cannot be empty")
+    if user.priv_protocol != "NONE" and user.auth_protocol == "NONE":
+        raise ValueError(
+            f"SNMPv3 user '{user.username}': priv_protocol requires auth_protocol != 'NONE'"
+        )
+    if user.auth_protocol != "NONE":
+        if is_masked_secret(user.auth_key) or len(user.auth_key) < 8:
+            raise ValueError(
+                f"SNMPv3 user '{user.username}': auth_key must be at least 8 characters (RFC 3414)"
+            )
+    if user.priv_protocol != "NONE":
+        if is_masked_secret(user.priv_key) or len(user.priv_key) < 8:
+            raise ValueError(
+                f"SNMPv3 user '{user.username}': priv_key must be at least 8 characters (RFC 3414)"
+            )
 
 
 class OidGeneratorConfig(BaseModel):

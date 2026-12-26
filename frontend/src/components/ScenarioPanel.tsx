@@ -184,6 +184,9 @@ export const ScenarioPanel: React.FC<Props> = ({
     setBusyId(id);
     try {
       await fn();
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Scenario action '${id}' failed:`, err);
     } finally {
       setBusyId(null);
     }

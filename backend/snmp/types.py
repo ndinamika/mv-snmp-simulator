@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from typing import Any
+
 from pysnmp.entity import config
-from pysnmp.proto.api import v2c
 from pysnmp.hlapi.v3arch.asyncio import (
     usmAesCfb128Protocol,
     usmAesCfb192Protocol,
@@ -19,6 +19,7 @@ from pysnmp.hlapi.v3arch.asyncio import (
     usmNoAuthProtocol,
     usmNoPrivProtocol,
 )
+from pysnmp.proto.api import v2c
 
 from backend.models.device import AuthProtocol, PrivProtocol, SnmpValueType
 
@@ -80,21 +81,56 @@ def format_oid(oid: OidTuple | str) -> str:
     return ".".join(str(x) for x in oid)
 
 
+def _to_exact_int(value: Any, value_type: str) -> int:
+    """Parse an integer without losing precision on 64-bit values."""
+    if isinstance(value, bool):
+        raise ValueError(f"Invalid {value_type} value {value!r}: boolean not allowed")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ValueError(f"Invalid {value_type} value {value!r}")
+        if not value.is_integer():
+            raise ValueError(f"Invalid {value_type} value {value!r}: expected an integer")
+        return int(value)
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            raise ValueError(f"Invalid {value_type} value: empty string")
+        try:
+            return int(s, 10)
+        except ValueError:
+            try:
+                f = float(s)
+            except ValueError as exc:
+                raise ValueError(f"Invalid {value_type} value {value!r}: not an integer") from exc
+            if f != f or f in (float("inf"), float("-inf")) or not f.is_integer():
+                raise ValueError(f"Invalid {value_type} value {value!r}: expected an integer")
+            return int(f)
+    try:
+        return int(value)
+    except Exception as exc:
+        raise ValueError(f"Invalid {value_type} value {value!r}: not an integer") from exc
+
+
 def to_pysnmp_value(value_type: SnmpValueType, value: Any):
     """Convert a Python primitive into the corresponding PySNMP SMIv2 ASN.1 object."""
     if value_type == "Integer32":
-        return v2c.Integer32(int(float(value)))
+        v = _to_exact_int(value, value_type)
+        if v < -(2**31) or v > 2**31 - 1:
+            raise ValueError(f"Integer32 value {v} out of range [-2147483648, 2147483647]")
+        return v2c.Integer32(v)
     if value_type == "Gauge32":
-        v = max(0, min(0xFFFFFFFF, int(float(value))))
+        v = max(0, min(0xFFFFFFFF, _to_exact_int(value, value_type)))
         return v2c.Gauge32(v)
     if value_type == "Counter32":
-        v = int(float(value)) % (2**32)
+        v = _to_exact_int(value, value_type) % (2**32)
         return v2c.Counter32(v)
     if value_type == "Counter64":
-        v = int(float(value)) % (2**64)
+        v = _to_exact_int(value, value_type) % (2**64)
         return v2c.Counter64(v)
     if value_type == "TimeTicks":
-        v = int(float(value)) % (2**32)
+        v = _to_exact_int(value, value_type) % (2**32)
         return v2c.TimeTicks(v)
     if value_type == "IpAddress":
         return v2c.IpAddress(str(value).strip())
@@ -128,6 +164,6 @@ def from_pysnmp_value(val: Any) -> tuple[SnmpValueType, Any]:
 
 def make_engine_id_hex(device_id: str) -> str:
     """Derive a deterministic RFC 3411 compliant SNMPv3 engine ID hex string."""
-    # Enterprise ID 80009999 (private test enterprise) + format 04 (text) + device_id bytes
+    # Enterprise ID 0x4e20 (20000, private test enterprise) + format 04 (text) + device_id bytes
     encoded = device_id.encode("ascii", errors="ignore")[:16].hex()
     return f"80004e2004{encoded}"

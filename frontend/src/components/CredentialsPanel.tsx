@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -56,13 +56,10 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
 
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    setV2(device.snmp_v2);
-    setUsers(device.snmp_v3_users);
-    setEngineId(device.engine_id);
-    setError(null);
-  }, [device.id, device.snmp_v2, device.snmp_v3_users, device.engine_id]);
+  const lastDeviceIdRef = useRef<string>(device.id);
+  const lastSyncedCredsRef = useRef<string>(
+    JSON.stringify({ v2: device.snmp_v2, users: device.snmp_v3_users, engineId: device.engine_id })
+  );
 
   const isDirty = useMemo(() => {
     return (
@@ -71,6 +68,30 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
       engineId !== device.engine_id
     );
   }, [v2, users, engineId, device.snmp_v2, device.snmp_v3_users, device.engine_id]);
+
+  // Reset drafts on device switch, or when server credentials change AND user has no unsaved edits
+  useEffect(() => {
+    const serverSnapshot = JSON.stringify({
+      v2: device.snmp_v2,
+      users: device.snmp_v3_users,
+      engineId: device.engine_id,
+    });
+    if (lastDeviceIdRef.current !== device.id) {
+      lastDeviceIdRef.current = device.id;
+      lastSyncedCredsRef.current = serverSnapshot;
+      setV2(device.snmp_v2);
+      setUsers(device.snmp_v3_users);
+      setEngineId(device.engine_id);
+      setError(null);
+      return;
+    }
+    if (serverSnapshot !== lastSyncedCredsRef.current && !isDirty) {
+      lastSyncedCredsRef.current = serverSnapshot;
+      setV2(device.snmp_v2);
+      setUsers(device.snmp_v3_users);
+      setEngineId(device.engine_id);
+    }
+  }, [device.id, device.snmp_v2, device.snmp_v3_users, device.engine_id, isDirty]);
 
   const toggleReveal = (key: string) =>
     setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));

@@ -1,6 +1,7 @@
 """Integration tests: real UDP SNMPv2c & SNMPv3 polling against all 6 vendor profiles."""
 
 import socket
+
 import pytest
 from pysnmp.hlapi.v3arch.asyncio import (
     CommunityData,

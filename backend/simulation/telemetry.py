@@ -20,6 +20,7 @@ class TelemetryEngine:
         self.manager = manager
         self.interval_sec = interval_sec
         self._task: asyncio.Task | None = None
+        self._threshold_task: asyncio.Task | None = None
         self._stop_event = asyncio.Event()
 
     def start(self) -> None:
@@ -30,13 +31,25 @@ class TelemetryEngine:
 
     async def stop(self) -> None:
         self._stop_event.set()
-        if self._task is not None:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
-            self._task = None
+        for attr in ("_threshold_task", "_task"):
+            task = getattr(self, attr)
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                setattr(self, attr, None)
+
+    def _schedule_threshold_eval(self) -> None:
+        # Run threshold evaluation/INFORM delivery off the main telemetry tick loop
+        # so slow or unreachable INFORM targets never stall counter ticks or WS telemetry.
+        if self._threshold_task is not None and not self._threshold_task.done():
+            return
+        self._threshold_task = asyncio.create_task(
+            self.manager.evaluate_all_thresholds(),
+            name="snmp-threshold-eval",
+        )
 
     async def _run(self) -> None:
         tick = 0
@@ -45,7 +58,7 @@ class TelemetryEngine:
                 await asyncio.sleep(self.interval_sec)
                 tick += 1
                 self.tick_once(self.interval_sec)
-                await self.manager.evaluate_all_thresholds()
+                self._schedule_threshold_eval()
                 # Push live UI telemetry every 2 seconds
                 if tick % 2 == 0:
                     await self.manager.broadcast_telemetry()

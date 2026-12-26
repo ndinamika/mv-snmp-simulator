@@ -66,13 +66,22 @@ export const DeviceTable: React.FC<Props> = ({
             return (
               <tr
                 key={d.id}
-                onClick={() => {
-                  if (!isUnreachable) onSelect(d.id);
+                tabIndex={isUnreachable ? -1 : 0}
+                onClick={(e) => {
+                  if (isUnreachable) return;
+                  if ((e.target as HTMLElement).closest("button, a, input, select")) return;
+                  onSelect(d.id);
+                }}
+                onKeyDown={(e) => {
+                  if (!isUnreachable && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    onSelect(d.id);
+                  }
                 }}
                 className={`transition-colors ${
                   isUnreachable
                     ? "cursor-not-allowed bg-rose-950/15 opacity-80"
-                    : "cursor-pointer hover:bg-noc-elevated/80"
+                    : "cursor-pointer hover:bg-noc-elevated/80 focus:outline-none focus:bg-noc-elevated/80"
                 } ${hasFault ? "bg-amber-950/10" : ""}`}
               >
                 <td className="px-3 py-2.5">

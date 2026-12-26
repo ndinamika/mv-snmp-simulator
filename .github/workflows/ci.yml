@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   backend-tests:
-    name: Backend Tests (pytest)
+    name: Backend Lint & Tests (pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,19 +25,25 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           cache: pip
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Run ruff lint
+        run: ruff check backend tests
+
+      - name: Run mypy type check
+        run: mypy backend
 
       - name: Run pytest
         run: pytest -v
 
   frontend-build:
-    name: Frontend Build (TypeScript + Vite)
+    name: Frontend Type-Check & Build (TypeScript + Vite)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -71,7 +77,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.13"
 
       - name: Install PyYAML
         run: pip install pyyaml

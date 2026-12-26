@@ -1,12 +1,42 @@
 # Optional Multi-IP Docker Compose deployment:
 # Each simulated device gets its own dedicated IP on standard UDP port 161,
 # managed centrally from the Web Dashboard on http://localhost:8080.
+#
+# NOTE: In Docker Compose mode, sim-hub receives traps at 172.28.0.10:162.
+# Update the built-in trap destination host/port in the UI (or config/trap_destinations.yaml)
+# to 172.28.0.10:162 so agent containers send traps to sim-hub instead of their own loopback.
+
+x-agent-common: &agent-common
+  image: mv-snmp-simulator:local
+  restart: unless-stopped
+  cap_add:
+    - NET_BIND_SERVICE
+  security_opt:
+    - no-new-privileges:true
+  deploy:
+    resources:
+      limits:
+        cpus: "0.50"
+        memory: 256M
+  volumes:
+    - ./profiles:/app/profiles
+    - ./config:/app/config
 
 services:
   sim-hub:
     build: .
+    image: mv-snmp-simulator:local
     container_name: snmp-sim-hub
     restart: unless-stopped
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
     environment:
       SIM_MODE: hub
       SIM_HTTP_PORT: "8080"
@@ -41,9 +71,8 @@ services:
         condition: service_healthy
 
   cisco-rtr-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-cisco-rtr-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-rtr-01
@@ -59,9 +88,8 @@ services:
         ipv4_address: 172.28.0.11
 
   cisco-sw-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-cisco-sw-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-sw-01
@@ -77,9 +105,8 @@ services:
         ipv4_address: 172.28.0.12
 
   cisco-wlc-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-cisco-wlc-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-wlc-01
@@ -95,9 +122,8 @@ services:
         ipv4_address: 172.28.0.13
 
   cisco-fw-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-cisco-fw-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cisco-fw-01
@@ -113,9 +139,8 @@ services:
         ipv4_address: 172.28.0.14
 
   f5-lb-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-f5-lb-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: f5-lb-01
@@ -131,9 +156,8 @@ services:
         ipv4_address: 172.28.0.15
 
   cp-fw-01:
-    build: .
+    <<: *agent-common
     container_name: snmp-cp-fw-01
-    restart: unless-stopped
     environment:
       SIM_MODE: agent
       SIM_AGENT_DEVICE_ID: cp-fw-01

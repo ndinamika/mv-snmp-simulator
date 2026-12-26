@@ -1,0 +1,30 @@
+# Version control & editor metadata
+.git/
+.github/
+.agents/
+.vscode/
+.idea/
+AGENTS.md
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend build artifacts & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Runtime logs & transient config state
+logs/
+config/.*.lock
+config/device_state.yaml
+
+# Tests & docs not needed in runtime image
+tests/
+scripts/
+*.md
