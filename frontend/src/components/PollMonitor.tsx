@@ -406,7 +406,7 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
               <th className="px-2 py-2.5">Result / Diagnostic</th>
               <th
                 className="w-[74px] px-2.5 py-2.5 text-right whitespace-nowrap"
-                title="Includes simulated 1–15 ms network transport RTT on sub-millisecond loopback polls"
+                title="Measured agent processing latency plus any configured chaos delay"
               >
                 Latency
               </th>
@@ -442,8 +442,16 @@ export const PollMonitor: React.FC<Props> = ({ devices, pollLogs, onRefresh }) =
                 return (
                   <React.Fragment key={rowKey}>
                     <tr
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
                       onClick={() => setExpandedKey(isExpanded ? null : rowKey)}
-                      className={`cursor-pointer transition-colors ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setExpandedKey(isExpanded ? null : rowKey);
+                        }
+                      }}
+                      className={`cursor-pointer transition-colors focus:outline-none focus:bg-noc-elevated/80 ${
                         isError
                           ? "bg-rose-950/20 hover:bg-rose-950/30"
                           : isMiss

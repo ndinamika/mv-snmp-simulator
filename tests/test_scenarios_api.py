@@ -1,6 +1,7 @@
 """FastAPI REST API & fault scenario integration tests."""
 
 import socket
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 

@@ -204,7 +204,9 @@ async def list_oids(
 async def upsert_oid(request: Request, device_id: str, body: OidUpsertRequest):
     try:
         return await _mgr(request).upsert_oid(device_id, body)
-    except (KeyError, ValueError) as exc:
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

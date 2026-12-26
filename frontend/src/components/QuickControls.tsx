@@ -112,6 +112,9 @@ export const QuickControls: React.FC<Props> = ({
     try {
       await onUpdateControl(c.id, val, emitTrapOnToggle);
       flashApplied(c.id);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Failed updating control ${c.id}:`, err);
     } finally {
       inFlightRef.current.delete(c.id);
       clearDraft(c.id);
@@ -149,6 +152,9 @@ export const QuickControls: React.FC<Props> = ({
       clearDraft(c.id);
       clearTextDraft(c.id);
       flashApplied(c.id);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Failed unpinning OID ${c.oid}:`, err);
     } finally {
       setBusyId(null);
     }

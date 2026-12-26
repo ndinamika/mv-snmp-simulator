@@ -2,6 +2,7 @@
 
 import asyncio
 import socket
+
 import pytest
 from fastapi.testclient import TestClient
 from pysnmp.hlapi.v3arch.asyncio import (
@@ -177,12 +178,12 @@ async def test_nms_poll_metadata_auth_failures_and_traffic_log(tmp_path):
 
         events = list(mgr.poll_logs)
 
-        # Verify enriched GET event (includes simulated 1–15 ms RTT floor on loopback)
+        # Verify enriched GET event records real measured latency (>= 0.0 ms, no fabricated RTT)
         v2_gets = [e for e in events if e.operation == "GET" and e.version == "v2c" and e.status == "ok"]
         assert v2_gets
         assert v2_gets[0].source.startswith("127.0.0.1:")
         assert v2_gets[0].security_name == "public"
-        assert v2_gets[0].latency_ms >= 1.0
+        assert v2_gets[0].latency_ms >= 0.0
 
         # Verify GETBULK is distinguished from GETNEXT
         assert any(e.operation == "GETBULK" and e.version == "v2c" for e in events)

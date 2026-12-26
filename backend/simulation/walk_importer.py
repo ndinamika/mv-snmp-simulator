@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import ipaddress
 import re
+from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
+
 import yaml
 
 from backend.models.device import SnmpValueType

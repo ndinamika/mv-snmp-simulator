@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 from pysnmp.hlapi.v3arch.asyncio import (
     CommunityData,
@@ -34,7 +34,51 @@ traffic_logger = get_traffic_logger()
 
 
 class SnmpTrapSender:
-    """Sends SNMPv2c and SNMPv3 Traps or Informs to configured destinations."""
+    """Sends SNMPv2c and SNMPv3 Traps or Informs to configured destinations.
+
+    Maintains a persistent ``SnmpEngine`` per authoritative EngineID so
+    RFC 3414 ``snmpEngineBoots`` / ``snmpEngineTime`` advance monotonically
+    across traps and bursts do not churn dispatcher sockets.
+    """
+
+    def __init__(self) -> None:
+        self._engines: dict[str, SnmpEngine] = {}
+
+    def _get_engine(self, engine_id_hex: Optional[str]) -> tuple[SnmpEngine, str]:
+        if engine_id_hex:
+            key = engine_id_hex.lower()
+            cached = self._engines.get(key)
+            if cached is not None:
+                return cached, key
+            snmp_engine = SnmpEngine(snmpEngineID=v2c.OctetString(bytes.fromhex(key)))
+            self._engines[key] = snmp_engine
+            return snmp_engine, key
+
+        key = "__default__"
+        cached = self._engines.get(key)
+        if cached is not None:
+            return cached, cached.snmpEngineID.asOctets().hex()
+        snmp_engine = SnmpEngine()
+        self._engines[key] = snmp_engine
+        return snmp_engine, snmp_engine.snmpEngineID.asOctets().hex()
+
+    def remove_engine(self, engine_id_hex: Optional[str]) -> None:
+        if not engine_id_hex:
+            return
+        eng = self._engines.pop(engine_id_hex.lower(), None)
+        if eng is not None:
+            try:
+                eng.close_dispatcher()
+            except Exception:
+                pass
+
+    def close(self) -> None:
+        for eng in list(self._engines.values()):
+            try:
+                eng.close_dispatcher()
+            except Exception:
+                pass
+        self._engines.clear()
 
     async def send_trap(
         self,
@@ -53,13 +97,8 @@ class SnmpTrapSender:
         clean_trap_oid = format_oid(parse_oid(trap_oid))
         ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-        # Build explicit engine ID so SNMPv3 trap receivers can authenticate consistently
-        if engine_id_hex:
-            snmp_engine = SnmpEngine(snmpEngineID=v2c.OctetString(bytes.fromhex(engine_id_hex)))
-        else:
-            snmp_engine = SnmpEngine()
-
-        effective_engine_id = engine_id_hex or snmp_engine.snmpEngineID.asOctets().hex()
+        # Reuse persistent engine ID so SNMPv3 trap receivers see monotonic engineBoots/engineTime
+        snmp_engine, effective_engine_id = self._get_engine(engine_id_hex)
         if destination.version == "v3":
             security_name = destination.v3_username
             if destination.v3_auth_protocol == "NONE":
@@ -139,6 +178,7 @@ class SnmpTrapSender:
                 notif,
             )
 
+            status: Literal["sent", "received", "error"]
             if error_indication:
                 err_msg = str(error_indication)
                 status = "error"
@@ -161,11 +201,6 @@ class SnmpTrapSender:
                 }
                 for vb in varbinds
             ]
-        finally:
-            try:
-                snmp_engine.close_dispatcher()
-            except Exception:
-                pass
 
         delivery_note: Optional[str] = None
         if status == "sent" and destination.pdu_type != "inform":

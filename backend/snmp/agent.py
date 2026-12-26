@@ -22,6 +22,7 @@ from backend.models.device import (
     SnmpV2Config,
     SnmpV3User,
     validate_engine_id_hex,
+    validate_v3_user_resolved,
 )
 from backend.snmp.instrum import DynamicMibInstrumController
 from backend.snmp.observer import format_transport_address, register_agent_observers
@@ -101,6 +102,7 @@ class ChaosUdpAsyncioTransport(udp.UdpAsyncioTransport):
                 return
             chaos.delayed_packets += 1
             cb = self._callback_function
+            applied_delay = delay_ms
 
             def _deliver() -> None:
                 self._pending_handles.discard(handle)
@@ -108,6 +110,9 @@ class ChaosUdpAsyncioTransport(udp.UdpAsyncioTransport):
                     return
                 if self.transport is not None and self.transport.is_closing():
                     return
+                engine_ref = getattr(self, "_sim_engine", None)
+                if engine_ref is not None:
+                    engine_ref._sim_last_chaos_delay_ms = applied_delay
                 cb(self, transportAddress, datagram)
 
             handle = self.loop.call_later(delay_ms / 1000.0, _deliver)
@@ -151,6 +156,8 @@ class SnmpDeviceAgent:
 
         self._engine: Optional[engine.SnmpEngine] = None
         self._transport: Optional[udp.UdpAsyncioTransport] = None
+        self._instrum_ctrl: Optional[DynamicMibInstrumController] = None
+        self._observer_ctx: dict[str, str] = {"device_name": self.device_name}
         self._running: bool = False
 
     def update_chaos(self, req: DeviceChaosUpdate) -> DeviceChaosConfig:
@@ -183,6 +190,11 @@ class SnmpDeviceAgent:
         if self._running:
             return
 
+        # Validate credentials and EngineID BEFORE binding any UDP socket
+        validate_engine_id_hex(self.engine_id)
+        for user in self.snmp_v3_users:
+            validate_v3_user_resolved(user)
+
         engine_id_bytes = bytes.fromhex(self.engine_id)
         snmp_engine = engine.SnmpEngine(snmpEngineID=v2c.OctetString(engine_id_bytes))
 
@@ -194,110 +206,130 @@ class SnmpDeviceAgent:
             device_name=self.device_name,
             chaos=self.chaos,
             on_poll=self._on_poll,
-        ).open_server_mode((self.bind_ip, self.port))
-        config.add_transport(snmp_engine, udp.DOMAIN_NAME, transport)
+        )
+        try:
+            transport.open_server_mode((self.bind_ip, self.port))
+            transport._sim_engine = snmp_engine
+            config.add_transport(snmp_engine, udp.DOMAIN_NAME, transport)
 
-        # Wait until the asyncio UDP datagram endpoint is actually bound
-        if getattr(transport, "_lport", None) is not None:
-            await transport._lport
+            # Wait until the asyncio UDP datagram endpoint is actually bound
+            if getattr(transport, "_lport", None) is not None:
+                await transport._lport
 
-        # Configure SNMPv2c communities
-        if self.snmp_v2.enabled:
-            if self.snmp_v2.read_community:
-                config.add_v1_system(
+            # Configure SNMPv2c communities
+            if self.snmp_v2.enabled:
+                if self.snmp_v2.read_community:
+                    config.add_v1_system(
+                        snmp_engine,
+                        "ro-area",
+                        self.snmp_v2.read_community,
+                    )
+                    config.add_vacm_user(
+                        snmp_engine,
+                        2,
+                        "ro-area",
+                        "noAuthNoPriv",
+                        readSubTree=(1, 3, 6),
+                        writeSubTree=(1, 3, 6)
+                        if self.snmp_v2.read_community == self.snmp_v2.write_community
+                        else (),
+                    )
+                if (
+                    self.snmp_v2.write_community
+                    and self.snmp_v2.write_community != self.snmp_v2.read_community
+                ):
+                    config.add_v1_system(
+                        snmp_engine,
+                        "rw-area",
+                        self.snmp_v2.write_community,
+                    )
+                    config.add_vacm_user(
+                        snmp_engine,
+                        2,
+                        "rw-area",
+                        "noAuthNoPriv",
+                        readSubTree=(1, 3, 6),
+                        writeSubTree=(1, 3, 6),
+                    )
+
+            # Configure SNMPv3 USM users
+            for user in self.snmp_v3_users:
+                auth_proto = AUTH_PROTOCOL_MAP[user.auth_protocol]
+                priv_proto = PRIV_PROTOCOL_MAP[user.priv_protocol]
+                auth_key = user.auth_key if user.auth_protocol != "NONE" else None
+                priv_key = user.priv_key if user.priv_protocol != "NONE" else None
+
+                if user.auth_protocol == "NONE":
+                    sec_level = "noAuthNoPriv"
+                    priv_proto = config.USM_PRIV_NONE
+                    priv_key = None
+                elif user.priv_protocol == "NONE":
+                    sec_level = "authNoPriv"
+                else:
+                    sec_level = "authPriv"
+
+                config.add_v3_user(
                     snmp_engine,
-                    "ro-area",
-                    self.snmp_v2.read_community,
+                    user.username,
+                    auth_proto,
+                    auth_key,
+                    priv_proto,
+                    priv_key,
                 )
                 config.add_vacm_user(
                     snmp_engine,
-                    2,
-                    "ro-area",
-                    "noAuthNoPriv",
+                    3,
+                    user.username,
+                    sec_level,
                     readSubTree=(1, 3, 6),
-                    writeSubTree=(1, 3, 6)
-                    if self.snmp_v2.read_community == self.snmp_v2.write_community
-                    else (),
-                )
-            if (
-                self.snmp_v2.write_community
-                and self.snmp_v2.write_community != self.snmp_v2.read_community
-            ):
-                config.add_v1_system(
-                    snmp_engine,
-                    "rw-area",
-                    self.snmp_v2.write_community,
-                )
-                config.add_vacm_user(
-                    snmp_engine,
-                    2,
-                    "rw-area",
-                    "noAuthNoPriv",
-                    readSubTree=(1, 3, 6),
-                    writeSubTree=(1, 3, 6),
+                    writeSubTree=(1, 3, 6) if user.writable else (),
                 )
 
-        # Configure SNMPv3 USM users
-        for user in self.snmp_v3_users:
-            auth_proto = AUTH_PROTOCOL_MAP[user.auth_protocol]
-            priv_proto = PRIV_PROTOCOL_MAP[user.priv_protocol]
-            auth_key = user.auth_key if user.auth_protocol != "NONE" else None
-            priv_key = user.priv_key if user.priv_protocol != "NONE" else None
-
-            if user.auth_protocol == "NONE":
-                sec_level = "noAuthNoPriv"
-                priv_proto = config.USM_PRIV_NONE
-                priv_key = None
-            elif user.priv_protocol == "NONE":
-                sec_level = "authNoPriv"
-            else:
-                sec_level = "authPriv"
-
-            config.add_v3_user(
-                snmp_engine,
-                user.username,
-                auth_proto,
-                auth_key,
-                priv_proto,
-                priv_key,
+            # Replace default context "" instrumentation with our dynamic OidStore controller
+            snmp_context = context.SnmpContext(snmp_engine)
+            self._observer_ctx["device_name"] = self.device_name
+            instrum_ctrl = DynamicMibInstrumController(
+                device_id=self.device_id,
+                device_name=self.device_name,
+                store=self.store,
+                on_poll=self._on_poll,
+                snmp_engine=snmp_engine,
             )
-            config.add_vacm_user(
-                snmp_engine,
-                3,
-                user.username,
-                sec_level,
-                readSubTree=(1, 3, 6),
-                writeSubTree=(1, 3, 6) if user.writable else (),
+            snmp_context.unregister_context_name(v2c.OctetString(""))
+            snmp_context.register_context_name(v2c.OctetString(""), instrum_ctrl)
+
+            register_agent_observers(
+                snmp_engine=snmp_engine,
+                device_id=self.device_id,
+                device_name=self.device_name,
+                port=self.port,
+                engine_id=self.engine_id,
+                on_poll=self._on_poll,
+                device_name_ref=self._observer_ctx,
             )
 
-        # Replace default context "" instrumentation with our dynamic OidStore controller
-        snmp_context = context.SnmpContext(snmp_engine)
-        instrum_ctrl = DynamicMibInstrumController(
-            device_id=self.device_id,
-            device_name=self.device_name,
-            store=self.store,
-            on_poll=self._on_poll,
-            snmp_engine=snmp_engine,
-        )
-        snmp_context.unregister_context_name(v2c.OctetString(""))
-        snmp_context.register_context_name(v2c.OctetString(""), instrum_ctrl)
-
-        register_agent_observers(
-            snmp_engine=snmp_engine,
-            device_id=self.device_id,
-            device_name=self.device_name,
-            port=self.port,
-            engine_id=self.engine_id,
-            on_poll=self._on_poll,
-        )
-
-        cmdrsp.GetCommandResponder(snmp_engine, snmp_context)
-        cmdrsp.NextCommandResponder(snmp_engine, snmp_context)
-        cmdrsp.BulkCommandResponder(snmp_engine, snmp_context)
-        cmdrsp.SetCommandResponder(snmp_engine, snmp_context)
+            cmdrsp.GetCommandResponder(snmp_engine, snmp_context)
+            cmdrsp.NextCommandResponder(snmp_engine, snmp_context)
+            cmdrsp.BulkCommandResponder(snmp_engine, snmp_context)
+            cmdrsp.SetCommandResponder(snmp_engine, snmp_context)
+        except Exception:
+            try:
+                snmp_engine.close_dispatcher()
+            except Exception:
+                pass
+            try:
+                transport.close_transport()
+            except Exception:
+                pass
+            self._engine = None
+            self._transport = None
+            self._instrum_ctrl = None
+            self._running = False
+            raise
 
         self._engine = snmp_engine
         self._transport = transport
+        self._instrum_ctrl = instrum_ctrl
         self._running = True
         v3_summary = [
             f"{u.username}({u.auth_protocol}/{u.priv_protocol}{',rw' if u.writable else ',ro'})"
@@ -324,7 +356,13 @@ class SnmpDeviceAgent:
             except Exception as exc:
                 logger.debug("Error closing dispatcher for %s: %s", self.device_id, exc)
             self._engine = None
-        self._transport = None
+        if self._transport is not None:
+            try:
+                self._transport.close_transport()
+            except Exception:
+                pass
+            self._transport = None
+        self._instrum_ctrl = None
         logger.info("Stopped SNMP agent %s on port %d", self.device_id, self.port)
 
     async def reload_credentials(
@@ -333,10 +371,13 @@ class SnmpDeviceAgent:
         snmp_v3_users: Optional[list[SnmpV3User]] = None,
         engine_id: Optional[str] = None,
     ) -> None:
-        # Validate EngineID BEFORE stopping the running SNMP agent
+        # Validate EngineID and SNMPv3 credentials BEFORE stopping the running SNMP agent
         validated_engine_id = (
             validate_engine_id_hex(engine_id) if engine_id is not None else None
         )
+        if snmp_v3_users is not None:
+            for user in snmp_v3_users:
+                validate_v3_user_resolved(user)
 
         prev_v2 = self.snmp_v2
         prev_v3 = list(self.snmp_v3_users)
@@ -381,6 +422,11 @@ class SnmpDeviceAgent:
 
         if device_name is not None:
             self.device_name = device_name
+            self._observer_ctx["device_name"] = device_name
+            if self._instrum_ctrl is not None:
+                self._instrum_ctrl.device_name = device_name
+            if isinstance(self._transport, ChaosUdpAsyncioTransport):
+                self._transport._device_name = device_name
 
         if not endpoint_changed:
             return

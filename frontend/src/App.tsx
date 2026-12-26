@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   LayoutList,
   ListTree,
-  Lock,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -66,6 +65,16 @@ import {
   type ToastVariant,
 } from "./components/ToastStack";
 import { ConfirmDialog, type ConfirmDialogOptions } from "./components/ConfirmDialog";
+import { AddDeviceModal, EditDeviceModal } from "./components/DeviceFormModal";
+import { AuthGate } from "./components/AuthGate";
+import {
+  buildHashRoute,
+  endpointsConflict,
+  parseHashRoute,
+  type DeviceTab,
+  type Page,
+  type RouteState,
+} from "./utils/routing";
 import {
   analyzeMetric,
   buildSnmpWalkCommand,
@@ -75,61 +84,8 @@ import {
   resolveDisplayHost,
 } from "./utils/snmpCli";
 
-type Page = "dashboard" | "device" | "traps" | "monitor" | "profiles";
-type DeviceTab = "oids" | "controls" | "scenarios" | "credentials";
 type StatusFilter = "all" | "online" | "stopped" | "faulted";
 type ViewMode = "grid" | "table";
-
-const VALID_TABS: DeviceTab[] = ["oids", "controls", "scenarios", "credentials"];
-
-function endpointsConflict(a: DeviceSummary, b: DeviceSummary): boolean {
-  if (a.port !== b.port) return false;
-  const ipA = (a.bind_ip || "0.0.0.0").trim();
-  const ipB = (b.bind_ip || "0.0.0.0").trim();
-  return ipA === ipB || ipA === "0.0.0.0" || ipB === "0.0.0.0";
-}
-
-interface RouteState {
-  page: Page;
-  deviceId: string | null;
-  deviceTab: DeviceTab;
-}
-
-function parseHashRoute(hash: string): RouteState {
-  const cleaned = hash.replace(/^#\/?/, "").trim();
-  if (!cleaned || cleaned === "workbench") {
-    return { page: "device", deviceId: null, deviceTab: "oids" };
-  }
-  if (cleaned === "dashboard" || cleaned === "fleet") {
-    return { page: "dashboard", deviceId: null, deviceTab: "oids" };
-  }
-  const parts = cleaned.split("/").filter(Boolean);
-  if (parts[0] === "devices" && parts[1]) {
-    const tabCandidate = parts[2] as DeviceTab | undefined;
-    const deviceTab =
-      tabCandidate && VALID_TABS.includes(tabCandidate) ? tabCandidate : "oids";
-    return {
-      page: "device",
-      deviceId: decodeURIComponent(parts[1]),
-      deviceTab,
-    };
-  }
-  if (parts[0] === "traps" || parts[0] === "monitor" || parts[0] === "profiles") {
-    return { page: parts[0], deviceId: null, deviceTab: "oids" };
-  }
-  return { page: "device", deviceId: null, deviceTab: "oids" };
-}
-
-function buildHashRoute(route: RouteState): string {
-  if (route.page === "device") {
-    if (route.deviceId) {
-      return `#/devices/${encodeURIComponent(route.deviceId)}/${route.deviceTab}`;
-    }
-    return "#/workbench";
-  }
-  if (route.page === "dashboard") return "#/fleet";
-  return `#/${route.page}`;
-}
 
 export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
@@ -137,10 +93,17 @@ export default function App() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(initialRoute.deviceId);
   const selectedDeviceIdRef = useRef<string | null>(initialRoute.deviceId);
   const [deviceTab, setDeviceTab] = useState<DeviceTab>(initialRoute.deviceTab);
+  const deviceTabRef = useRef<DeviceTab>(initialRoute.deviceTab);
+  const detailRequestSeqRef = useRef(0);
+  const detailRefreshTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     selectedDeviceIdRef.current = selectedDeviceId;
   }, [selectedDeviceId]);
+
+  useEffect(() => {
+    deviceTabRef.current = deviceTab;
+  }, [deviceTab]);
 
   // Shell layout state
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -333,18 +296,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  // Close Add / Edit modals on Escape
-  useEffect(() => {
-    if (!showAddModal && !showEditModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (showAddModal && !creatingDevice) setShowAddModal(false);
-        if (showEditModal && !savingEditDevice) setShowEditModal(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showAddModal, creatingDevice, showEditModal, savingEditDevice]);
+  // Modal Escape & focus trapping are handled inside DeviceFormModal.tsx
 
   const refreshDevices = useCallback(async () => {
     try {
@@ -367,6 +319,7 @@ export default function App() {
 
   const refreshDeviceDetail = useCallback(
     async (id: string) => {
+      const seq = ++detailRequestSeqRef.current;
       setLoadingDeviceDetail(true);
       try {
         const [det, oids, scens, thresholds, traps] = await Promise.all([
@@ -376,6 +329,10 @@ export default function App() {
           api.listThresholds(id),
           api.listTrapTemplates(id),
         ]);
+        // Discard stale responses if user switched devices while in flight
+        if (detailRequestSeqRef.current !== seq || selectedDeviceIdRef.current !== id) {
+          return;
+        }
         setDeviceDetail(det);
         setDevices((prev) =>
           prev.map((d) =>
@@ -399,10 +356,14 @@ export default function App() {
         setDeviceThresholds(thresholds);
         setDeviceTraps(traps);
       } catch (e) {
-        notify(`Failed to load device '${id}': ${(e as Error).message}`, "error");
-        navigate({ page: "dashboard" });
+        if (detailRequestSeqRef.current === seq) {
+          notify(`Failed to load device '${id}': ${(e as Error).message}`, "error");
+          navigate({ page: "dashboard" });
+        }
       } finally {
-        setLoadingDeviceDetail(false);
+        if (detailRequestSeqRef.current === seq) {
+          setLoadingDeviceDetail(false);
+        }
       }
     },
     [notify, navigate]
@@ -453,8 +414,23 @@ export default function App() {
               ? prev.map((d) => (d.id === updated.id ? updated : d))
               : [...prev, updated]
           );
-          if (selectedDeviceIdRef.current === updated.id) {
-            refreshDeviceDetail(updated.id).catch(() => {});
+          if (
+            selectedDeviceIdRef.current === updated.id &&
+            deviceTabRef.current !== "credentials"
+          ) {
+            // Debounce WS-triggered detail refreshes so bursts don't amplify into 10+ GETs
+            if (detailRefreshTimerRef.current !== null) {
+              window.clearTimeout(detailRefreshTimerRef.current);
+            }
+            detailRefreshTimerRef.current = window.setTimeout(() => {
+              detailRefreshTimerRef.current = null;
+              if (
+                selectedDeviceIdRef.current === updated.id &&
+                deviceTabRef.current !== "credentials"
+              ) {
+                refreshDeviceDetail(updated.id).catch(() => {});
+              }
+            }, 300);
           }
         } else if (msg.type === "device_deleted" && msg.data) {
           const deletedId = (msg.data as { id?: string }).id;
@@ -481,6 +457,10 @@ export default function App() {
     );
     wsHandleRef.current = handle;
     return () => {
+      if (detailRefreshTimerRef.current !== null) {
+        window.clearTimeout(detailRefreshTimerRef.current);
+        detailRefreshTimerRef.current = null;
+      }
       handle.close();
       wsHandleRef.current = null;
     };
@@ -2263,271 +2243,36 @@ export default function App() {
       </main>
 
       {/* Add Device Modal */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
-          onClick={() => !creatingDevice && setShowAddModal(false)}
-        >
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-device-title"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreateDevice}
-            className="animate-fade-scale-in w-full max-w-md rounded-xl border border-noc-borderStrong bg-noc-surface p-5 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 id="add-device-title" className="text-base font-bold text-white">
-                  Add Simulated Device
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Spawns a live UDP SNMP agent using a vendor YAML profile.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={creatingDevice}
-                onClick={() => setShowAddModal(false)}
-                aria-label="Close modal"
-                className="rounded-md p-1 text-slate-400 hover:bg-white/5 hover:text-white transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="text-slate-300 font-medium">Device ID (unique slug)</label>
-                <input
-                  required
-                  autoFocus
-                  value={newDev.id}
-                  onChange={(e) => setNewDev({ ...newDev, id: e.target.value })}
-                  placeholder="e.g. f5-lb-02"
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-slate-100 placeholder:text-slate-500"
-                />
-              </div>
-              <div>
-                <label className="text-slate-300 font-medium">Display Name</label>
-                <input
-                  required
-                  value={newDev.name}
-                  onChange={(e) => setNewDev({ ...newDev, name: e.target.value })}
-                  placeholder="e.g. F5 BIG-IP DR 02"
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-slate-100 placeholder:text-slate-500"
-                />
-              </div>
-              <div>
-                <label className="text-slate-300 font-medium">Vendor Profile Template</label>
-                <select
-                  value={newDev.profile}
-                  onChange={(e) => setNewDev({ ...newDev, profile: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-slate-100"
-                >
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.vendor} — {p.device_type} ({p.id})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-slate-300 font-medium">UDP Listening Port</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={65535}
-                  required
-                  value={newDev.port}
-                  onChange={(e) => setNewDev({ ...newDev, port: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-slate-100"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={creatingDevice}
-                onClick={() => setShowAddModal(false)}
-                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-noc-elevated hover:text-white transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={creatingDevice}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
-              >
-                {creatingDevice ? "Starting Agent..." : "Create & Start Agent"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AddDeviceModal
+        open={showAddModal}
+        busy={creatingDevice}
+        form={newDev}
+        profiles={profiles}
+        onChange={setNewDev}
+        onSubmit={handleCreateDevice}
+        onClose={() => setShowAddModal(false)}
+      />
 
       {/* Edit Device Modal */}
-      {showEditModal && deviceDetail && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
-          onClick={() => !savingEditDevice && setShowEditModal(false)}
-        >
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-device-title"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleUpdateDevice}
-            className="animate-fade-scale-in w-full max-w-md rounded-xl border border-noc-borderStrong bg-noc-surface p-5 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 id="edit-device-title" className="text-base font-bold text-white">
-                Edit Device ({deviceDetail.id})
-              </h3>
-              <button
-                type="button"
-                disabled={savingEditDevice}
-                onClick={() => setShowEditModal(false)}
-                aria-label="Close modal"
-                className="rounded-md p-1 text-slate-400 hover:bg-white/5 hover:text-white transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="text-slate-300 font-medium">Display Name</label>
-                <input
-                  required
-                  autoFocus
-                  value={editDev.name}
-                  onChange={(e) => setEditDev({ ...editDev, name: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-slate-100"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="text-slate-300 font-medium">
-                    Bind IP{" "}
-                    {simMode === "hub" && (
-                      <span className="text-[10px] text-slate-500">(Docker)</span>
-                    )}
-                  </label>
-                  <input
-                    required
-                    disabled={simMode === "hub"}
-                    value={editDev.bind_ip}
-                    onChange={(e) => setEditDev({ ...editDev, bind_ip: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-slate-100 disabled:opacity-50"
-                  />
-                </div>
-                <div>
-                  <label className="text-slate-300 font-medium">Display IP</label>
-                  <input
-                    required
-                    value={editDev.display_ip}
-                    onChange={(e) => setEditDev({ ...editDev, display_ip: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-slate-100"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-slate-300 font-medium">
-                  UDP Listening Port{" "}
-                  {simMode === "hub" && (
-                    <span className="text-[10px] text-slate-500">(Container-managed)</span>
-                  )}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={65535}
-                  required
-                  disabled={simMode === "hub"}
-                  value={editDev.port}
-                  onChange={(e) => setEditDev({ ...editDev, port: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-slate-100 disabled:opacity-50"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-slate-300 pt-1 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={editDev.auto_start}
-                  onChange={(e) => setEditDev({ ...editDev, auto_start: e.target.checked })}
-                  className="rounded border-slate-600 bg-slate-800 text-sky-500"
-                />
-                Auto-start SNMP agent on server startup
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={savingEditDevice}
-                onClick={() => setShowEditModal(false)}
-                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-noc-elevated hover:text-white transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingEditDevice}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
-              >
-                {savingEditDevice ? "Saving..." : "Save Changes"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <EditDeviceModal
+        open={showEditModal}
+        deviceId={deviceDetail?.id ?? null}
+        busy={savingEditDevice}
+        simMode={simMode}
+        form={editDev}
+        onChange={setEditDev}
+        onSubmit={handleUpdateDevice}
+        onClose={() => setShowEditModal(false)}
+      />
 
       {/* Admin Token Unlock Modal */}
-      {authRequired && !authenticated && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="auth-modal-title"
-            onSubmit={handleUnlock}
-            className="animate-fade-scale-in w-full max-w-sm rounded-xl border border-noc-borderStrong bg-noc-surface p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 shrink-0 rounded-lg bg-sky-500/20 border border-sky-500/40 flex items-center justify-center">
-                <Lock className="w-4 h-4 text-sky-400" />
-              </div>
-              <div>
-                <h3 id="auth-modal-title" className="text-base font-bold text-white">
-                  Admin Authentication Required
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Enter your SIM_ADMIN_TOKEN to unlock the dashboard.
-                </p>
-              </div>
-            </div>
-            {authError && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
-                {authError}
-              </div>
-            )}
-            <div>
-              <label className="text-xs text-slate-400">Admin API Token</label>
-              <input
-                type="password"
-                required
-                autoFocus
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste SIM_ADMIN_TOKEN..."
-                className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 font-mono text-xs text-slate-100"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition"
-            >
-              Unlock Control Plane
-            </button>
-          </form>
-        </div>
-      )}
+      <AuthGate
+        open={authRequired && !authenticated}
+        tokenInput={tokenInput}
+        authError={authError}
+        onTokenChange={setTokenInput}
+        onSubmit={handleUnlock}
+      />
     </div>
   );
 }

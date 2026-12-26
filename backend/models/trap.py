@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
+
 from pydantic import BaseModel, Field
 
-from .device import AuthProtocol, PrivProtocol, SECRET_MASK, SnmpValueType
+from .device import SECRET_MASK, AuthProtocol, PrivProtocol, SnmpValueType
 
 
 class TrapVarBind(BaseModel):
@@ -53,7 +54,6 @@ class TrapSendRequest(BaseModel):
     device_id: str
     template_id: str
     destination_ids: Optional[list[str]] = None
-    resolved_destinations: Optional[list[TrapDestination]] = None
     override_varbinds: Optional[list[TrapVarBind]] = None
     repeat_count: int = Field(default=1, ge=1, le=50)
     interval_ms: int = Field(default=500, ge=50, le=10000)
@@ -64,9 +64,20 @@ class CustomTrapRequest(BaseModel):
     trap_oid: str
     varbinds: list[TrapVarBind] = Field(default_factory=list)
     destination_ids: Optional[list[str]] = None
-    resolved_destinations: Optional[list[TrapDestination]] = None
     repeat_count: int = Field(default=1, ge=1, le=50)
     interval_ms: int = Field(default=500, ge=50, le=10000)
+
+
+class InternalTrapSendRequest(TrapSendRequest):
+    """Internal hub-to-agent trap request carrying resolved destinations."""
+
+    resolved_destinations: Optional[list[TrapDestination]] = None
+
+
+class InternalCustomTrapRequest(CustomTrapRequest):
+    """Internal hub-to-agent custom trap request carrying resolved destinations."""
+
+    resolved_destinations: Optional[list[TrapDestination]] = None
 
 
 class TrapLogEntry(BaseModel):

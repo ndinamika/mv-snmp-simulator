@@ -2,6 +2,7 @@
 
 import asyncio
 import socket
+
 import pytest
 
 from backend.models.device import CreateDeviceRequest
@@ -70,7 +71,7 @@ async def test_v2c_and_v3_traps_end_to_end():
             TrapSendRequest(device_id="trap-f5", template_id="service_down")
         )
         assert len(out_logs) == 2
-        assert all(l.status == "sent" for l in out_logs)
+        assert all(entry.status == "sent" for entry in out_logs)
 
         # 2. Send custom trap with custom varbinds
         custom_logs = await mgr.send_custom_trap(
@@ -102,15 +103,16 @@ async def test_v2c_and_v3_traps_end_to_end():
         inbound_versions = {t.version for t in inbound}
         assert "v2c" in inbound_versions
         assert "v3" in inbound_versions
-        assert all(l.delivery_note is None for l in out_logs)
+        assert all(entry.delivery_note is None for entry in out_logs)
     finally:
         await mgr.shutdown()
 
 
 @pytest.mark.asyncio
 async def test_unconfirmed_udp_trap_and_default_destinations():
-    import yaml
     from pathlib import Path
+
+    import yaml
 
     cfg = yaml.safe_load(
         (Path(__file__).resolve().parent.parent / "config" / "trap_destinations.yaml").read_text(
@@ -171,7 +173,7 @@ async def test_unconfirmed_udp_trap_and_default_destinations():
             TrapSendRequest(device_id="trap-note-f5", template_id="service_down")
         )
         assert len(out_logs) == 2
-        by_dest = {l.destination: l for l in out_logs}
+        by_dest = {entry.destination: entry for entry in out_logs}
         builtin_entry = next(v for k, v in by_dest.items() if f":{rx_port}" in k)
         ext_entry = next(v for k, v in by_dest.items() if f":{unheard_port}" in k)
         assert builtin_entry.status == "sent"

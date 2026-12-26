@@ -156,12 +156,16 @@ def _attach_sec_context_observers(snmp_engine: Any) -> None:
     snmp_engine._sim_sec_cache = sec_cache
 
     def _on_v2_sec(_engine: Any, _execpoint: str, variables: dict[str, Any], _cb_ctx: Any) -> None:
+        # PySNMP invokes secmod processIncomingMsg before rfc3412.receiveMessage:request;
+        # clear stale state here so each incoming message starts with a clean cache.
+        sec_cache.clear()
         comm = _safe_str(variables.get("communityName"))
         if comm:
             sec_cache["community"] = comm
             sec_cache["v2_sec_name"] = _safe_str(variables.get("securityName"))
 
     def _on_v3_sec(_engine: Any, _execpoint: str, variables: dict[str, Any], _cb_ctx: Any) -> None:
+        sec_cache.clear()
         uname = _safe_str(variables.get("userName"))
         if uname:
             sec_cache["v3_user"] = uname
@@ -260,8 +264,14 @@ def register_agent_observers(
     port: int,
     engine_id: str,
     on_poll: Optional[Callable[[PollEvent], None]] = None,
+    device_name_ref: Optional[dict[str, str]] = None,
 ) -> None:
     """Attach PySNMP observer callbacks to log auth/USM/VACM failures for an SNMP device agent."""
+
+    def _current_device_name() -> str:
+        if device_name_ref is not None:
+            return device_name_ref.get("device_name") or device_name
+        return device_name
 
     def _emit_error_event(
         operation: str,
@@ -277,7 +287,7 @@ def register_agent_observers(
         event = PollEvent(
             timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
             device_id=device_id,
-            device_name=device_name,
+            device_name=_current_device_name(),
             operation=operation,  # type: ignore[arg-type]
             requested_oids=oids or [],
             results=[],
@@ -303,7 +313,7 @@ def register_agent_observers(
             community = _safe_str(sec_params[0])
 
         status_info = variables.get("statusInformation")
-        err_ind = status_info.get("errorIndication") if hasattr(status_info, "get") else status_info
+        err_ind = status_info.get("errorIndication") if status_info is not None and hasattr(status_info, "get") else status_info
         reason = str(err_ind) if err_ind else "SNMPv1/v2c security check failed"
         hint = _troubleshooting_hint(err_ind, version)
         detail = f"{reason} ({hint})"
@@ -334,7 +344,7 @@ def register_agent_observers(
         )
 
         status_info = variables.get("statusInformation")
-        err_ind = status_info.get("errorIndication") if hasattr(status_info, "get") else status_info
+        err_ind = status_info.get("errorIndication") if status_info is not None and hasattr(status_info, "get") else status_info
         err_name = err_ind.__class__.__name__ if err_ind is not None else ""
         reason = str(err_ind) if err_ind else "SNMPv3 USM failure"
 
@@ -435,6 +445,13 @@ def register_agent_observers(
         )
 
     _attach_sec_context_observers(snmp_engine)
+
+    def _on_response_cleanup(_engine: Any, _execpoint: str, variables: dict[str, Any], _cb_ctx: Any) -> None:
+        _on_response_pdu(_engine, _execpoint, variables, _cb_ctx)
+        sec_cache = getattr(_engine, "_sim_sec_cache", None)
+        if isinstance(sec_cache, dict):
+            sec_cache.clear()
+
     snmp_engine.observer.register_observer(
         _on_v2_sm_failure, "rfc2576.prepareDataElements:sm-failure"
     )
@@ -442,7 +459,7 @@ def register_agent_observers(
         _on_v3_sm_failure, "rfc3412.prepareDataElements:sm-failure"
     )
     snmp_engine.observer.register_observer(
-        _on_response_pdu, "rfc3412.returnResponsePdu"
+        _on_response_cleanup, "rfc3412.returnResponsePdu"
     )
 
 
@@ -496,7 +513,7 @@ def register_trap_receiver_observers(
             community = _safe_str(sec_params[0])
 
         status_info = variables.get("statusInformation")
-        err_ind = status_info.get("errorIndication") if hasattr(status_info, "get") else status_info
+        err_ind = status_info.get("errorIndication") if status_info is not None and hasattr(status_info, "get") else status_info
         reason = str(err_ind) if err_ind else "Inbound trap community check failed"
         detail = f"{reason} ({_troubleshooting_hint(err_ind, version)})"
 
@@ -525,7 +542,7 @@ def register_trap_receiver_observers(
         )
 
         status_info = variables.get("statusInformation")
-        err_ind = status_info.get("errorIndication") if hasattr(status_info, "get") else status_info
+        err_ind = status_info.get("errorIndication") if status_info is not None and hasattr(status_info, "get") else status_info
         err_name = err_ind.__class__.__name__ if err_ind is not None else ""
         reason = str(err_ind) if err_ind else "Inbound SNMPv3 trap USM failure"
 

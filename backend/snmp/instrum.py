@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime
-import random
 import time
 from typing import Any, Callable, Optional
 
@@ -54,9 +53,13 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
         error_msg: Optional[str] = None,
     ) -> None:
         raw_latency_ms = (time.perf_counter() - start_ts) * 1000.0
-        # Add simulated network transport RTT (1–15 ms) on sub-millisecond loopback polls
-        simulated_rtt_ms = random.uniform(1.0, 14.8) if raw_latency_ms < 1.0 else 0.0
-        latency_ms = round(raw_latency_ms + simulated_rtt_ms, 2)
+        chaos_delay_ms = 0.0
+        if self._snmp_engine is not None:
+            delay_val = getattr(self._snmp_engine, "_sim_last_chaos_delay_ms", 0.0)
+            if isinstance(delay_val, (int, float)) and delay_val > 0:
+                chaos_delay_ms = float(delay_val)
+                self._snmp_engine._sim_last_chaos_delay_ms = 0.0
+        latency_ms = round(max(0.0, raw_latency_ms + chaos_delay_ms), 2)
         req_ctx = extract_request_context(self._snmp_engine)
         effective_op = operation
         if operation == "GETNEXT" and req_ctx.get("pdu_op") == "GETBULK":
@@ -139,11 +142,16 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
         rsp = []
         req_oids: list[str] = []
         res_summary: list[dict[str, str]] = []
+        ac_fun = context.get("acFun")
 
-        for oid, _val in varBinds:
+        for idx, (oid, val) in enumerate(varBinds):
             oid_tuple = parse_oid(oid)
             oid_str = format_oid(oid_tuple)
             req_oids.append(oid_str)
+
+            # Enforce VACM readSubTree per RFC 3415/3416
+            if ac_fun is not None and ac_fun("read", (oid, val), idx=idx, **context):
+                raise smi_error.NoAccessError(idx=idx, name=oid)
 
             hit = self.store.get_pysnmp(oid_tuple)
             if hit is not None:
@@ -157,8 +165,8 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
                     }
                 )
             else:
-                # RFC 3416: distinguish noSuchInstance vs noSuchObject
-                if self.store.has_prefix(oid_tuple[:-1]) if len(oid_tuple) > 1 else False:
+                # RFC 3416: distinguish noSuchInstance vs noSuchObject accurately
+                if len(oid_tuple) > 1 and self.store.has_object_instance(oid_tuple[:-1]):
                     ex = exval.noSuchInstance
                 else:
                     ex = exval.noSuchObject
@@ -175,8 +183,9 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
         rsp = []
         req_oids: list[str] = []
         res_summary: list[dict[str, str]] = []
+        ac_fun = context.get("acFun")
 
-        for oid, val in varBinds:
+        for idx, (oid, val) in enumerate(varBinds):
             oid_tuple = parse_oid(oid)
             oid_str = format_oid(oid_tuple)
             req_oids.append(oid_str)
@@ -189,10 +198,18 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
                 )
                 continue
 
-            hit = self.store.get_next_pysnmp(oid_tuple)
-            if hit is not None:
+            cursor = oid_tuple
+            found = False
+            while True:
+                hit = self.store.get_next_pysnmp(cursor)
+                if hit is None:
+                    break
                 next_oid, pysnmp_val = hit
-                rsp.append((v2c.ObjectIdentifier(next_oid), pysnmp_val))
+                next_oid_obj = v2c.ObjectIdentifier(next_oid)
+                if ac_fun is not None and ac_fun("read", (next_oid_obj, pysnmp_val), idx=idx, **context):
+                    cursor = next_oid
+                    continue
+                rsp.append((next_oid_obj, pysnmp_val))
                 res_summary.append(
                     {
                         "oid": format_oid(next_oid),
@@ -200,7 +217,10 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
                         "value": pysnmp_val.prettyPrint(),
                     }
                 )
-            else:
+                found = True
+                break
+
+            if not found:
                 rsp.append((v2c.ObjectIdentifier(oid_tuple), exval.endOfMibView))
                 res_summary.append(
                     {"oid": oid_str, "type": "EndOfMibView", "value": "endOfMibView"}
@@ -215,7 +235,9 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
         req_oids: list[str] = []
         res_summary: list[dict[str, str]] = []
         ac_fun = context.get("acFun")
+        planned_writes: list[tuple[tuple[int, ...], str, Any, Any]] = []
 
+        # Phase 1: Validate every varbind atomically before mutating OidStore (RFC 3416)
         for idx, (oid, val) in enumerate(varBinds):
             oid_tuple = parse_oid(oid)
             oid_str = format_oid(oid_tuple)
@@ -265,6 +287,10 @@ class DynamicMibInstrumController(instrum.AbstractMibInstrumController):
                 )
                 raise smi_error.WrongValueError(idx=idx, name=oid) from exc
 
+            planned_writes.append((oid_tuple, oid_str, py_val, coerced))
+
+        # Phase 2: All varbinds validated — commit writes together
+        for oid_tuple, oid_str, py_val, coerced in planned_writes:
             self.store.set_value(oid_tuple, py_val, pin=True)
             rsp.append((v2c.ObjectIdentifier(oid_tuple), coerced))
             res_summary.append(

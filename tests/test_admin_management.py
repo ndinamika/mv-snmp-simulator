@@ -577,6 +577,7 @@ def _concurrent_agent_save_worker(
 ) -> None:
     """Child process simulating a separate Docker agent container writing to shared devices.yaml."""
     from pathlib import Path as _Path
+
     from backend.simulation.manager import SimulatorManager
     from backend.simulation.profile_loader import load_all_profiles
 
@@ -663,6 +664,7 @@ def _concurrent_trap_dest_worker(
 ) -> None:
     """Child process concurrently upserting its own trap destination in shared trap_destinations.yaml."""
     from pathlib import Path as _Path
+
     from backend.models.trap import TrapDestination
     from backend.simulation.manager import SimulatorManager
 

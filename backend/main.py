@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
+import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-import uvicorn
 
 from backend import config as app_cfg
 from backend.api import devices as devices_router
@@ -109,7 +108,9 @@ def create_app(
         return await call_next(request)
 
     effective_origins = (
-        list(app_cfg.SIM_CORS_ORIGINS) if cors_origins is None else list(cors_origins)
+        list(app_cfg.SIM_CORS_ORIGINS)
+        if cors_origins is None
+        else app_cfg.validate_cors_origins(list(cors_origins))
     )
     allow_wildcard = "*" in effective_origins
     app.add_middleware(
@@ -142,16 +143,21 @@ def create_app(
     # Serve compiled React frontend when present
     dist_dir = app_cfg.FRONTEND_DIST_DIR
     if dist_dir.exists() and (dist_dir / "index.html").exists():
+        dist_root = dist_dir.resolve()
         assets_dir = dist_dir / "assets"
         if assets_dir.exists():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
         @app.get("/{full_path:path}")
         async def serve_spa(full_path: str):
-            candidate = dist_dir / full_path
+            if "\x00" in full_path or "\\" in full_path or full_path.startswith("/"):
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            candidate = (dist_root / full_path).resolve()
+            if not candidate.is_relative_to(dist_root):
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
             if full_path and candidate.is_file():
                 return FileResponse(str(candidate))
-            return FileResponse(str(dist_dir / "index.html"))
+            return FileResponse(str(dist_root / "index.html"))
 
     return app
 
