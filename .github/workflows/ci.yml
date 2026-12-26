@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   backend-tests:
-    name: Backend Lint & Tests (pytest)
+    name: Backend Tests (pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,7 +43,7 @@ jobs:
         run: pytest -v
 
   frontend-build:
-    name: Frontend Type-Check & Build (TypeScript + Vite)
+    name: Frontend Build (TypeScript + Vite)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
