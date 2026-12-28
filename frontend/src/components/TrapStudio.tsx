@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -115,7 +115,7 @@ export const TrapStudio: React.FC<Props> = ({
   const [sending, setSending] = useState(false);
   const [testingDestId, setTestingDestId] = useState<string | null>(null);
   const [selectedDestIds, setSelectedDestIds] = useState<string[]>([]);
-  const destSelectionInitRef = React.useRef(false);
+  const destSelectionInitRef = useRef(false);
 
   // Composer mode
   const [mode, setMode] = useState<"preset" | "custom">("preset");
@@ -129,8 +129,8 @@ export const TrapStudio: React.FC<Props> = ({
     },
   ]);
 
-  // Add / Edit destination form
-  const [showDestForm, setShowDestForm] = useState(false);
+  // Add / Edit destination modal
+  const [showDestModal, setShowDestModal] = useState(false);
   const [editingDestId, setEditingDestId] = useState<string | null>(null);
   const [destDraft, setDestDraft] = useState<TrapDestination>(emptyDest());
   const [revealAuthKey, setRevealAuthKey] = useState(false);
@@ -168,6 +168,18 @@ export const TrapStudio: React.FC<Props> = ({
       .then(setReceiverStatus)
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!showDestModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowDestModal(false);
+        setEditingDestId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showDestModal]);
 
   useEffect(() => {
     if (activeDeviceId && devices.some((d) => d.id === activeDeviceId)) {
@@ -255,9 +267,7 @@ export const TrapStudio: React.FC<Props> = ({
           repeat_count: repeatCount,
           interval_ms: intervalMs,
         });
-        onNotify(
-          `Dispatched ${logs.length} custom trap(s) to ${targetIds.length} target(s)`
-        );
+        onNotify(`Dispatched ${logs.length} custom trap(s) to ${targetIds.length} target(s)`);
       }
       onRefreshLogs();
     } catch (e) {
@@ -323,20 +333,20 @@ export const TrapStudio: React.FC<Props> = ({
     }
   };
 
-  const openNewDestForm = () => {
+  const openNewDestModal = () => {
     setEditingDestId(null);
     setDestDraft(emptyDest());
     setRevealAuthKey(false);
     setRevealPrivKey(false);
-    setShowDestForm(true);
+    setShowDestModal(true);
   };
 
-  const openEditDestForm = (d: TrapDestination) => {
+  const openEditDestModal = (d: TrapDestination) => {
     setEditingDestId(d.id);
     setDestDraft({ ...d });
     setRevealAuthKey(false);
     setRevealPrivKey(false);
-    setShowDestForm(true);
+    setShowDestModal(true);
   };
 
   const handleSaveDest = async (e: React.FormEvent) => {
@@ -355,13 +365,11 @@ export const TrapStudio: React.FC<Props> = ({
           destDraft.v3_auth_protocol === "NONE" ? "NONE" : destDraft.v3_priv_protocol,
       };
       await api.upsertDestination(payload);
-      setShowDestForm(false);
+      setShowDestModal(false);
       setEditingDestId(null);
       loadDestinations();
       onNotify(
-        editingDestId
-          ? `Updated trap target ${payload.name}`
-          : `Saved trap destination ${payload.name}`
+        editingDestId ? `Updated target ${payload.name}` : `Saved trap destination ${payload.name}`
       );
     } catch (err) {
       onNotify(`Failed to save target: ${(err as Error).message}`);
@@ -407,8 +415,7 @@ export const TrapStudio: React.FC<Props> = ({
   const selectedTpl = templates.find((t) => t.id === selectedTplId);
 
   const handleCopy = async (key: string, text: string, msg: string) => {
-    const ok = await copyToClipboard(text);
-    if (ok) {
+    if (await copyToClipboard(text)) {
       setCopiedKey(key);
       onNotify(msg);
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1400);
@@ -417,408 +424,154 @@ export const TrapStudio: React.FC<Props> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Row: Trap Destinations & Built-In Receiver Status */}
-      <div className="rounded-xl bg-noc-surface p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <Radio className="w-4 h-4 text-amber-400" /> Trap &amp; Inform Destinations
-              </h2>
-              {receiverStatus && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                    receiverStatus.running
-                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                      : "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      receiverStatus.running ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
-                    }`}
-                  />
-                  Built-in Receiver: UDP :{receiverStatus.port}{" "}
-                  {receiverStatus.running ? "Listening" : "Stopped"}
-                </span>
-              )}
-            </div>
+            <h1 className="text-xl font-bold tracking-tight text-white">SNMP Trap &amp; Inform Studio</h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              Enable one or more NMS receivers. Click Edit on any target to configure SNMPv3 credentials or INFORM PDU delivery.
+              Manage NMS trap targets, send vendor or custom notifications, and inspect live trap traffic.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => (showDestForm && !editingDestId ? setShowDestForm(false) : openNewDestForm())}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add NMS Target
-          </button>
-        </div>
-
-        {/* Full Add / Edit Destination Form */}
-        {showDestForm && (
-          <form
-            onSubmit={handleSaveDest}
-            className="rounded-xl bg-noc-elevated p-3.5 space-y-3 text-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-sky-300">
-                {editingDestId ? `Edit Trap Target (${editingDestId})` : "New NMS Trap / Inform Target"}
-              </span>
-              <div className="flex items-center gap-3">
-                {editingDestId && destDraft.version === "v3" && (
-                  <span className="text-[11px] text-slate-400">
-                    Leave masked keys (<code className="text-slate-300">********</code>) unchanged to keep stored secrets.
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDestForm(false);
-                    setEditingDestId(null);
-                  }}
-                  className="rounded p-0.5 text-slate-400 hover:text-white"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-              <div className="lg:col-span-2">
-                <label className="text-[11px] text-slate-400">Target Name</label>
-                <input
-                  required
-                  value={destDraft.name}
-                  onChange={(e) => setDestDraft({ ...destDraft, name: e.target.value })}
-                  placeholder="e.g. Zabbix / SolarWinds"
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400">Host / IP</label>
-                <input
-                  required
-                  value={destDraft.host}
-                  onChange={(e) => setDestDraft({ ...destDraft, host: e.target.value })}
-                  placeholder="127.0.0.1"
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400">UDP Port</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={65535}
-                  required
-                  value={destDraft.port}
-                  onChange={(e) => setDestDraft({ ...destDraft, port: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400">SNMP Version</label>
-                <select
-                  value={destDraft.version}
-                  onChange={(e) =>
-                    setDestDraft({ ...destDraft, version: e.target.value as "v2c" | "v3" })
-                  }
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
-                >
-                  <option value="v2c">SNMPv2c</option>
-                  <option value="v3">SNMPv3</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400">PDU Type</label>
-                <select
-                  value={destDraft.pdu_type}
-                  onChange={(e) =>
-                    setDestDraft({ ...destDraft, pdu_type: e.target.value as "trap" | "inform" })
-                  }
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
-                >
-                  <option value="trap">TRAP (unconfirmed)</option>
-                  <option value="inform">INFORM (ACK)</option>
-                </select>
-              </div>
-            </div>
-
-            {destDraft.version === "v2c" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="text-[11px] text-slate-400">SNMPv2c Community</label>
-                  <input
-                    value={destDraft.community}
-                    onChange={(e) => setDestDraft({ ...destDraft, community: e.target.value })}
-                    placeholder="public"
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1 border-t border-noc-border/70">
-                <div>
-                  <label className="text-[11px] text-slate-400">v3 Username</label>
-                  <input
-                    required
-                    value={destDraft.v3_username}
-                    onChange={(e) => setDestDraft({ ...destDraft, v3_username: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] text-slate-400">Auth Protocol</label>
-                  <select
-                    value={destDraft.v3_auth_protocol}
-                    onChange={(e) => {
-                      const auth = e.target.value as SnmpV3User["auth_protocol"];
-                      setDestDraft({
-                        ...destDraft,
-                        v3_auth_protocol: auth,
-                        v3_priv_protocol: auth === "NONE" ? "NONE" : destDraft.v3_priv_protocol,
-                      });
-                    }}
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
-                  >
-                    {AUTH_PROTOCOLS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className={destDraft.v3_auth_protocol === "NONE" ? "opacity-45" : ""}>
-                  <label className="text-[11px] text-slate-400">Auth Key</label>
-                  <div className="mt-1 flex items-center gap-1">
-                    <input
-                      type={revealAuthKey && destDraft.v3_auth_key !== "********" ? "text" : "password"}
-                      disabled={destDraft.v3_auth_protocol === "NONE"}
-                      required={destDraft.v3_auth_protocol !== "NONE"}
-                      value={destDraft.v3_auth_key}
-                      onChange={(e) => {
-                        const nextVal = e.target.value;
-                        if (nextVal === "********") setRevealAuthKey(false);
-                        setDestDraft({ ...destDraft, v3_auth_key: nextVal });
-                      }}
-                      placeholder="Auth Passphrase"
-                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
-                    />
-                    <button
-                      type="button"
-                      disabled={destDraft.v3_auth_protocol === "NONE" || destDraft.v3_auth_key === "********"}
-                      onClick={() => setRevealAuthKey((v) => !v)}
-                      title={
-                        destDraft.v3_auth_key === "********"
-                          ? "Stored secret is masked — type a new value to reveal"
-                          : revealAuthKey
-                          ? "Hide auth key"
-                          : "Show auth key"
-                      }
-                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed"
-                    >
-                      {revealAuthKey && destDraft.v3_auth_key !== "********" ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-                <div className={destDraft.v3_auth_protocol === "NONE" ? "opacity-45" : ""}>
-                  <label className="text-[11px] text-slate-400">Priv Protocol</label>
-                  <select
-                    disabled={destDraft.v3_auth_protocol === "NONE"}
-                    value={destDraft.v3_priv_protocol}
-                    onChange={(e) =>
-                      setDestDraft({
-                        ...destDraft,
-                        v3_priv_protocol: e.target.value as SnmpV3User["priv_protocol"],
-                      })
-                    }
-                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
-                  >
-                    {PRIV_PROTOCOLS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div
-                  className={
-                    destDraft.v3_auth_protocol === "NONE" || destDraft.v3_priv_protocol === "NONE"
-                      ? "opacity-45"
-                      : ""
-                  }
-                >
-                  <label className="text-[11px] text-slate-400">Priv Key</label>
-                  <div className="mt-1 flex items-center gap-1">
-                    <input
-                      type={revealPrivKey && destDraft.v3_priv_key !== "********" ? "text" : "password"}
-                      disabled={
-                        destDraft.v3_auth_protocol === "NONE" ||
-                        destDraft.v3_priv_protocol === "NONE"
-                      }
-                      required={
-                        destDraft.v3_auth_protocol !== "NONE" &&
-                        destDraft.v3_priv_protocol !== "NONE"
-                      }
-                      value={destDraft.v3_priv_key}
-                      onChange={(e) => {
-                        const nextVal = e.target.value;
-                        if (nextVal === "********") setRevealPrivKey(false);
-                        setDestDraft({ ...destDraft, v3_priv_key: nextVal });
-                      }}
-                      placeholder="Priv Passphrase"
-                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
-                    />
-                    <button
-                      type="button"
-                      disabled={
-                        destDraft.v3_auth_protocol === "NONE" ||
-                        destDraft.v3_priv_protocol === "NONE" ||
-                        destDraft.v3_priv_key === "********"
-                      }
-                      onClick={() => setRevealPrivKey((v) => !v)}
-                      title={
-                        destDraft.v3_priv_key === "********"
-                          ? "Stored secret is masked — type a new value to reveal"
-                          : revealPrivKey
-                          ? "Hide priv key"
-                          : "Show priv key"
-                      }
-                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed"
-                    >
-                      {revealPrivKey && destDraft.v3_priv_key !== "********" ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDestForm(false);
-                  setEditingDestId(null);
-                }}
-                className="rounded-lg border border-noc-borderStrong bg-noc-surface px-3 py-1.5 text-slate-300 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 font-semibold text-white hover:bg-emerald-500 transition"
-              >
-                {editingDestId ? "Update Target" : "Save Target"}
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {destinations.map((d) => (
-            <div
-              key={d.id}
-              className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs transition ${
-                d.enabled
-                  ? "bg-emerald-950/20 ring-1 ring-emerald-500/35"
-                  : "bg-noc-elevated opacity-75"
+          {receiverStatus && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                receiverStatus.running
+                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                  : "border-rose-500/40 bg-rose-500/15 text-rose-300"
               }`}
             >
-              <div className="min-w-0">
-                <div className="font-semibold text-slate-100 truncate" title={d.name}>
-                  {d.name}
-                </div>
-                <div className="font-mono text-[11px] text-slate-400 truncate">
-                  {d.host}:{d.port} · {d.version.toUpperCase()} {d.pdu_type.toUpperCase()}
-                  {d.version === "v3"
-                    ? ` (${d.v3_username} · ${d.v3_auth_protocol}/${d.v3_priv_protocol})`
-                    : ""}
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggleDest(d)}
-                  title="Toggle target globally for automatic scenario & threshold traps"
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                    d.enabled
-                      ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
-                      : "bg-slate-800 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {d.enabled ? "Active" : "Off"}
-                </button>
-                <button
-                  type="button"
-                  disabled={testingDestId === d.id || !selectedDeviceId}
-                  onClick={() => handleTestSingleTarget(d)}
-                  title={`Send one test trap only to ${d.name}`}
-                  aria-label={`Send test trap to ${d.name}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-noc-borderStrong bg-noc-inset px-2 py-1 text-[11px] font-medium text-amber-300 hover:border-amber-500/45 hover:bg-amber-500/15 transition disabled:opacity-50"
-                >
-                  {testingDestId === d.id ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Send className="w-3 h-3" />
-                  )}
-                  <span className="hidden sm:inline">Test</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditDestForm(d)}
-                  title={`Edit ${d.name}`}
-                  className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-sky-300 transition"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const doDelete = async () => {
-                      await api.deleteDestination(d.id);
-                      loadDestinations();
-                      onNotify(`Deleted trap target ${d.name}`);
-                    };
-                    if (onRequestConfirm) {
-                      onRequestConfirm(
-                        {
-                          title: `Delete trap destination "${d.name}"?`,
-                          description: `Outbound SNMP traps and informs will no longer be delivered to ${d.host}:${d.port}.`,
-                          confirmLabel: "Delete Target",
-                          variant: "danger",
-                        },
-                        doDelete
-                      );
-                    } else {
-                      doDelete();
-                    }
-                  }}
-                  title="Delete destination"
-                  className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  receiverStatus.running ? "bg-emerald-400" : "bg-rose-400"
+                }`}
+              />
+              Built-in Receiver UDP :{receiverStatus.port}{" "}
+              {receiverStatus.running ? "Listening" : "Stopped"}
+            </span>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={openNewDestModal}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add NMS Target
+        </button>
       </div>
 
-      {/* Split Pane: Composer (Left) + Live Trap Stream (Right) */}
+      {/* Compact Destinations Strip */}
+      <div className="noc-card p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-200 flex items-center gap-1.5">
+            <Radio className="w-3.5 h-3.5 text-amber-400" />
+            Trap Destinations ({activeDestinations.length}/{destinations.length} active)
+          </span>
+        </div>
+
+        {destinations.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-noc-border bg-noc-inset/60 py-5 text-center text-xs text-slate-500">
+            No NMS trap targets configured yet. Click &quot;Add NMS Target&quot; to begin.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {destinations.map((d) => (
+              <div
+                key={d.id}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+                  d.enabled
+                    ? "border-emerald-500/35 bg-emerald-950/15"
+                    : "border-noc-border bg-noc-inset opacity-75"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-100 truncate" title={d.name}>
+                    {d.name}
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-400 truncate">
+                    {d.host}:{d.port} · {d.version.toUpperCase()} {d.pdu_type.toUpperCase()}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDest(d)}
+                    title="Enable/disable for automatic fault & threshold traps"
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                      d.enabled
+                        ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                        : "bg-slate-800 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {d.enabled ? "Active" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={testingDestId === d.id || !selectedDeviceId}
+                    onClick={() => handleTestSingleTarget(d)}
+                    title={`Send one test trap to ${d.name}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-noc-borderStrong bg-noc-surface px-2 py-1 text-[11px] font-medium text-amber-300 hover:border-amber-500/45 transition disabled:opacity-50"
+                  >
+                    {testingDestId === d.id ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Send className="w-3 h-3" />
+                    )}
+                    Test
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditDestModal(d)}
+                    title={`Edit ${d.name}`}
+                    className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-sky-300 transition"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const doDelete = async () => {
+                        await api.deleteDestination(d.id);
+                        loadDestinations();
+                        onNotify(`Deleted trap target ${d.name}`);
+                      };
+                      if (onRequestConfirm) {
+                        onRequestConfirm(
+                          {
+                            title: `Delete trap destination "${d.name}"?`,
+                            description: `Outbound SNMP traps and informs will no longer be delivered to ${d.host}:${d.port}.`,
+                            confirmLabel: "Delete Target",
+                            variant: "danger",
+                          },
+                          doDelete
+                        );
+                      } else {
+                        doDelete();
+                      }
+                    }}
+                    title="Delete destination"
+                    className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Main Split: Composer (Left) + Live Stream (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Trap Composer */}
-        <div className="xl:col-span-7 rounded-xl bg-noc-surface p-4 space-y-4">
+        <div className="xl:col-span-7 noc-card p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-xs">
+            <div className="inline-flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setMode("preset")}
-                className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                  mode === "preset"
-                    ? "bg-sky-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
+                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                  mode === "preset" ? "bg-sky-600 text-white" : "text-slate-400 hover:text-slate-200"
                 }`}
               >
                 Vendor Templates
@@ -826,23 +579,21 @@ export const TrapStudio: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setMode("custom")}
-                className={`rounded-md px-3 py-1.5 font-semibold transition ${
-                  mode === "custom"
-                    ? "bg-sky-600 text-white"
-                    : "text-slate-400 hover:text-slate-200"
+                className={`rounded-md px-3 py-1.5 font-medium transition ${
+                  mode === "custom" ? "bg-sky-600 text-white" : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                Custom OID Builder
+                Custom OID
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex items-center gap-2 text-xs">
               <label className="text-slate-400">Source:</label>
               <select
                 aria-label="Source device"
                 value={selectedDeviceId}
                 onChange={(e) => setSelectedDeviceId(e.target.value)}
-                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100 min-w-[220px] max-w-[320px]"
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100 min-w-[200px]"
               >
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -854,41 +605,31 @@ export const TrapStudio: React.FC<Props> = ({
           </div>
 
           {mode === "preset" ? (
-            <div className="space-y-2.5">
-              <div>
-                <label className="text-xs font-medium text-slate-400">
-                  Vendor Notification Template
-                </label>
-                <select
-                  value={selectedTplId}
-                  onChange={(e) => handleSelectTpl(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-xs text-slate-100"
-                >
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      [{t.severity.toUpperCase()}] {t.name} (.{t.trap_oid})
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="space-y-2">
+              <select
+                aria-label="Vendor notification template"
+                value={selectedTplId}
+                onChange={(e) => handleSelectTpl(e.target.value)}
+                className="w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-2 text-xs text-slate-100"
+              >
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    [{t.severity.toUpperCase()}] {t.name} (.{t.trap_oid})
+                  </option>
+                ))}
+              </select>
               {selectedTpl && (
-                <div className="rounded-lg border border-noc-border bg-noc-inset px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-slate-400">
-                    MIB: <strong className="text-slate-200 font-mono">{selectedTpl.mib}</strong>
-                    {selectedTpl.description && (
-                      <span className="ml-2 text-slate-500">— {selectedTpl.description}</span>
-                    )}
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-noc-border/80 bg-noc-inset px-3 py-2 text-xs">
+                  <span className="text-slate-400 truncate">
+                    <strong className="font-mono text-slate-200">{selectedTpl.mib}</strong>
+                    {selectedTpl.description ? ` — ${selectedTpl.description}` : ""}
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
-                      handleCopy(
-                        "tpl:oid",
-                        selectedTpl.trap_oid,
-                        `Copied Trap OID .${selectedTpl.trap_oid}`
-                      )
+                      handleCopy("tpl:oid", selectedTpl.trap_oid, `Copied .${selectedTpl.trap_oid}`)
                     }
-                    className="inline-flex items-center gap-1 font-mono text-slate-200 hover:text-white"
+                    className="inline-flex items-center gap-1 font-mono text-slate-300 hover:text-sky-300"
                   >
                     .{selectedTpl.trap_oid}
                     {copiedKey === "tpl:oid" ? (
@@ -903,7 +644,7 @@ export const TrapStudio: React.FC<Props> = ({
           ) : (
             <div>
               <label className="text-xs font-medium text-slate-400">
-                Custom Trap Enterprise / Notification OID
+                Notification / Enterprise OID
               </label>
               <input
                 value={customOid}
@@ -913,12 +654,10 @@ export const TrapStudio: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Varbinds editor */}
+          {/* VarBinds */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-300">
-                Trap VarBinds ({activeVbs.length})
-              </span>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-300">VarBinds ({activeVbs.length})</span>
               <button
                 type="button"
                 onClick={() =>
@@ -932,7 +671,7 @@ export const TrapStudio: React.FC<Props> = ({
                     },
                   ])
                 }
-                className="text-xs text-sky-400 hover:text-sky-300 inline-flex items-center gap-1"
+                className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300"
               >
                 <Plus className="w-3.5 h-3.5" /> Add VarBind
               </button>
@@ -996,11 +735,11 @@ export const TrapStudio: React.FC<Props> = ({
             ))}
           </div>
 
-          {/* Per-Send Target Selector */}
+          {/* Target Selection */}
           <div className="space-y-2 pt-3 border-t border-noc-border text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between">
               <span className="font-medium text-slate-300">
-                Targets for this send ({selectedDestinations.length}/{destinations.length})
+                Send To ({selectedDestinations.length}/{destinations.length})
               </span>
               {destinations.length > 1 && (
                 <div className="flex items-center gap-2 text-[11px]">
@@ -1011,7 +750,7 @@ export const TrapStudio: React.FC<Props> = ({
                     }
                     className="text-sky-400 hover:underline"
                   >
-                    Active only
+                    Active
                   </button>
                   <button
                     type="button"
@@ -1030,46 +769,36 @@ export const TrapStudio: React.FC<Props> = ({
                 </div>
               )}
             </div>
-            {destinations.length === 0 ? (
-              <div className="text-[11px] text-amber-400">
-                No trap destinations configured yet. Click &quot;Add NMS Target&quot; above.
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {destinations.map((d) => {
-                  const checked = selectedDestIds.includes(d.id);
-                  return (
-                    <label
-                      key={d.id}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer select-none transition ${
-                        checked
-                          ? "border-amber-500/45 bg-amber-500/15 text-amber-100"
-                          : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSelectedDest(d.id)}
-                        className="rounded border-noc-borderStrong bg-noc-surface text-amber-500 focus:ring-amber-500"
-                      />
-                      <span className="font-medium truncate max-w-[180px]">{d.name}</span>
-                      <span className="font-mono text-[10px] opacity-75">:{d.port}</span>
-                      {!d.enabled && (
-                        <span className="rounded bg-slate-800 px-1 py-px text-[9px] text-slate-400">
-                          Off
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
+
+            <div className="flex flex-wrap gap-1.5">
+              {destinations.map((d) => {
+                const checked = selectedDestIds.includes(d.id);
+                return (
+                  <label
+                    key={d.id}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer select-none transition ${
+                      checked
+                        ? "border-amber-500/45 bg-amber-500/15 text-amber-100"
+                        : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSelectedDest(d.id)}
+                      className="rounded border-noc-borderStrong bg-noc-surface text-amber-500"
+                    />
+                    <span className="font-medium truncate max-w-[160px]">{d.name}</span>
+                    <span className="font-mono text-[10px] opacity-75">:{d.port}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           {/* Burst & Send Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-noc-border/60">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-noc-border/70">
+            <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-400">Repeat:</span>
               <input
                 type="number"
@@ -1078,7 +807,7 @@ export const TrapStudio: React.FC<Props> = ({
                 max={50}
                 value={repeatCount}
                 onChange={(e) => setRepeatCount(Number(e.target.value))}
-                className="w-16 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
+                className="w-16 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1 font-mono text-slate-100"
               />
               <span className="text-slate-400">Interval (ms):</span>
               <input
@@ -1088,25 +817,16 @@ export const TrapStudio: React.FC<Props> = ({
                 max={10000}
                 value={intervalMs}
                 onChange={(e) => setIntervalMs(Number(e.target.value))}
-                className="w-20 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
+                className="w-20 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1 font-mono text-slate-100"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {selectedDestinations.length === 0 ? (
+            <div className="flex items-center gap-3">
+              {selectedDestinations.length === 0 && (
                 <span className="inline-flex items-center gap-1 text-xs text-amber-400">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Select a target above
-                </span>
-              ) : (
-                <span className="text-[11px] text-slate-400">
-                  Sending to{" "}
-                  <strong className="text-amber-300 font-mono">
-                    {selectedDestinations.length}
-                  </strong>{" "}
-                  selected target{selectedDestinations.length === 1 ? "" : "s"}
+                  <AlertTriangle className="w-3.5 h-3.5" /> Select a target
                 </span>
               )}
-
               <button
                 type="button"
                 onClick={handleFire}
@@ -1117,17 +837,17 @@ export const TrapStudio: React.FC<Props> = ({
                 {sending
                   ? "Sending..."
                   : repeatCount > 1
-                  ? `Fire Burst (${repeatCount}x)`
-                  : "Send SNMP Trap"}
+                  ? `Send Burst (${repeatCount}x)`
+                  : "Send Trap"}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Live Outbound & Built-In Receiver Trap Stream */}
-        <div className="xl:col-span-5 rounded-xl bg-noc-surface p-4 space-y-3">
+        {/* Live Trap Stream */}
+        <div className="xl:col-span-5 noc-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-100">Live Trap Stream</h3>
+            <h2 className="text-sm font-semibold text-slate-100">Live Trap Stream</h2>
             <div className="flex items-center gap-1.5 text-xs">
               <button
                 type="button"
@@ -1182,7 +902,8 @@ export const TrapStudio: React.FC<Props> = ({
                 </button>
               )}
             </div>
-            <div className="flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]">
+
+            <div className="inline-flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]">
               {(
                 [
                   { id: "all", label: "All", count: activeLogsSource.length },
@@ -1200,39 +921,16 @@ export const TrapStudio: React.FC<Props> = ({
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  {f.label}{" "}
-                  <span className="font-mono text-[10px] opacity-80 tabular-nums">{f.count}</span>
+                  {f.label} <span className="font-mono text-[10px] opacity-80">{f.count}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {receiverStatus?.running &&
-            inboundCount === 0 &&
-            !activeDestinations.some((d) => d.port === receiverStatus.port) && (
-              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200 leading-relaxed">
-                {destinations.some((d) => d.port === receiverStatus.port && !d.enabled) ? (
-                  <>
-                    Built-In Test Receiver (UDP :{receiverStatus.port}) is disabled in Targets
-                    above — enable it to see inbound self-test traps in &quot;In&quot;.
-                  </>
-                ) : (
-                  <>
-                    No target points at the built-in receiver (UDP :{receiverStatus.port}) — add a
-                    destination on{" "}
-                    <code className="font-mono text-sky-100">
-                      127.0.0.1:{receiverStatus.port}
-                    </code>{" "}
-                    to see inbound self-test traps in &quot;In&quot;.
-                  </>
-                )}
-              </div>
-            )}
-
-          <div className="max-h-[540px] overflow-y-auto space-y-2 pr-0.5">
+          <div className="max-h-[520px] overflow-y-auto space-y-2 pr-0.5">
             {visibleLogs.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-500">
-                No traps logged yet. Click &quot;Send SNMP Trap&quot; on the left or inject a Fault Scenario.
+                No traps logged yet. Send a trap on the left or inject a fault scenario.
               </div>
             ) : (
               visibleLogs.map((t) => {
@@ -1242,15 +940,16 @@ export const TrapStudio: React.FC<Props> = ({
                 const endpointLabel =
                   t.direction === "outbound" ? destHostPort : t.source || destHostPort;
                 const unconfirmedUdp = t.status === "sent" && Boolean(t.delivery_note);
+
                 return (
                   <div
                     key={rowKey}
-                    className={`rounded-lg text-xs transition ${
+                    className={`rounded-lg border text-xs ${
                       t.status === "error"
-                        ? "border border-rose-500/40 bg-rose-950/20"
+                        ? "border-rose-500/40 bg-rose-950/20"
                         : unconfirmedUdp
-                        ? "border border-amber-500/30 bg-noc-elevated"
-                        : "bg-noc-elevated"
+                        ? "border-amber-500/30 bg-noc-inset"
+                        : "border-noc-border/80 bg-noc-inset"
                     }`}
                   >
                     <button
@@ -1286,75 +985,40 @@ export const TrapStudio: React.FC<Props> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-1.5 pl-5 text-[11px]">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-slate-300 truncate">.{t.trap_oid}</span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-slate-400 truncate">.{t.trap_oid}</span>
                           {endpointLabel && (
-                            <span
-                              className="shrink-0 rounded bg-noc-code border border-noc-border px-1.5 py-px font-mono text-[10px] text-sky-300"
-                              title={
-                                t.direction === "outbound"
-                                  ? `Destination: ${t.destination}`
-                                  : `Source: ${t.source}`
-                              }
-                            >
+                            <span className="shrink-0 rounded bg-noc-code px-1.5 py-px font-mono text-[10px] text-sky-300">
                               {t.direction === "outbound" ? "→ " : "← "}
                               {endpointLabel}
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono text-slate-300 uppercase">
-                            {t.version} {t.pdu_type}
-                          </span>
-                          <span
-                            title={
-                              unconfirmedUdp
-                                ? "UDP trap was transmitted, but no listener is confirmed on this destination port."
-                                : undefined
-                            }
-                            className={`text-[10px] font-semibold ${
-                              t.status === "error"
-                                ? "text-rose-400"
-                                : unconfirmedUdp
-                                ? "text-amber-300"
-                                : "text-emerald-400"
-                            }`}
-                          >
-                            {unconfirmedUdp
-                              ? `SENT — ${t.delivery_note!.toUpperCase()}`
-                              : t.status.toUpperCase()}
-                          </span>
-                        </div>
+                        <span
+                          className={`text-[10px] font-semibold ${
+                            t.status === "error"
+                              ? "text-rose-400"
+                              : unconfirmedUdp
+                              ? "text-amber-300"
+                              : "text-emerald-400"
+                          }`}
+                        >
+                          {unconfirmedUdp ? "SENT (UNCONFIRMED)" : t.status.toUpperCase()}
+                        </span>
                       </div>
                     </button>
 
                     {expanded && (
                       <div className="border-t border-noc-border/70 px-3 py-2.5 space-y-2 text-[11px]">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
-                          <span className="font-mono">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400 font-mono">
+                          <span>
                             {t.source} → {t.destination}
                           </span>
-                          {t.security_name && (
-                            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                              {t.security_name}
-                              {t.version === "v3" && t.security_level
-                                ? ` (${t.security_level})`
-                                : ""}
-                            </span>
-                          )}
+                          <span className="uppercase">
+                            {t.version} {t.pdu_type}
+                          </span>
                         </div>
-                        {unconfirmedUdp && (
-                          <div className="rounded border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-amber-200">
-                            UDP traps are unconfirmed fire-and-forget packets. Status:{" "}
-                            <strong>sent — {t.delivery_note}</strong>.
-                          </div>
-                        )}
-                        {t.engine_id && (
-                          <div className="font-mono text-[10px] text-slate-500">
-                            EngineID: {t.engine_id}
-                          </div>
-                        )}
-                        {t.error && <div className="text-rose-400 font-medium">{t.error}</div>}
+                        {t.error && <div className="text-rose-400">{t.error}</div>}
                         {t.varbinds.length > 0 && (
                           <div className="rounded bg-noc-code border border-noc-border/60 p-2 font-mono text-[11px] space-y-1">
                             {t.varbinds.map((vb, idx) => (
@@ -1375,6 +1039,268 @@ export const TrapStudio: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* Add / Edit NMS Target Modal */}
+      {showDestModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            setShowDestModal(false);
+            setEditingDestId(null);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dest-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveDest}
+            className="animate-fade-scale-in w-full max-w-2xl rounded-xl border border-noc-borderStrong bg-noc-surface p-5 shadow-2xl space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 id="dest-modal-title" className="text-base font-semibold text-white">
+                {editingDestId ? `Edit Trap Target (${editingDestId})` : "Add NMS Trap Target"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDestModal(false);
+                  setEditingDestId(null);
+                }}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-slate-400 hover:bg-noc-elevated hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+              <div className="lg:col-span-2">
+                <label className="text-slate-400 font-medium">Target Name</label>
+                <input
+                  required
+                  autoFocus
+                  value={destDraft.name}
+                  onChange={(e) => setDestDraft({ ...destDraft, name: e.target.value })}
+                  placeholder="e.g. Zabbix / SolarWinds"
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 font-medium">Host / IP</label>
+                <input
+                  required
+                  value={destDraft.host}
+                  onChange={(e) => setDestDraft({ ...destDraft, host: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 font-medium">UDP Port</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  required
+                  value={destDraft.port}
+                  onChange={(e) => setDestDraft({ ...destDraft, port: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="text-slate-400 font-medium">Version</label>
+                <select
+                  value={destDraft.version}
+                  onChange={(e) =>
+                    setDestDraft({ ...destDraft, version: e.target.value as "v2c" | "v3" })
+                  }
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                >
+                  <option value="v2c">SNMPv2c</option>
+                  <option value="v3">SNMPv3</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-slate-400 font-medium">PDU Type</label>
+                <select
+                  value={destDraft.pdu_type}
+                  onChange={(e) =>
+                    setDestDraft({ ...destDraft, pdu_type: e.target.value as "trap" | "inform" })
+                  }
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                >
+                  <option value="trap">TRAP</option>
+                  <option value="inform">INFORM (ACK)</option>
+                </select>
+              </div>
+            </div>
+
+            {destDraft.version === "v2c" ? (
+              <div className="max-w-xs">
+                <label className="text-slate-400 font-medium">SNMPv2c Community</label>
+                <input
+                  value={destDraft.community}
+                  onChange={(e) => setDestDraft({ ...destDraft, community: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-noc-border">
+                <div>
+                  <label className="text-slate-400">v3 Username</label>
+                  <input
+                    required
+                    value={destDraft.v3_username}
+                    onChange={(e) => setDestDraft({ ...destDraft, v3_username: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">Auth Protocol</label>
+                  <select
+                    value={destDraft.v3_auth_protocol}
+                    onChange={(e) => {
+                      const auth = e.target.value as SnmpV3User["auth_protocol"];
+                      setDestDraft({
+                        ...destDraft,
+                        v3_auth_protocol: auth,
+                        v3_priv_protocol: auth === "NONE" ? "NONE" : destDraft.v3_priv_protocol,
+                      });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                  >
+                    {AUTH_PROTOCOLS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={destDraft.v3_auth_protocol === "NONE" ? "opacity-45" : ""}>
+                  <label className="text-slate-400">Auth Key</label>
+                  <div className="mt-1 flex items-center gap-1">
+                    <input
+                      type={
+                        revealAuthKey && destDraft.v3_auth_key !== "********" ? "text" : "password"
+                      }
+                      disabled={destDraft.v3_auth_protocol === "NONE"}
+                      required={destDraft.v3_auth_protocol !== "NONE"}
+                      value={destDraft.v3_auth_key}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "********") setRevealAuthKey(false);
+                        setDestDraft({ ...destDraft, v3_auth_key: val });
+                      }}
+                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        destDraft.v3_auth_protocol === "NONE" ||
+                        destDraft.v3_auth_key === "********"
+                      }
+                      onClick={() => setRevealAuthKey((v) => !v)}
+                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35"
+                    >
+                      {revealAuthKey && destDraft.v3_auth_key !== "********" ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className={destDraft.v3_auth_protocol === "NONE" ? "opacity-45" : ""}>
+                  <label className="text-slate-400">Priv Protocol</label>
+                  <select
+                    disabled={destDraft.v3_auth_protocol === "NONE"}
+                    value={destDraft.v3_priv_protocol}
+                    onChange={(e) =>
+                      setDestDraft({
+                        ...destDraft,
+                        v3_priv_protocol: e.target.value as SnmpV3User["priv_protocol"],
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                  >
+                    {PRIV_PROTOCOLS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div
+                  className={
+                    destDraft.v3_auth_protocol === "NONE" || destDraft.v3_priv_protocol === "NONE"
+                      ? "opacity-45"
+                      : ""
+                  }
+                >
+                  <label className="text-slate-400">Priv Key</label>
+                  <div className="mt-1 flex items-center gap-1">
+                    <input
+                      type={
+                        revealPrivKey && destDraft.v3_priv_key !== "********" ? "text" : "password"
+                      }
+                      disabled={
+                        destDraft.v3_auth_protocol === "NONE" ||
+                        destDraft.v3_priv_protocol === "NONE"
+                      }
+                      required={
+                        destDraft.v3_auth_protocol !== "NONE" &&
+                        destDraft.v3_priv_protocol !== "NONE"
+                      }
+                      value={destDraft.v3_priv_key}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "********") setRevealPrivKey(false);
+                        setDestDraft({ ...destDraft, v3_priv_key: val });
+                      }}
+                      className="min-w-0 flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-2 py-1.5 font-mono text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        destDraft.v3_auth_protocol === "NONE" ||
+                        destDraft.v3_priv_protocol === "NONE" ||
+                        destDraft.v3_priv_key === "********"
+                      }
+                      onClick={() => setRevealPrivKey((v) => !v)}
+                      className="rounded-lg border border-noc-borderStrong bg-noc-inset p-1.5 text-slate-400 hover:text-white disabled:opacity-35"
+                    >
+                      {revealPrivKey && destDraft.v3_priv_key !== "********" ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDestModal(false);
+                  setEditingDestId(null);
+                }}
+                className="rounded-lg border border-noc-borderStrong bg-noc-inset px-3.5 py-2 font-medium text-slate-300 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 transition"
+              >
+                {editingDestId ? "Update Target" : "Save Target"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
