@@ -431,10 +431,10 @@ export const ProfileEditor: React.FC<Props> = ({
               key={p.id}
               type="button"
               onClick={() => handleSelectProfile(p.id)}
-              className={`w-full text-left rounded-xl p-3 transition ${
+              className={`w-full text-left rounded-xl border p-3 transition ${
                 active
-                  ? "border border-sky-500/60 bg-sky-950/25"
-                  : "border border-transparent bg-noc-surface hover:bg-noc-elevated"
+                  ? "border-sky-500/50 bg-sky-950/20"
+                  : "border-noc-border bg-noc-surface hover:border-noc-borderStrong hover:bg-noc-elevated/60"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -461,7 +461,7 @@ export const ProfileEditor: React.FC<Props> = ({
       </div>
 
       {/* Right: YAML Editor Workspace */}
-      <div className="lg:col-span-9 rounded-xl bg-noc-surface p-4 flex flex-col space-y-3">
+      <div className="lg:col-span-9 noc-card p-4 flex flex-col space-y-3">
         {/* Editor Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -485,7 +485,7 @@ export const ProfileEditor: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -493,10 +493,10 @@ export const ProfileEditor: React.FC<Props> = ({
                 onChange={(e) => setWordWrap(e.target.checked)}
                 className="rounded border-slate-600 bg-slate-800 text-sky-500"
               />
-              Wrap lines
+              Wrap
             </label>
             <label
-              className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1"
+              className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none"
               title={
                 affectedDevices.length > 0
                   ? `Will hot-reload: ${affectedDevices.map((d) => d.name).join(", ")}`
@@ -510,7 +510,7 @@ export const ProfileEditor: React.FC<Props> = ({
                 className="rounded border-slate-600 bg-slate-800 text-sky-500"
               />
               <RefreshCw className="w-3 h-3 text-sky-400" />
-              Hot-reload devices
+              Hot-reload
               <span className="rounded bg-slate-800 px-1.5 py-px font-mono text-[10px] text-sky-300 tabular-nums">
                 {affectedDevices.length}
               </span>
@@ -544,7 +544,7 @@ export const ProfileEditor: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
-              {saving ? "Validating & Saving..." : "Save YAML (Ctrl+S)"}
+              {saving ? "Saving..." : "Save (Ctrl+S)"}
             </button>
           </div>
         </div>

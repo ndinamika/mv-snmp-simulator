@@ -1,0 +1,357 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  FileCode2,
+  HelpCircle,
+  Info,
+  LogOut,
+  Menu,
+  Radio,
+  RefreshCw,
+  Search,
+  Server,
+} from "lucide-react";
+import type { WsStatus } from "../api/client";
+
+export type TopSection = "devices" | "traps" | "monitor" | "profiles";
+
+interface Props {
+  activeSection: TopSection;
+  onSelectSection: (section: TopSection) => void;
+  wsStatus: WsStatus;
+  onReconnectWs: () => void;
+  simMode: string;
+  deviceCount: number;
+  runningCount: number;
+  faultCount: number;
+  pollErrorCount: number;
+  isSinglePort161Mode: boolean;
+  switchingMode: boolean;
+  onSwitchPortMode: (mode: "single_161" | "multi_port") => void;
+  authRequired: boolean;
+  authenticated: boolean;
+  onSignOut: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenQuickStart: () => void;
+  showMobileDeviceDrawerToggle?: boolean;
+  onOpenMobileDeviceDrawer?: () => void;
+}
+
+export const TopNav: React.FC<Props> = ({
+  activeSection,
+  onSelectSection,
+  wsStatus,
+  onReconnectWs,
+  simMode,
+  deviceCount,
+  runningCount,
+  faultCount,
+  pollErrorCount,
+  isSinglePort161Mode,
+  switchingMode,
+  onSwitchPortMode,
+  authRequired,
+  authenticated,
+  onSignOut,
+  onOpenCommandPalette,
+  onOpenQuickStart,
+  showMobileDeviceDrawerToggle = false,
+  onOpenMobileDeviceDrawer,
+}) => {
+  const [portInfoOpen, setPortInfoOpen] = useState(false);
+  const portInfoRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!portInfoOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (portInfoRef.current && !portInfoRef.current.contains(e.target as Node)) {
+        setPortInfoOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPortInfoOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [portInfoOpen]);
+
+  const wsBadge = {
+    connected: { dot: "bg-emerald-400", text: "Live", cls: "text-emerald-300" },
+    connecting: { dot: "bg-sky-400 animate-pulse", text: "Connecting", cls: "text-sky-300" },
+    reconnecting: { dot: "bg-amber-400 animate-pulse", text: "Reconnecting", cls: "text-amber-300" },
+    offline: { dot: "bg-rose-500", text: "Offline", cls: "text-rose-300" },
+  }[wsStatus];
+
+  const navItems: {
+    id: TopSection;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    badge?: number;
+    badgeTone?: "amber" | "rose";
+  }[] = [
+    {
+      id: "devices",
+      label: "Devices",
+      icon: Server,
+      badge: faultCount > 0 ? faultCount : undefined,
+      badgeTone: "amber",
+    },
+    { id: "traps", label: "Traps", icon: Radio },
+    {
+      id: "monitor",
+      label: "Traffic",
+      icon: Activity,
+      badge: pollErrorCount > 0 ? pollErrorCount : undefined,
+      badgeTone: "rose",
+    },
+    { id: "profiles", label: "Profiles", icon: FileCode2 },
+  ];
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-noc-border bg-noc-sidebar/95 backdrop-blur-md">
+      <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
+        {/* Left: Mobile drawer trigger + Brand + Primary Nav */}
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+          {showMobileDeviceDrawerToggle && onOpenMobileDeviceDrawer && (
+            <button
+              type="button"
+              onClick={onOpenMobileDeviceDrawer}
+              aria-label="Open device list"
+              title="Open device list"
+              className="lg:hidden rounded-lg border border-noc-border bg-noc-inset p-1.5 text-slate-300 hover:border-noc-borderStrong hover:text-white transition"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onSelectSection("devices")}
+            className="flex items-center gap-2.5 text-left shrink-0 rounded-lg py-1 pr-1 hover:opacity-95 transition"
+          >
+            <img
+              src="/logo.png"
+              alt="MV SNMP Simulator"
+              className="h-7 w-7 shrink-0 object-contain"
+            />
+            <span className="font-semibold text-sm tracking-tight text-white hidden sm:inline">
+              MV SNMP Simulator
+            </span>
+          </button>
+
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1 shrink-0">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectSection(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                      : "text-slate-400 border border-transparent hover:bg-noc-elevated/70 hover:text-slate-200"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`rounded-full border px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums ${
+                        item.badgeTone === "rose"
+                          ? "border-rose-500/40 bg-rose-500/20 text-rose-300"
+                          : "border-amber-500/40 bg-amber-500/20 text-amber-300"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Right: Quick Search + Single Canonical Port Mode + Live Status + Help + Lock */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            title="Quick jump to device, page, or action (Ctrl+K)"
+            className="inline-flex items-center gap-2 rounded-lg border border-noc-border bg-noc-inset px-2.5 py-1.5 text-xs text-slate-400 hover:border-noc-borderStrong hover:text-slate-200 transition"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span className="hidden 2xl:inline">Jump to...</span>
+            <kbd className="hidden sm:inline rounded border border-noc-borderStrong bg-noc-surface px-1 py-px font-mono text-[10px] text-slate-400">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {simMode === "standalone" && deviceCount > 0 && (
+            <div ref={portInfoRef} className="relative hidden sm:flex items-center gap-1">
+              <div
+                className="inline-flex items-center rounded-lg border border-noc-border bg-noc-inset p-0.5 text-[11px]"
+                role="group"
+                aria-label="SNMP port mode"
+              >
+                <button
+                  type="button"
+                  disabled={switchingMode || isSinglePort161Mode}
+                  onClick={() => onSwitchPortMode("single_161")}
+                  title={`Standard UDP 161 (1 active device at a time on 1 IP)`}
+                  className={`rounded-md px-2 py-1 font-medium transition ${
+                    isSinglePort161Mode
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                  }`}
+                >
+                  :161
+                </button>
+                <button
+                  type="button"
+                  disabled={switchingMode || !isSinglePort161Mode}
+                  onClick={() => onSwitchPortMode("multi_port")}
+                  title="Multi-Port UDP 1161+ (all devices concurrent on 1 IP)"
+                  className={`rounded-md px-2 py-1 font-medium transition ${
+                    !isSinglePort161Mode
+                      ? "bg-sky-600 text-white"
+                      : "text-slate-400 hover:text-slate-200 disabled:opacity-60"
+                  }`}
+                >
+                  1161+
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPortInfoOpen((v) => !v)}
+                aria-label="About SNMP port modes"
+                aria-expanded={portInfoOpen}
+                className="rounded-md p-1 text-slate-500 hover:bg-noc-elevated hover:text-sky-300 transition"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+
+              {portInfoOpen && (
+                <div
+                  role="dialog"
+                  aria-label="SNMP Port Mode Info"
+                  className="animate-fade-scale-in absolute right-0 top-full mt-2 z-50 w-72 rounded-xl border border-noc-borderStrong bg-noc-surface p-3.5 text-xs leading-relaxed text-slate-300 shadow-2xl space-y-2"
+                >
+                  <div className="font-semibold text-white">SNMP Port Mode</div>
+                  <p>
+                    <strong className="text-sky-300">:161 (Single-Active)</strong> binds devices to
+                    standard UDP 161 on your host IP. Only 1 agent can listen per IP:161 at a time —
+                    clicking Activate switches automatically.
+                  </p>
+                  <p>
+                    <strong className="text-sky-300">1161+ (Multi-Port)</strong> assigns each device
+                    its own port (1161–1166+) so all {deviceCount} agents run concurrently.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {simMode === "hub" && (
+            <span className="hidden sm:inline-flex items-center rounded-lg border border-noc-border bg-noc-inset px-2.5 py-1 font-mono text-[11px] text-slate-300">
+              Docker Hub
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (wsStatus !== "connected") onReconnectWs();
+            }}
+            title={
+              wsStatus === "connected"
+                ? `Live telemetry connected · ${runningCount}/${deviceCount} agents online`
+                : `WebSocket ${wsBadge.text} — click to reconnect`
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-noc-border bg-noc-inset px-2.5 py-1.5 text-xs hover:border-noc-borderStrong transition"
+          >
+            <span className={`h-2 w-2 rounded-full ${wsBadge.dot}`} />
+            <span className={`font-medium ${wsBadge.cls}`}>{wsBadge.text}</span>
+            <span className="hidden sm:inline text-slate-500">·</span>
+            <span className="hidden sm:inline font-mono text-[11px] text-slate-300 tabular-nums">
+              {runningCount}/{deviceCount}
+            </span>
+            {wsStatus !== "connected" && (
+              <RefreshCw
+                className={`w-3 h-3 text-slate-400 ${
+                  wsStatus === "reconnecting" ? "animate-spin" : ""
+                }`}
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenQuickStart}
+            title="Quick Start Guide"
+            aria-label="Open Quick Start Guide"
+            className="rounded-lg border border-noc-border bg-noc-inset p-1.5 text-slate-400 hover:border-noc-borderStrong hover:text-sky-300 transition"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+
+          {authRequired && authenticated && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title="Lock Dashboard"
+              aria-label="Lock Dashboard"
+              className="rounded-lg border border-noc-border bg-noc-inset p-1.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300 transition"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile / Tablet Bottom-of-Header Horizontal Nav Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-noc-border/80 px-3 py-1.5"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectSection(item.id)}
+              aria-current={active ? "page" : undefined}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                active
+                  ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                  : "text-slate-400 border border-transparent hover:text-slate-200"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 py-px font-mono text-[10px] font-semibold ${
+                    item.badgeTone === "rose"
+                      ? "bg-rose-500/20 text-rose-300"
+                      : "bg-amber-500/20 text-amber-300"
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </header>
+  );
+};

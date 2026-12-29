@@ -14,7 +14,12 @@ import {
   Trash2,
 } from "lucide-react";
 import type { DeviceDetail, SnmpV2Config, SnmpV3User } from "../api/client";
-import { buildSnmpCommand, copyToClipboard, formatCliCopyToast, getSnmpCliCopyMeta } from "../utils/snmpCli";
+import {
+  buildSnmpCommand,
+  copyToClipboard,
+  formatCliCopyToast,
+  getSnmpCliCopyMeta,
+} from "../utils/snmpCli";
 
 const HEX_ENGINE_ID_RE = /^[0-9a-fA-F]{10,64}$/;
 const MASKED_SENTINEL = "********";
@@ -61,13 +66,13 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
     JSON.stringify({ v2: device.snmp_v2, users: device.snmp_v3_users, engineId: device.engine_id })
   );
 
-  const isDirty = useMemo(() => {
-    return (
+  const isDirty = useMemo(
+    () =>
       JSON.stringify(v2) !== JSON.stringify(device.snmp_v2) ||
       JSON.stringify(users) !== JSON.stringify(device.snmp_v3_users) ||
-      engineId !== device.engine_id
-    );
-  }, [v2, users, engineId, device.snmp_v2, device.snmp_v3_users, device.engine_id]);
+      engineId !== device.engine_id,
+    [v2, users, engineId, device.snmp_v2, device.snmp_v3_users, device.engine_id]
+  );
 
   // Reset drafts on device switch, or when server credentials change AND user has no unsaved edits
   useEffect(() => {
@@ -93,12 +98,10 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
     }
   }, [device.id, device.snmp_v2, device.snmp_v3_users, device.engine_id, isDirty]);
 
-  const toggleReveal = (key: string) =>
-    setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleReveal = (key: string) => setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const handleCopy = async (key: string, text: string, label: string) => {
-    const ok = await copyToClipboard(text);
-    if (ok) {
+    if (await copyToClipboard(text)) {
       setCopiedKey(key);
       onNotify?.(label);
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1500);
@@ -115,9 +118,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
   const handleSave = async () => {
     const cleanedEngine = engineId.trim();
     if (!HEX_ENGINE_ID_RE.test(cleanedEngine) || cleanedEngine.length % 2 !== 0) {
-      setError(
-        "EngineID must be an even-length hex string between 10 and 64 characters (5–32 bytes)."
-      );
+      setError("EngineID must be an even-length hex string between 10 and 64 characters.");
       return;
     }
     setError(null);
@@ -139,9 +140,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
     setUsers((prev) => {
       const next = [...prev];
       const merged = { ...next[idx], ...patch };
-      if (merged.auth_protocol === "NONE") {
-        merged.priv_protocol = "NONE";
-      }
+      if (merged.auth_protocol === "NONE") merged.priv_protocol = "NONE";
       next[idx] = merged;
       return next;
     });
@@ -149,25 +148,17 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
 
   return (
     <div className="space-y-4">
-      {/* Secret Masking Guidance */}
-      <div className="rounded-xl bg-noc-surface px-4 py-2.5 text-xs text-slate-400">
-        Stored write communities and SNMPv3 keys are returned masked (
-        <code className="text-slate-300">{MASKED_SENTINEL}</code>). Leave masked values unchanged to keep existing secrets, or type new values to rotate them.
-      </div>
-
-      {/* Validation / API Error */}
       {error && (
-        <div className="rounded-lg border border-rose-500/45 bg-rose-950/30 px-3.5 py-2.5 text-xs text-rose-300">
+        <div className="rounded-xl border border-rose-500/45 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-300">
           {error}
         </div>
       )}
 
-      {/* Unsaved Changes Banner */}
       {isDirty && (
-        <div className="sticky top-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-[#1b170e]/95 backdrop-blur px-4 py-2.5 text-xs shadow-lg">
+        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-[#19150d]/95 backdrop-blur px-4 py-2.5 text-xs shadow-lg">
           <div className="flex items-center gap-2 text-amber-200 font-medium">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-            You have unsaved credential changes. Save to reload the live SNMP agent.
+            Unsaved credential changes — save to reload the live SNMP agent.
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -193,11 +184,11 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* SNMPv2c */}
-        <div className="rounded-xl bg-noc-surface p-4 space-y-3">
+        <div className="noc-card p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-slate-400" /> SNMPv2c Community Strings
-            </h3>
+            <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-slate-400" /> SNMPv2c Communities
+            </h2>
             <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -210,150 +201,96 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
           </div>
 
           <div className={`space-y-3 transition-opacity ${v2.enabled ? "" : "opacity-50"}`}>
-            <div>
-              {(() => {
-                const roMasked = v2.read_community === MASKED_SENTINEL;
-                const roSet = Boolean(v2.read_community);
-                const roShown = Boolean(revealed["v2_ro"]) && !roMasked;
-                return (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-medium text-slate-400">
-                        Read-Only Community
-                      </label>
-                      <span
-                        className={`rounded px-1.5 py-px text-[10px] font-medium ${
-                          roMasked
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : roSet
-                            ? "bg-sky-500/15 text-sky-300"
-                            : "bg-amber-500/15 text-amber-300"
-                        }`}
-                      >
-                        {roMasked ? "Set (masked)" : roSet ? "Set" : "Not set"}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <input
-                        type={roShown ? "text" : "password"}
-                        disabled={!v2.enabled}
-                        value={v2.read_community}
-                        onChange={(e) => {
-                          const nextVal = e.target.value;
-                          if (nextVal === MASKED_SENTINEL) {
-                            setRevealed((prev) => ({ ...prev, v2_ro: false }));
-                          }
-                          setV2({ ...v2, read_community: nextVal });
-                        }}
-                        className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-elevated px-3 py-1.5 text-xs font-mono text-slate-100"
-                      />
-                      <button
-                        type="button"
-                        disabled={!v2.enabled || roMasked}
-                        onClick={() => toggleReveal("v2_ro")}
-                        aria-label={roShown ? "Hide read-only community" : "Show read-only community"}
-                        title={
-                          roMasked
-                            ? "Stored secret is masked — type a new value to reveal"
-                            : roShown
-                            ? "Hide community"
-                            : "Show community"
-                        }
-                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
-                      >
-                        {roShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!v2.enabled || roMasked}
-                        onClick={() =>
-                          handleCopy("v2_ro", v2.read_community, "Copied RO community string")
-                        }
-                        aria-label="Copy read-only community"
-                        title={roMasked ? "Stored secret is masked" : "Copy RO community"}
-                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-sky-300 disabled:opacity-35 disabled:cursor-not-allowed transition"
-                      >
-                        {copiedKey === "v2_ro" ? (
-                          <Check className="w-4 h-4 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
+            {(() => {
+              const roMasked = v2.read_community === MASKED_SENTINEL;
+              const roShown = Boolean(revealed["v2_ro"]) && !roMasked;
+              return (
+                <div>
+                  <label className="text-xs font-medium text-slate-400">Read-Only Community</label>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <input
+                      type={roShown ? "text" : "password"}
+                      disabled={!v2.enabled}
+                      value={v2.read_community}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === MASKED_SENTINEL) setRevealed((p) => ({ ...p, v2_ro: false }));
+                        setV2({ ...v2, read_community: val });
+                      }}
+                      className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-mono text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={!v2.enabled || roMasked}
+                      onClick={() => toggleReveal("v2_ro")}
+                      aria-label={roShown ? "Hide read-only community" : "Show read-only community"}
+                      className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35"
+                    >
+                      {roShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!v2.enabled || roMasked}
+                      onClick={() => handleCopy("v2_ro", v2.read_community, "Copied RO community")}
+                      aria-label="Copy read-only community"
+                      className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-sky-300 disabled:opacity-35"
+                    >
+                      {copiedKey === "v2_ro" ? (
+                        <Check className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
-            <div>
-              {(() => {
-                const rwMasked = v2.write_community === MASKED_SENTINEL;
-                const rwSet = Boolean(v2.write_community);
-                const rwShown = Boolean(revealed["v2_rw"]) && !rwMasked;
-                return (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-medium text-slate-400">
-                        Read-Write Community (for SNMP SET)
-                      </label>
-                      <span
-                        className={`rounded px-1.5 py-px text-[10px] font-medium ${
-                          rwMasked
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : rwSet
-                            ? "bg-sky-500/15 text-sky-300"
-                            : "bg-amber-500/15 text-amber-300"
-                        }`}
-                      >
-                        {rwMasked ? "Set (masked)" : rwSet ? "Modified" : "Not set"}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <input
-                        type={rwShown ? "text" : "password"}
-                        disabled={!v2.enabled}
-                        value={v2.write_community}
-                        onChange={(e) => {
-                          const nextVal = e.target.value;
-                          if (nextVal === MASKED_SENTINEL) {
-                            setRevealed((prev) => ({ ...prev, v2_rw: false }));
-                          }
-                          setV2({ ...v2, write_community: nextVal });
-                        }}
-                        placeholder={rwMasked ? "******** (unchanged)" : "Unset (optional)"}
-                        className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-elevated px-3 py-1.5 text-xs font-mono text-slate-100"
-                      />
-                      <button
-                        type="button"
-                        disabled={!v2.enabled || rwMasked}
-                        onClick={() => toggleReveal("v2_rw")}
-                        aria-label={rwShown ? "Hide read-write community" : "Show read-write community"}
-                        title={
-                          rwMasked
-                            ? "Stored secret is masked — type a new value to reveal"
-                            : rwShown
-                            ? "Hide community"
-                            : "Show community"
-                        }
-                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
-                      >
-                        {rwShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
+            {(() => {
+              const rwMasked = v2.write_community === MASKED_SENTINEL;
+              const rwShown = Boolean(revealed["v2_rw"]) && !rwMasked;
+              return (
+                <div>
+                  <label className="text-xs font-medium text-slate-400">
+                    Read-Write Community (SNMP SET)
+                  </label>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <input
+                      type={rwShown ? "text" : "password"}
+                      disabled={!v2.enabled}
+                      value={v2.write_community}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === MASKED_SENTINEL) setRevealed((p) => ({ ...p, v2_rw: false }));
+                        setV2({ ...v2, write_community: val });
+                      }}
+                      placeholder={rwMasked ? "******** (unchanged)" : "Unset (optional)"}
+                      className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-mono text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={!v2.enabled || rwMasked}
+                      onClick={() => toggleReveal("v2_rw")}
+                      aria-label={rwShown ? "Hide write community" : "Show write community"}
+                      className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35"
+                    >
+                      {rwShown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
         {/* EngineID */}
-        <div className="rounded-xl bg-noc-surface p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+        <div className="noc-card p-4 space-y-3">
+          <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-slate-400" /> SNMPv3 Engine Identity
-          </h3>
+          </h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Unique hex EngineID (5–32 bytes, even length) used for SNMPv3 USM key localization and outbound SNMPv3 Trap authentication. Persisted across restarts.
+            Hex EngineID (10–64 hex chars, even length) used for SNMPv3 USM key localization and
+            outbound SNMPv3 traps.
           </p>
           <div>
             <label className="text-xs font-medium text-slate-400">snmpEngineID (hex)</label>
@@ -361,14 +298,13 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
               <input
                 value={engineId}
                 onChange={(e) => setEngineId(e.target.value)}
-                className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-elevated px-3 py-1.5 text-xs font-mono text-slate-200"
+                className="flex-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-mono text-slate-200"
               />
               <button
                 type="button"
                 onClick={() => handleCopy("engineId", engineId, "Copied snmpEngineID")}
                 aria-label="Copy EngineID"
-                title="Copy EngineID"
-                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-elevated text-slate-400 hover:text-sky-300 transition"
+                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-sky-300"
               >
                 {copiedKey === "engineId" ? (
                   <Check className="w-4 h-4 text-emerald-400" />
@@ -382,14 +318,15 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
       </div>
 
       {/* SNMPv3 USM Users */}
-      <div className="rounded-xl bg-noc-surface p-4 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="noc-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-slate-100">
               SNMPv3 USM Users ({users.length})
-            </h3>
-            <p className="text-[11px] text-slate-400">
-              Keys are masked by default. New Auth &amp; Priv passphrases must be at least 8 characters when enabled.
+            </h2>
+            <p className="text-xs text-slate-400">
+              Masked secrets (<code className="text-slate-300">{MASKED_SENTINEL}</code>) stay
+              unchanged unless replaced. New keys require at least 8 characters.
             </p>
           </div>
           <button
@@ -407,18 +344,18 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                 },
               ])
             }
-            className="inline-flex items-center gap-1 rounded-lg bg-noc-elevated border border-noc-borderStrong px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-noc-inset transition"
+            className="inline-flex items-center gap-1 rounded-lg border border-noc-borderStrong bg-noc-inset px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-noc-elevated transition"
           >
             <Plus className="w-3.5 h-3.5" /> Add User
           </button>
         </div>
 
         {users.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-noc-borderStrong bg-noc-elevated/60 py-6 text-center text-xs text-slate-500">
-            No SNMPv3 USM users configured. Click &quot;Add User&quot; to enable SNMPv3 polling.
+          <div className="rounded-lg border border-dashed border-noc-border bg-noc-inset/60 py-6 text-center text-xs text-slate-500">
+            No SNMPv3 users configured.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {users.map((u, idx) => {
               const authDisabled = u.auth_protocol === "NONE";
               const privDisabled = authDisabled || u.priv_protocol === "NONE";
@@ -439,16 +376,13 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
               const privShown = Boolean(revealed[privRevKey]) && !privMasked;
 
               return (
-                <div
-                  key={idx}
-                  className="rounded-lg bg-noc-elevated p-3.5 space-y-3 text-xs"
-                >
+                <div key={idx} className="noc-inset p-3.5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-noc-border/70">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-semibold text-slate-100">
                         {u.username || `User #${idx + 1}`}
                       </span>
-                      <span className="rounded bg-slate-800 border border-noc-borderStrong px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
                         {secLevel}
                       </span>
                     </div>
@@ -459,9 +393,9 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           type="checkbox"
                           checked={u.writable}
                           onChange={(e) => updateUser(idx, { writable: e.target.checked })}
-                          className="rounded border-noc-borderStrong bg-noc-inset text-sky-500"
+                          className="rounded border-noc-borderStrong bg-noc-surface text-sky-500"
                         />
-                        Allow SET (RW)
+                        Allow SET
                       </label>
                       <button
                         type="button"
@@ -474,43 +408,38 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                             formatCliCopyToast(`${cliMeta.toast} for ${u.username}`, cmd)
                           );
                         }}
-                        title={`${getSnmpCliCopyMeta("WALK", "v3").tooltip} for ${u.username || "this user"}`}
-                        className="inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-inset px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/40 hover:text-sky-300 transition"
+                        title={`Copy snmpwalk CLI for ${u.username || "this user"}`}
+                        className="inline-flex items-center gap-1 rounded border border-noc-borderStrong bg-noc-surface px-2 py-1 text-[11px] text-slate-300 hover:text-sky-300 transition"
                       >
                         {copiedKey === `v3cli:${idx}` ? (
                           <Check className="w-3 h-3 text-emerald-400" />
                         ) : (
                           <Terminal className="w-3 h-3" />
                         )}
-                        {getSnmpCliCopyMeta("WALK", "v3").label}
+                        CLI
                       </button>
                       <button
                         type="button"
                         onClick={() => setUsers(users.filter((_, i) => i !== idx))}
                         aria-label={`Remove ${u.username || "user"}`}
-                        title="Remove user"
-                        className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
+                        className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 transition"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400">Username</label>
+                      <label className="text-[11px] text-slate-400">Username</label>
                       <input
                         value={u.username}
                         onChange={(e) => updateUser(idx, { username: e.target.value })}
-                        placeholder="Username"
-                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100"
+                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100"
                       />
                     </div>
-
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400">
-                        Auth Protocol
-                      </label>
+                      <label className="text-[11px] text-slate-400">Auth Protocol</label>
                       <select
                         value={u.auth_protocol}
                         onChange={(e) =>
@@ -518,7 +447,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                             auth_protocol: e.target.value as SnmpV3User["auth_protocol"],
                           })
                         }
-                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100"
+                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
                       >
                         {AUTH_PROTOCOLS.map((p) => (
                           <option key={p} value={p}>
@@ -527,46 +456,21 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                         ))}
                       </select>
                     </div>
-
                     <div className={authDisabled ? "opacity-45" : ""}>
-                      <div className="flex items-center justify-between gap-1">
-                        <label className="text-[11px] font-medium text-slate-400">
-                          Auth Passphrase
-                        </label>
-                        <span
-                          className={`rounded px-1 py-px text-[9px] font-medium ${
-                            authDisabled
-                              ? "bg-slate-800 text-slate-400"
-                              : authMasked
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : u.auth_key
-                              ? "bg-sky-500/15 text-sky-300"
-                              : "bg-amber-500/15 text-amber-300"
-                          }`}
-                        >
-                          {authDisabled
-                            ? "Off"
-                            : authMasked
-                            ? "Set"
-                            : u.auth_key
-                            ? "New"
-                            : "Unset"}
-                        </span>
-                      </div>
+                      <label className="text-[11px] text-slate-400">Auth Key</label>
                       <div className="mt-1 flex items-center gap-1">
                         <input
                           type={authShown ? "text" : "password"}
                           disabled={authDisabled}
                           value={u.auth_key}
                           onChange={(e) => {
-                            const nextVal = e.target.value;
-                            if (nextVal === MASKED_SENTINEL) {
-                              setRevealed((prev) => ({ ...prev, [authRevKey]: false }));
-                            }
-                            updateUser(idx, { auth_key: nextVal });
+                            const val = e.target.value;
+                            if (val === MASKED_SENTINEL)
+                              setRevealed((p) => ({ ...p, [authRevKey]: false }));
+                            updateUser(idx, { auth_key: val });
                           }}
                           placeholder={authDisabled ? "Disabled" : "Min 8 chars"}
-                          className={`min-w-0 flex-1 rounded-lg border bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100 ${
+                          className={`min-w-0 flex-1 rounded-lg border bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100 ${
                             authTooShort ? "border-amber-500/70" : "border-noc-borderStrong"
                           }`}
                         />
@@ -574,32 +478,18 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           type="button"
                           disabled={authDisabled || authMasked}
                           onClick={() => toggleReveal(authRevKey)}
-                          aria-label={authShown ? "Hide auth passphrase" : "Show auth passphrase"}
-                          title={
-                            authMasked
-                              ? "Stored secret is masked — type a new value to reveal"
-                              : authShown
-                              ? "Hide key"
-                              : "Show key"
-                          }
-                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
+                          aria-label={authShown ? "Hide auth key" : "Show auth key"}
+                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-surface text-slate-400 hover:text-white disabled:opacity-35"
                         >
-                          {authShown ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
+                          {authShown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                       {authTooShort && (
-                        <p className="mt-0.5 text-[10px] text-amber-400">Must be ≥ 8 characters</p>
+                        <p className="mt-0.5 text-[10px] text-amber-400">Min 8 characters</p>
                       )}
                     </div>
-
                     <div className={authDisabled ? "opacity-45" : ""}>
-                      <label className="text-[11px] font-medium text-slate-400">
-                        Priv Protocol
-                      </label>
+                      <label className="text-[11px] text-slate-400">Priv Protocol</label>
                       <select
                         disabled={authDisabled}
                         value={u.priv_protocol}
@@ -608,7 +498,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                             priv_protocol: e.target.value as SnmpV3User["priv_protocol"],
                           })
                         }
-                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-inset px-2.5 py-1.5 text-slate-100 disabled:cursor-not-allowed"
+                        className="mt-1 w-full rounded-lg border border-noc-borderStrong bg-noc-surface px-2.5 py-1.5 text-slate-100"
                       >
                         {PRIV_PROTOCOLS.map((p) => (
                           <option key={p} value={p}>
@@ -617,46 +507,21 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                         ))}
                       </select>
                     </div>
-
                     <div className={privDisabled ? "opacity-45" : ""}>
-                      <div className="flex items-center justify-between gap-1">
-                        <label className="text-[11px] font-medium text-slate-400">
-                          Priv Passphrase
-                        </label>
-                        <span
-                          className={`rounded px-1 py-px text-[9px] font-medium ${
-                            privDisabled
-                              ? "bg-slate-800 text-slate-400"
-                              : privMasked
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : u.priv_key
-                              ? "bg-sky-500/15 text-sky-300"
-                              : "bg-amber-500/15 text-amber-300"
-                          }`}
-                        >
-                          {privDisabled
-                            ? "Off"
-                            : privMasked
-                            ? "Set"
-                            : u.priv_key
-                            ? "New"
-                            : "Unset"}
-                        </span>
-                      </div>
+                      <label className="text-[11px] text-slate-400">Priv Key</label>
                       <div className="mt-1 flex items-center gap-1">
                         <input
                           type={privShown ? "text" : "password"}
                           disabled={privDisabled}
                           value={u.priv_key}
                           onChange={(e) => {
-                            const nextVal = e.target.value;
-                            if (nextVal === MASKED_SENTINEL) {
-                              setRevealed((prev) => ({ ...prev, [privRevKey]: false }));
-                            }
-                            updateUser(idx, { priv_key: nextVal });
+                            const val = e.target.value;
+                            if (val === MASKED_SENTINEL)
+                              setRevealed((p) => ({ ...p, [privRevKey]: false }));
+                            updateUser(idx, { priv_key: val });
                           }}
                           placeholder={privDisabled ? "Disabled" : "Min 8 chars"}
-                          className={`min-w-0 flex-1 rounded-lg border bg-noc-inset px-2.5 py-1.5 font-mono text-slate-100 ${
+                          className={`min-w-0 flex-1 rounded-lg border bg-noc-surface px-2.5 py-1.5 font-mono text-slate-100 ${
                             privTooShort ? "border-amber-500/70" : "border-noc-borderStrong"
                           }`}
                         />
@@ -664,25 +529,14 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
                           type="button"
                           disabled={privDisabled || privMasked}
                           onClick={() => toggleReveal(privRevKey)}
-                          aria-label={privShown ? "Hide priv passphrase" : "Show priv passphrase"}
-                          title={
-                            privMasked
-                              ? "Stored secret is masked — type a new value to reveal"
-                              : privShown
-                              ? "Hide key"
-                              : "Show key"
-                          }
-                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-inset text-slate-400 hover:text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:text-slate-400 transition"
+                          aria-label={privShown ? "Hide priv key" : "Show priv key"}
+                          className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg border border-noc-borderStrong bg-noc-surface text-slate-400 hover:text-white disabled:opacity-35"
                         >
-                          {privShown ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
+                          {privShown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                       {privTooShort && (
-                        <p className="mt-0.5 text-[10px] text-amber-400">Must be ≥ 8 characters</p>
+                        <p className="mt-0.5 text-[10px] text-amber-400">Min 8 characters</p>
                       )}
                     </div>
                   </div>
@@ -693,39 +547,25 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {isDirty ? (
-          <>
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
-              Unsaved changes
-            </span>
-            <button
-              type="button"
-              onClick={handleDiscard}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Discard Changes
-            </button>
-          </>
-        ) : (
-          !saving && <span className="text-xs text-slate-500">No changes</span>
+      <div className="flex items-center justify-end gap-2">
+        {isDirty && (
+          <button
+            type="button"
+            onClick={handleDiscard}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-noc-borderStrong bg-noc-surface px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Discard
+          </button>
         )}
         <button
           type="button"
           onClick={handleSave}
           disabled={saving || !isDirty}
-          title={
-            !isDirty
-              ? "No changes to save — edit a credential or EngineID to enable"
-              : saving
-              ? "Reloading SNMP agent..."
-              : "Save credential changes and reload the live SNMP agent"
-          }
-          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <Save className="w-4 h-4" />
-          {saving ? "Reloading SNMP Agent..." : "Save & Reload Agent"}
+          <Save className="w-3.5 h-3.5" />
+          {saving ? "Reloading Agent..." : "Save & Reload Agent"}
         </button>
       </div>
     </div>
