@@ -50,7 +50,7 @@ echo "Updating Python dependencies..."
 .venv/bin/pip install -r requirements.txt
 
 echo "Rebuilding React Web Dashboard..."
-npm --prefix frontend install
+npm --prefix frontend ci
 npm --prefix frontend run build
 
 echo ""

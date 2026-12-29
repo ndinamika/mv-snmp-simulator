@@ -104,6 +104,11 @@ async def test_v2c_and_v3_traps_end_to_end():
         assert "v2c" in inbound_versions
         assert "v3" in inbound_versions
         assert all(entry.delivery_note is None for entry in out_logs)
+
+        # Verify device trap_count matches outbound trap log entries
+        summaries = {d.id: d for d in await mgr.list_devices()}
+        outbound = [t for t in mgr.trap_logs if t.direction == "outbound"]
+        assert summaries["trap-f5"].trap_count == len(outbound) == 3
     finally:
         await mgr.shutdown()
 
@@ -121,6 +126,9 @@ async def test_unconfirmed_udp_trap_and_default_destinations():
     )
     by_id = {d["id"]: d for d in cfg["destinations"]}
     assert by_id["builtin-v2c"]["enabled"] is True
+    assert by_id["builtin-v2c"]["name"] != by_id["builtin-v3"]["name"]
+    assert "v2c" in by_id["builtin-v2c"]["name"].lower()
+    assert "v3" in by_id["builtin-v3"]["name"].lower()
     assert by_id["external-nms-example"]["name"] == "External NMS Trap Receiver (:162)"
     assert by_id["external-nms-example"]["enabled"] is False
 

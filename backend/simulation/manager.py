@@ -1355,6 +1355,13 @@ class SimulatorManager:
                     entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
+            try:
+                updated = DeviceSummary(
+                    **(await self.hub.proxy(req.device_id, "GET", f"/api/devices/{req.device_id}"))
+                )
+                self._publish_event("device_updated", updated.model_dump())
+            except Exception:
+                pass
             return logs
 
         dev = self._require_local(req.device_id)
@@ -1419,6 +1426,13 @@ class SimulatorManager:
                     entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
+            try:
+                updated = DeviceSummary(
+                    **(await self.hub.proxy(req.device_id, "GET", f"/api/devices/{req.device_id}"))
+                )
+                self._publish_event("device_updated", updated.model_dump())
+            except Exception:
+                pass
             return logs
 
         dev = self._require_local(req.device_id)

@@ -17,17 +17,39 @@ logger = logging.getLogger(__name__)
 
 
 class ConfigPersistence:
-    """Encapsulates locked, atomic YAML reads and writes under ``config_dir``."""
+    """Encapsulates locked, atomic YAML reads and writes under ``config_dir``.
+
+    Tracked seed defaults live in ``devices.yaml`` and ``trap_destinations.yaml``.
+    Runtime mutations are written to gitignored ``*.local.yaml`` overrides so
+    using the UI or API never dirties tracked repository files.
+    """
+
+    DEVICES_DEFAULT_FILE = "devices.yaml"
+    DEVICES_LOCAL_FILE = "devices.local.yaml"
+    TRAPS_DEFAULT_FILE = "trap_destinations.yaml"
+    TRAPS_LOCAL_FILE = "trap_destinations.local.yaml"
 
     def __init__(self, config_dir: Path, sim_mode: str = "standalone") -> None:
         self.config_dir = config_dir
         self.sim_mode = sim_mode
 
+    def _active_traps_file(self) -> Path:
+        local_file = self.config_dir / self.TRAPS_LOCAL_FILE
+        if local_file.exists():
+            return local_file
+        return self.config_dir / self.TRAPS_DEFAULT_FILE
+
+    def _active_devices_file(self) -> Path:
+        local_file = self.config_dir / self.DEVICES_LOCAL_FILE
+        if local_file.exists():
+            return local_file
+        return self.config_dir / self.DEVICES_DEFAULT_FILE
+
     # ------------------------------------------------------------------
     # Trap destinations
     # ------------------------------------------------------------------
     def read_trap_destinations_unlocked(self) -> dict[str, TrapDestination]:
-        cfg_file = self.config_dir / "trap_destinations.yaml"
+        cfg_file = self._active_traps_file()
         if not cfg_file.exists():
             return {}
         data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
@@ -38,25 +60,23 @@ class ConfigPersistence:
         return loaded
 
     def load_trap_destinations(self) -> dict[str, TrapDestination]:
-        cfg_file = self.config_dir / "trap_destinations.yaml"
-        if not cfg_file.exists():
-            return {}
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
             return self.read_trap_destinations_unlocked()
 
     def save_trap_destinations(self, destinations: dict[str, TrapDestination]) -> None:
-        cfg_file = self.config_dir / "trap_destinations.yaml"
+        out_file = self.config_dir / self.TRAPS_LOCAL_FILE
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
             payload = {"destinations": [d.model_dump() for d in destinations.values()]}
-            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            atomic_write_text(out_file, yaml.safe_dump(payload, sort_keys=False))
 
     def upsert_trap_destination(
         self, dest: TrapDestination, fallback: dict[str, TrapDestination]
     ) -> tuple[TrapDestination, dict[str, TrapDestination]]:
-        cfg_file = self.config_dir / "trap_destinations.yaml"
+        out_file = self.config_dir / self.TRAPS_LOCAL_FILE
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            src_file = self._active_traps_file()
             current = (
-                self.read_trap_destinations_unlocked() if cfg_file.exists() else dict(fallback)
+                self.read_trap_destinations_unlocked() if src_file.exists() else dict(fallback)
             )
             existing = current.get(dest.id)
             auth_key = dest.v3_auth_key
@@ -75,22 +95,23 @@ class ConfigPersistence:
             stored = dest.model_copy(update={"v3_auth_key": auth_key, "v3_priv_key": priv_key})
             current[stored.id] = stored
             payload = {"destinations": [d.model_dump() for d in current.values()]}
-            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            atomic_write_text(out_file, yaml.safe_dump(payload, sort_keys=False))
             return stored, current
 
     def delete_trap_destination(
         self, dest_id: str, fallback: dict[str, TrapDestination]
     ) -> tuple[bool, dict[str, TrapDestination]]:
-        cfg_file = self.config_dir / "trap_destinations.yaml"
+        out_file = self.config_dir / self.TRAPS_LOCAL_FILE
         with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+            src_file = self._active_traps_file()
             current = (
-                self.read_trap_destinations_unlocked() if cfg_file.exists() else dict(fallback)
+                self.read_trap_destinations_unlocked() if src_file.exists() else dict(fallback)
             )
             if dest_id not in current:
                 return False, current
             del current[dest_id]
             payload = {"destinations": [d.model_dump() for d in current.values()]}
-            atomic_write_text(cfg_file, yaml.safe_dump(payload, sort_keys=False))
+            atomic_write_text(out_file, yaml.safe_dump(payload, sort_keys=False))
             return True, current
 
     # ------------------------------------------------------------------
@@ -149,13 +170,13 @@ class ConfigPersistence:
                 cfg_file.unlink()
 
     # ------------------------------------------------------------------
-    # Device inventory config (devices.yaml)
+    # Device inventory config (devices.yaml default + devices.local.yaml runtime)
     # ------------------------------------------------------------------
     def load_devices_yaml(self) -> list[dict[str, Any]]:
-        cfg_file = self.config_dir / "devices.yaml"
-        if not cfg_file.exists():
-            return []
         with file_lock(self.config_dir / ".devices.yaml.lock"):
+            cfg_file = self._active_devices_file()
+            if not cfg_file.exists():
+                return []
             data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
         return list(data.get("devices", []))
 
@@ -177,13 +198,14 @@ class ConfigPersistence:
     def save_devices_config(self, local_devices: dict[str, SimulatedDevice]) -> None:
         if self.sim_mode == "hub":
             return
-        cfg_file = self.config_dir / "devices.yaml"
+        out_file = self.config_dir / self.DEVICES_LOCAL_FILE
         with file_lock(self.config_dir / ".devices.yaml.lock"):
             if self.sim_mode == "agent":
                 # Serialize read-modify-write across sibling Docker agent containers
+                src_file = self._active_devices_file()
                 existing: list[dict[str, Any]] = []
-                if cfg_file.exists():
-                    raw = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+                if src_file.exists():
+                    raw = yaml.safe_load(src_file.read_text(encoding="utf-8")) or {}
                     existing = list(raw.get("devices", []))
                 by_id = {
                     item["id"]: dict(item)
@@ -202,10 +224,10 @@ class ConfigPersistence:
                         updated["docker_port"] = prev["docker_port"]
                     by_id[dev.id] = updated
                 atomic_write_text(
-                    cfg_file,
+                    out_file,
                     yaml.safe_dump({"devices": list(by_id.values())}, sort_keys=False),
                 )
                 return
 
             items = [self.serialize_local_device(dev) for dev in local_devices.values()]
-            atomic_write_text(cfg_file, yaml.safe_dump({"devices": items}, sort_keys=False))
+            atomic_write_text(out_file, yaml.safe_dump({"devices": items}, sort_keys=False))

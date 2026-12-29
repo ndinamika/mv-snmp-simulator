@@ -475,22 +475,35 @@ export const TrapStudio: React.FC<Props> = ({
             No NMS trap targets configured yet. Click &quot;Add NMS Target&quot; to begin.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-2.5">
             {destinations.map((d) => (
               <div
                 key={d.id}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition ${
+                title={`${d.name} — ${d.host}:${d.port} (${d.version.toUpperCase()} ${d.pdu_type.toUpperCase()})`}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition ${
                   d.enabled
                     ? "border-emerald-500/35 bg-emerald-950/15"
-                    : "border-noc-border bg-noc-inset opacity-75"
+                    : "border-noc-border bg-noc-inset opacity-80"
                 }`}
               >
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-100 truncate" title={d.name}>
-                    {d.name}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-slate-100 leading-snug break-words">
+                      {d.name}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-px font-mono text-[10px] font-semibold uppercase ${
+                        d.version === "v3"
+                          ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                          : "bg-slate-700/70 text-slate-300 border border-slate-600/50"
+                      }`}
+                    >
+                      {d.version}
+                    </span>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-400 truncate">
-                    {d.host}:{d.port} · {d.version.toUpperCase()} {d.pdu_type.toUpperCase()}
+                  <div className="font-mono text-[11px] text-slate-400 break-all mt-0.5">
+                    {d.host}:{d.port} · {d.pdu_type.toUpperCase()}
+                    {d.version === "v3" && d.v3_username ? ` · ${d.v3_username}` : ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -776,6 +789,7 @@ export const TrapStudio: React.FC<Props> = ({
                 return (
                   <label
                     key={d.id}
+                    title={`${d.name} — ${d.host}:${d.port} (${d.version.toUpperCase()} ${d.pdu_type.toUpperCase()})`}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer select-none transition ${
                       checked
                         ? "border-amber-500/45 bg-amber-500/15 text-amber-100"
@@ -788,8 +802,10 @@ export const TrapStudio: React.FC<Props> = ({
                       onChange={() => toggleSelectedDest(d.id)}
                       className="rounded border-noc-borderStrong bg-noc-surface text-amber-500"
                     />
-                    <span className="font-medium truncate max-w-[160px]">{d.name}</span>
-                    <span className="font-mono text-[10px] opacity-75">:{d.port}</span>
+                    <span className="font-medium leading-snug">{d.name}</span>
+                    <span className="font-mono text-[10px] opacity-75 shrink-0">
+                      {d.version.toUpperCase()} :{d.port}
+                    </span>
                   </label>
                 );
               })}

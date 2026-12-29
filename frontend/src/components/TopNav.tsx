@@ -25,6 +25,8 @@ interface Props {
   runningCount: number;
   faultCount: number;
   pollErrorCount: number;
+  pollErrorTone?: "rose" | "amber";
+  pollErrorTooltip?: string;
   isSinglePort161Mode: boolean;
   switchingMode: boolean;
   onSwitchPortMode: (mode: "single_161" | "multi_port") => void;
@@ -47,6 +49,8 @@ export const TopNav: React.FC<Props> = ({
   runningCount,
   faultCount,
   pollErrorCount,
+  pollErrorTone = "rose",
+  pollErrorTooltip,
   isSinglePort161Mode,
   switchingMode,
   onSwitchPortMode,
@@ -92,6 +96,7 @@ export const TopNav: React.FC<Props> = ({
     icon: React.FC<{ className?: string }>;
     badge?: number;
     badgeTone?: "amber" | "rose";
+    badgeTitle?: string;
   }[] = [
     {
       id: "devices",
@@ -99,6 +104,7 @@ export const TopNav: React.FC<Props> = ({
       icon: Server,
       badge: faultCount > 0 ? faultCount : undefined,
       badgeTone: "amber",
+      badgeTitle: faultCount > 0 ? `${faultCount} active fault scenario(s)` : undefined,
     },
     { id: "traps", label: "Traps", icon: Radio },
     {
@@ -106,7 +112,8 @@ export const TopNav: React.FC<Props> = ({
       label: "Traffic",
       icon: Activity,
       badge: pollErrorCount > 0 ? pollErrorCount : undefined,
-      badgeTone: "rose",
+      badgeTone: pollErrorTone,
+      badgeTitle: pollErrorTooltip,
     },
     { id: "profiles", label: "Profiles", icon: FileCode2 },
   ];
@@ -163,6 +170,7 @@ export const TopNav: React.FC<Props> = ({
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span
+                      title={item.badgeTitle}
                       className={`rounded-full border px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums ${
                         item.badgeTone === "rose"
                           ? "border-rose-500/40 bg-rose-500/20 text-rose-300"

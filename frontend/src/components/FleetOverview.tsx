@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  HelpCircle,
   Info,
   LayoutGrid,
   LayoutList,
@@ -28,7 +29,14 @@ interface Props {
   simMode: string;
   hasSharedPorts: boolean;
   isSinglePort161Mode: boolean;
+  totalPolls: number;
+  totalTraps: number;
   pollErrorCount: number;
+  pollRealErrorCount: number;
+  sampleEndpoint: string;
+  quickStartDismissed: boolean;
+  onDismissQuickStart: () => void;
+  onOpenQuickStart: () => void;
   bulkBusy: string | null;
   findConflictHolder: (dev: DeviceSummary) => DeviceSummary | null;
   onSelectDevice: (id: string) => void;
@@ -48,7 +56,14 @@ export const FleetOverview: React.FC<Props> = ({
   simMode,
   hasSharedPorts,
   isSinglePort161Mode,
+  totalPolls,
+  totalTraps,
   pollErrorCount,
+  pollRealErrorCount,
+  sampleEndpoint,
+  quickStartDismissed,
+  onDismissQuickStart,
+  onOpenQuickStart,
   bulkBusy,
   findConflictHolder,
   onSelectDevice,
@@ -121,8 +136,6 @@ export const FleetOverview: React.FC<Props> = ({
   const stoppedCount = devices.length - runningCount;
   const faultedDevicesCount = devices.filter((d) => d.active_scenarios.length > 0).length;
   const faultCount = devices.reduce((acc, d) => acc + d.active_scenarios.length, 0);
-  const totalPolls = devices.reduce((acc, d) => acc + d.poll_count, 0);
-  const totalTraps = devices.reduce((acc, d) => acc + d.trap_count, 0);
   const onlinePct = devices.length > 0 ? Math.round((runningCount / devices.length) * 100) : 0;
 
   const hasActiveFilters =
@@ -194,6 +207,41 @@ export const FleetOverview: React.FC<Props> = ({
           )}
         </div>
       </div>
+
+      {/* Compact Dismissible Quick-Start Strip (persisted in localStorage) */}
+      {!quickStartDismissed && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-2 text-xs text-slate-200">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <HelpCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="font-semibold text-white">Quick Start:</span>
+            <span className="text-slate-300">
+              1. Pick a device · 2. Point your NMS at{" "}
+              <code className="font-mono text-sky-300">{sampleEndpoint}</code> (v2c{" "}
+              <code className="font-mono text-slate-200">public</code> / v3{" "}
+              <code className="font-mono text-slate-200">snmpadmin</code>) · 3. Test faults &amp;
+              traps
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenQuickStart}
+              className="rounded-md border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25 transition"
+            >
+              Full Guide
+            </button>
+            <button
+              type="button"
+              onClick={onDismissQuickStart}
+              title="Dismiss quick start (reopen anytime via ? in the top bar)"
+              aria-label="Dismiss quick start"
+              className="rounded-md p-1 text-slate-400 hover:bg-noc-elevated hover:text-white transition"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Slim Shared-Port Notice (only when applicable) */}
       {hasSharedPorts && (
@@ -275,8 +323,17 @@ export const FleetOverview: React.FC<Props> = ({
             <span className="text-xl font-bold font-mono tabular-nums text-white">
               {totalPolls.toLocaleString()}
             </span>
-            {pollErrorCount > 0 ? (
-              <span className="text-[11px] font-mono text-rose-400">{pollErrorCount} err</span>
+            {pollRealErrorCount > 0 ? (
+              <span className="text-[11px] font-mono text-rose-400">
+                {pollRealErrorCount} err
+              </span>
+            ) : pollErrorCount > 0 ? (
+              <span
+                className="text-[11px] font-mono text-amber-300"
+                title="Auth/access or chaos test events — click to inspect"
+              >
+                {pollErrorCount} auth/test
+              </span>
             ) : (
               <span className="text-[11px] text-sky-400/80">Traffic →</span>
             )}

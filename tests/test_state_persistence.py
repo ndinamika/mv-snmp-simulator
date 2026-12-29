@@ -134,3 +134,75 @@ def test_hybrid_state_persistence_across_restart_and_reload(tmp_path: Path):
         # Deleting the device cleans up device_state.yaml
         assert client.delete("/api/devices/rtr-persist-01").status_code == 200
         assert not (config_dir / "device_state.yaml").exists()
+
+
+def test_runtime_config_writes_use_local_overrides_without_dirtying_defaults(tmp_path: Path):
+    profiles_dir, config_dir = _seed_workspace(tmp_path)
+    default_devices_text = (
+        "# Tracked default comment\n"
+        "devices:\n"
+        "  - id: rtr-seed-01\n"
+        "    name: Seed Router 01\n"
+        "    profile: cisco_router\n"
+        "    bind_ip: \"127.0.0.1\"\n"
+        "    display_ip: \"127.0.0.1\"\n"
+        "    port: 1192\n"
+        "    auto_start: false\n"
+    )
+    default_traps_text = (
+        "# Tracked trap defaults\n"
+        "destinations:\n"
+        "  - id: builtin-v2c\n"
+        "    name: SNMPv2c Local Receiver\n"
+        "    host: \"127.0.0.1\"\n"
+        "    port: 1160\n"
+        "    enabled: true\n"
+        "    version: v2c\n"
+        "    pdu_type: trap\n"
+        "    community: public\n"
+    )
+    (config_dir / "devices.yaml").write_text(default_devices_text, encoding="utf-8")
+    (config_dir / "trap_destinations.yaml").write_text(default_traps_text, encoding="utf-8")
+
+    app1 = create_app(
+        profiles_dir=profiles_dir,
+        config_dir=config_dir,
+        enable_trap_receiver=False,
+    )
+    with TestClient(app1) as client:
+        # Mutate device metadata and trap destination at runtime
+        resp = client.patch("/api/devices/rtr-seed-01", json={"name": "Renamed Runtime Router"})
+        assert resp.status_code == 200
+
+        dest_resp = client.put(
+            "/api/traps/destinations",
+            json={
+                "id": "custom-nms",
+                "name": "Lab Zabbix",
+                "host": "127.0.0.1",
+                "port": 162,
+                "enabled": True,
+                "version": "v2c",
+                "pdu_type": "trap",
+                "community": "public",
+            },
+        )
+        assert dest_resp.status_code == 200
+
+    # Tracked defaults remain byte-for-byte untouched
+    assert (config_dir / "devices.yaml").read_text(encoding="utf-8") == default_devices_text
+    assert (config_dir / "trap_destinations.yaml").read_text(encoding="utf-8") == default_traps_text
+    assert (config_dir / "devices.local.yaml").exists()
+    assert (config_dir / "trap_destinations.local.yaml").exists()
+
+    # Restart reloads runtime overrides from *.local.yaml
+    app2 = create_app(
+        profiles_dir=profiles_dir,
+        config_dir=config_dir,
+        enable_trap_receiver=False,
+    )
+    with TestClient(app2) as client:
+        det = client.get("/api/devices/rtr-seed-01").json()
+        assert det["name"] == "Renamed Runtime Router"
+        dest_ids = {d["id"] for d in client.get("/api/traps/destinations").json()}
+        assert {"builtin-v2c", "custom-nms"}.issubset(dest_ids)

@@ -140,7 +140,7 @@ export const DeviceWorkspace: React.FC<Props> = ({
   ];
 
   return (
-    <div className="noc-container space-y-4">
+    <div className="noc-container space-y-3">
       <DeviceHeader
         device={device}
         conflictHolder={conflictHolder}
@@ -193,7 +193,7 @@ export const DeviceWorkspace: React.FC<Props> = ({
               role="tab"
               aria-selected={active}
               onClick={() => onSelectTab(t.id)}
-              className={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition border-b-2 -mb-px ${
+              className={`relative inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium whitespace-nowrap transition border-b-2 -mb-px ${
                 active
                   ? "border-sky-400 text-sky-300 font-semibold"
                   : "border-transparent text-slate-400 hover:text-slate-200 hover:border-noc-borderStrong"
