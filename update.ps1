@@ -35,7 +35,7 @@ Write-Host "Updating Python dependencies..." -ForegroundColor Cyan
 .\.venv\Scripts\pip.exe install -r requirements.txt
 
 Write-Host "Rebuilding React Web Dashboard..." -ForegroundColor Cyan
-npm --prefix frontend install
+npm --prefix frontend ci
 npm --prefix frontend run build
 
 Write-Host ""

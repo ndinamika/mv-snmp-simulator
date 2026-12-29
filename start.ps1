@@ -10,7 +10,7 @@ if (-not (Test-Path ".venv\Scripts\python.exe")) {
 
 if (-not (Test-Path "frontend\dist\index.html")) {
     Write-Host "Building React Web Dashboard..." -ForegroundColor Cyan
-    npm --prefix frontend install
+    npm --prefix frontend ci
     npm --prefix frontend run build
 }
 

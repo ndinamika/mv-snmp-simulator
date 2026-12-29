@@ -2,7 +2,7 @@
 # Built-in Test Receiver listens locally on UDP 1160 so you can verify traps immediately in the UI.
 destinations:
   - id: builtin-v2c
-    name: Built-In Test Receiver (SNMPv2c)
+    name: SNMPv2c Local Receiver
     host: "127.0.0.1"
     port: 1160
     enabled: true
@@ -11,7 +11,7 @@ destinations:
     community: public
 
   - id: builtin-v3
-    name: Built-In Test Receiver (SNMPv3 authPriv)
+    name: SNMPv3 Local Receiver (authPriv)
     host: "127.0.0.1"
     port: 1160
     enabled: false

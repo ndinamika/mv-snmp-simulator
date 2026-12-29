@@ -100,7 +100,10 @@ export const DeviceTable: React.FC<Props> = ({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-semibold text-slate-100 truncate" title={d.name}>
+                      <div
+                        className="font-semibold text-slate-100 leading-snug break-words"
+                        title={d.name}
+                      >
                         {d.name}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">

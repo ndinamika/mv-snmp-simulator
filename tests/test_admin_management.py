@@ -208,11 +208,14 @@ async def test_persistence_validation_device_update_and_profile_crud(tmp_path):
             assert ok_cred.status_code == 200
             assert ok_cred.json()["engine_id"] == custom_eid
 
-            saved_yaml = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+            saved_yaml = yaml.safe_load((cfg_dir / "devices.local.yaml").read_text(encoding="utf-8"))
             saved_dev = saved_yaml["devices"][0]
             assert saved_dev["engine_id"] == custom_eid
             assert saved_dev["snmp_v2"]["write_community"] == "supersecret-rw"
             assert saved_dev["snmp_v3_users"][0]["auth_key"] == "AuthPass123!"
+            # Tracked default devices.yaml must not be overwritten by runtime edits
+            default_yaml = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+            assert default_yaml["devices"][0].get("engine_id") != custom_eid
 
             # Live v3 poll still works with preserved credentials
             poll_v3 = await client.post(
@@ -517,14 +520,14 @@ async def test_docker_hub_and_agent_mode_parity(tmp_path):
                 assert log_tail.status_code == 200
                 assert isinstance(log_tail.json()["lines"], list)
 
-                # 6. Credential update via hub persists to devices.yaml without clobbering sibling-fw
+                # 6. Credential update via hub persists to devices.local.yaml without clobbering sibling-fw
                 upd_cred = await hub_client.put(
                     "/api/devices/rtr-01/credentials",
                     headers=hub_headers,
                     json={"engine_id": "80001f8804cafe0001"},
                 )
                 assert upd_cred.status_code == 200
-                persisted = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+                persisted = yaml.safe_load((cfg_dir / "devices.local.yaml").read_text(encoding="utf-8"))
                 persisted_by_id = {d["id"]: d for d in persisted["devices"]}
                 assert persisted_by_id["rtr-01"]["engine_id"] == "80001f8804cafe0001"
                 assert "sibling-fw" in persisted_by_id
@@ -552,7 +555,7 @@ async def test_docker_hub_and_agent_mode_parity(tmp_path):
                 )
                 assert ok_meta_patch.status_code == 200
                 assert ok_meta_patch.json()["name"] == "Router 01 Docker"
-                persisted_meta = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+                persisted_meta = yaml.safe_load((cfg_dir / "devices.local.yaml").read_text(encoding="utf-8"))
                 rtr_saved = next(d for d in persisted_meta["devices"] if d["id"] == "rtr-01")
                 assert rtr_saved["name"] == "Router 01 Docker"
                 assert rtr_saved["display_ip"] == "172.28.0.11"
@@ -647,7 +650,7 @@ def test_concurrent_agent_processes_preserve_sibling_updates(tmp_path):
     assert proc1.exitcode == 0, f"Worker 1 failed with exitcode {proc1.exitcode}"
     assert proc2.exitcode == 0, f"Worker 2 failed with exitcode {proc2.exitcode}"
 
-    final_cfg = yaml.safe_load((cfg_dir / "devices.yaml").read_text(encoding="utf-8"))
+    final_cfg = yaml.safe_load((cfg_dir / "devices.local.yaml").read_text(encoding="utf-8"))
     by_id = {d["id"]: d for d in final_cfg["devices"]}
     assert set(by_id.keys()) == {"rtr-01", "sibling-fw"}
     assert by_id["rtr-01"]["name"] == "rtr-01-iter-11"
@@ -715,7 +718,7 @@ def test_concurrent_processes_preserve_sibling_trap_destinations(tmp_path):
     assert proc1.exitcode == 0, f"Trap worker 1 failed with exitcode {proc1.exitcode}"
     assert proc2.exitcode == 0, f"Trap worker 2 failed with exitcode {proc2.exitcode}"
 
-    final_cfg = yaml.safe_load((cfg_dir / "trap_destinations.yaml").read_text(encoding="utf-8"))
+    final_cfg = yaml.safe_load((cfg_dir / "trap_destinations.local.yaml").read_text(encoding="utf-8"))
     by_id = {d["id"]: d for d in final_cfg["destinations"]}
     assert {"local-v3", "nms-alpha", "nms-beta"}.issubset(by_id.keys())
     assert by_id["nms-alpha"]["name"] == "nms-alpha-iter-11"

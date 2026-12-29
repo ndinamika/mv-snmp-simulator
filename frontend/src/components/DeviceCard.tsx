@@ -135,7 +135,7 @@ export const DeviceCard: React.FC<Props> = ({
                 type="button"
                 disabled={isUnreachable}
                 onClick={() => onSelect(device.id)}
-                className="block max-w-full text-left font-semibold text-sm leading-snug text-slate-100 truncate group-hover:text-sky-300 transition-colors disabled:cursor-not-allowed"
+                className="block max-w-full text-left font-semibold text-sm leading-snug text-slate-100 break-words group-hover:text-sky-300 transition-colors disabled:cursor-not-allowed"
                 title={device.name}
               >
                 {device.name}

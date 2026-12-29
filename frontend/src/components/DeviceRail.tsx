@@ -222,20 +222,21 @@ export const DeviceRail: React.FC<Props> = ({
                 key={d.id}
                 type="button"
                 disabled={unreachable}
+                title={`${d.name} · ${d.vendor} ${d.device_type} · ${d.display_ip}:${d.port}`}
                 onClick={() => {
                   onSelectDevice(d.id);
                   onCloseMobile();
                 }}
                 aria-current={active ? "true" : undefined}
-                className={`group w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${
+                className={`group w-full flex items-start justify-between gap-2 rounded-lg px-2 py-2 text-left transition ${
                   active
                     ? "bg-sky-500/15 text-white border border-sky-500/35"
                     : "border border-transparent text-slate-300 hover:bg-noc-elevated/80 hover:text-white"
                 } ${unreachable ? "opacity-50 cursor-not-allowed" : ""}`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-start gap-2 min-w-0">
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
+                    className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
                       unreachable
                         ? "bg-rose-400"
                         : d.running
@@ -246,14 +247,13 @@ export const DeviceRail: React.FC<Props> = ({
                   />
                   <div className="min-w-0">
                     <div
-                      className={`text-xs font-medium truncate ${
+                      className={`text-xs font-medium leading-snug break-words ${
                         active ? "text-sky-200 font-semibold" : "text-slate-200"
                       }`}
-                      title={d.name}
                     >
                       {d.name}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate mt-0.5">
                       <span>{d.vendor}</span>
                       <span>·</span>
                       <span className="truncate">{d.device_type}</span>
@@ -261,7 +261,7 @@ export const DeviceRail: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 pt-0.5">
                   {hasBlackhole && (
                     <span title="Blackhole active" className="text-amber-400">
                       <WifiOff className="w-3 h-3" />

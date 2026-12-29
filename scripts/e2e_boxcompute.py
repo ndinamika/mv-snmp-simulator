@@ -130,7 +130,8 @@ def _http_json(url: str, *, method: str = "GET", token: str = "", body: dict[str
 
 
 def _load_device_credentials(repo_dir: Path) -> dict[str, dict[str, Any]]:
-    cfg_path = repo_dir / "config" / "devices.yaml"
+    local_cfg = repo_dir / "config" / "devices.local.yaml"
+    cfg_path = local_cfg if local_cfg.exists() else (repo_dir / "config" / "devices.yaml")
     if not cfg_path.exists():
         return {}
     try:

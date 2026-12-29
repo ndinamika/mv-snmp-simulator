@@ -9,3 +9,6 @@ frontend/dist/
 *.log
 logs/
 config/.*.lock
+config/devices.local.yaml
+config/trap_destinations.local.yaml
+config/device_state.yaml

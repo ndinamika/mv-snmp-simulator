@@ -53,7 +53,7 @@ git clone https://github.com/ndinamika/mv-snmp-simulator.git
 cd mv-snmp-simulator
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-npm --prefix frontend install && npm --prefix frontend run build
+npm --prefix frontend ci && npm --prefix frontend run build
 python -m backend.main
 ```
 

@@ -41,6 +41,7 @@ import {
 } from "./components/ToastStack";
 import { ConfirmDialog, type ConfirmDialogOptions } from "./components/ConfirmDialog";
 import { resolveDisplayHost } from "./utils/snmpCli";
+import { isRealSnmpError, makePollEventId } from "./utils/pollEvents";
 import {
   buildHashRoute,
   endpointsConflict,
@@ -71,6 +72,22 @@ export default function App() {
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
+  const [quickStartDismissed, setQuickStartDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("netsim.quickStartDismissed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [clearBadgeOnView, setClearBadgeOnView] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("netsim.clearPollBadgeOnView");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const [seenErrorIds, setSeenErrorIds] = useState<Set<string>>(() => new Set());
 
   // Admin auth & runtime mode
   const [simMode, setSimMode] = useState<string>("standalone");
@@ -162,6 +179,36 @@ export default function App() {
       return next;
     });
   };
+
+  const dismissQuickStart = useCallback(() => {
+    setQuickStartDismissed(true);
+    try {
+      localStorage.setItem("netsim.quickStartDismissed", "true");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleClearBadgeOnView = useCallback((next: boolean) => {
+    setClearBadgeOnView(next);
+    try {
+      localStorage.setItem("netsim.clearPollBadgeOnView", String(next));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const markPollErrorsSeen = useCallback(() => {
+    setSeenErrorIds((prev) => {
+      const next = new Set(prev);
+      for (const p of pollLogs) {
+        if (p.status === "error") {
+          next.add(makePollEventId(p));
+        }
+      }
+      return next;
+    });
+  }, [pollLogs]);
 
   // Global Ctrl+K / Cmd+K shortcut for Command Palette
   useEffect(() => {
@@ -331,9 +378,25 @@ export default function App() {
             }
           }
         } else if (msg.type === "poll" && msg.data) {
-          setPollLogs((prev) => [msg.data as PollEvent, ...prev].slice(0, 200));
+          const ev = msg.data as PollEvent;
+          setPollLogs((prev) => [ev, ...prev].slice(0, 200));
+          if (ev.device_id) {
+            setDevices((prev) =>
+              prev.map((d) =>
+                d.id === ev.device_id ? { ...d, poll_count: d.poll_count + 1 } : d
+              )
+            );
+          }
         } else if (msg.type === "trap" && msg.data) {
-          setTrapLogs((prev) => [msg.data as TrapLogEntry, ...prev].slice(0, 200));
+          const entry = msg.data as TrapLogEntry;
+          setTrapLogs((prev) => [entry, ...prev].slice(0, 200));
+          if (entry.direction === "outbound" && entry.device_id) {
+            setDevices((prev) =>
+              prev.map((d) =>
+                d.id === entry.device_id ? { ...d, trap_count: d.trap_count + 1 } : d
+              )
+            );
+          }
         }
       },
       {
@@ -367,6 +430,43 @@ export default function App() {
       refreshDeviceDetail(selectedDeviceId);
     }
   }, [authenticated, page, selectedDeviceId, refreshDeviceDetail]);
+
+  // Keep Fleet Overview counters fresh when switching back to dashboard
+  useEffect(() => {
+    if (!authenticated || page !== "dashboard") return;
+    refreshDevices().catch(() => {});
+    refreshLogs().catch(() => {});
+  }, [authenticated, page, refreshDevices, refreshLogs]);
+
+  // Auto-acknowledge poll error badge when viewing Live Traffic (if enabled)
+  useEffect(() => {
+    if (page !== "monitor" || !clearBadgeOnView) return;
+    setSeenErrorIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const p of pollLogs) {
+        if (p.status === "error") {
+          const id = makePollEventId(p);
+          if (!next.has(id)) {
+            next.add(id);
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [page, clearBadgeOnView, pollLogs]);
+
+  // Fallback REST polling if WebSocket is unavailable (e.g. behind a non-WS reverse proxy)
+  useEffect(() => {
+    if (!authenticated || wsStatus === "connected") return;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      refreshDevices().catch(() => {});
+      refreshLogs().catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [authenticated, wsStatus, refreshDevices, refreshLogs]);
 
   // Periodically refresh open device OIDs while telemetry is live
   useEffect(() => {
@@ -655,7 +755,39 @@ export default function App() {
 
   const runningCount = devices.filter((d) => d.running).length;
   const faultCount = devices.reduce((acc, d) => acc + d.active_scenarios.length, 0);
-  const pollErrorCount = pollLogs.filter((p) => p.status === "error").length;
+
+  const unseenPollErrors = useMemo(
+    () => pollLogs.filter((p) => p.status === "error" && !seenErrorIds.has(makePollEventId(p))),
+    [pollLogs, seenErrorIds]
+  );
+  const unseenRealErrorCount = useMemo(
+    () => unseenPollErrors.filter(isRealSnmpError).length,
+    [unseenPollErrors]
+  );
+  const pollErrorCount = unseenPollErrors.length;
+  const pollErrorTone: "rose" | "amber" = unseenRealErrorCount > 0 ? "rose" : "amber";
+  const pollErrorTooltip = useMemo(() => {
+    if (pollErrorCount === 0) return undefined;
+    const authOrChaos = pollErrorCount - unseenRealErrorCount;
+    if (unseenRealErrorCount > 0 && authOrChaos > 0) {
+      return `${unseenRealErrorCount} SNMP error(s), ${authOrChaos} auth/chaos event(s)`;
+    }
+    if (unseenRealErrorCount > 0) {
+      return `${unseenRealErrorCount} unseen SNMP error(s)`;
+    }
+    return `${authOrChaos} unseen auth/access or chaos test event(s)`;
+  }, [pollErrorCount, unseenRealErrorCount]);
+
+  const totalPolls = useMemo(() => {
+    const deviceSum = devices.reduce((acc, d) => acc + d.poll_count, 0);
+    return Math.max(deviceSum, pollLogs.length);
+  }, [devices, pollLogs.length]);
+
+  const totalTraps = useMemo(() => {
+    const deviceSum = devices.reduce((acc, d) => acc + d.trap_count, 0);
+    const outboundLogged = trapLogs.filter((t) => t.direction === "outbound").length;
+    return Math.max(deviceSum, outboundLogged);
+  }, [devices, trapLogs]);
 
   const isDevicesSection = page === "dashboard" || page === "device";
   const topSection: TopSection = isDevicesSection ? "devices" : page;
@@ -698,6 +830,8 @@ export default function App() {
         runningCount={runningCount}
         faultCount={faultCount}
         pollErrorCount={pollErrorCount}
+        pollErrorTone={pollErrorTone}
+        pollErrorTooltip={pollErrorTooltip}
         isSinglePort161Mode={isSinglePort161Mode}
         switchingMode={switchingMode}
         onSwitchPortMode={handleSwitchPortMode}
@@ -728,7 +862,7 @@ export default function App() {
           />
         )}
 
-        <main className="flex-1 min-w-0 py-5 overflow-y-auto">
+        <main className="flex-1 min-w-0 py-3.5 overflow-y-auto">
           <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
           <ConfirmDialog
@@ -747,7 +881,14 @@ export default function App() {
               simMode={simMode}
               hasSharedPorts={hasSharedPorts}
               isSinglePort161Mode={isSinglePort161Mode}
+              totalPolls={totalPolls}
+              totalTraps={totalTraps}
               pollErrorCount={pollErrorCount}
+              pollRealErrorCount={unseenRealErrorCount}
+              sampleEndpoint={sampleEndpoint}
+              quickStartDismissed={quickStartDismissed}
+              onDismissQuickStart={dismissQuickStart}
+              onOpenQuickStart={() => setQuickStartOpen(true)}
               bulkBusy={bulkBusy}
               findConflictHolder={findConflictHolder}
               onSelectDevice={(id) => navigate({ page: "device", deviceId: id, deviceTab })}
@@ -940,9 +1081,16 @@ export default function App() {
                   }
                 );
               }}
-              onSelfPoll={(op, oid, ver) =>
-                api.selfPoll(liveDeviceDetail.id, { operation: op, oid, version: ver })
-              }
+              onSelfPoll={async (op, oid, ver) => {
+                const res = await api.selfPoll(liveDeviceDetail.id, {
+                  operation: op,
+                  oid,
+                  version: ver,
+                });
+                refreshDevices().catch(() => {});
+                refreshLogs().catch(() => {});
+                return res;
+              }}
               onSaveCredentials={async (payload) => {
                 await api.updateCredentials(liveDeviceDetail.id, payload);
                 notify("Credentials saved & SNMP agent reloaded", "success");
@@ -959,7 +1107,10 @@ export default function App() {
                 devices={devices}
                 activeDeviceId={selectedDeviceId}
                 trapLogs={trapLogs}
-                onRefreshLogs={refreshLogs}
+                onRefreshLogs={() => {
+                  refreshLogs().catch(() => {});
+                  refreshDevices().catch(() => {});
+                }}
                 onNotify={notify}
                 onRequestConfirm={requestConfirm}
               />
@@ -969,7 +1120,19 @@ export default function App() {
           {/* TRAFFIC */}
           {page === "monitor" && (
             <div className="noc-container">
-              <PollMonitor devices={devices} pollLogs={pollLogs} onRefresh={refreshLogs} />
+              <PollMonitor
+                devices={devices}
+                pollLogs={pollLogs}
+                clearBadgeOnView={clearBadgeOnView}
+                onToggleClearBadgeOnView={toggleClearBadgeOnView}
+                unseenErrorCount={pollErrorCount}
+                onMarkErrorsSeen={markPollErrorsSeen}
+                onRefresh={() => {
+                  refreshLogs().catch(() => {});
+                  refreshDevices().catch(() => {});
+                  setSeenErrorIds(new Set());
+                }}
+              />
             </div>
           )}
 
@@ -1033,7 +1196,10 @@ export default function App() {
         isSinglePort161Mode={isSinglePort161Mode}
         switchingMode={switchingMode}
         sampleEndpoint={sampleEndpoint}
-        onClose={() => setQuickStartOpen(false)}
+        onClose={() => {
+          setQuickStartOpen(false);
+          dismissQuickStart();
+        }}
         onSwitchPortMode={handleSwitchPortMode}
         onOpenTraps={() => navigate({ page: "traps" })}
         onNotify={(msg) => notify(msg, "success")}

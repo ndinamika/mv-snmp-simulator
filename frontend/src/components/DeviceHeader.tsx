@@ -108,9 +108,9 @@ export const DeviceHeader: React.FC<Props> = ({
   return (
     <div className="noc-card overflow-visible">
       {/* Top Row: Identity + Quick Copy + Lifecycle Control */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-noc-borderStrong bg-noc-inset text-sky-300">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-noc-borderStrong bg-noc-inset text-sky-300">
             <DeviceIcon role={device.device_type} className="w-5 h-5" />
             <span
               className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-noc-surface ${
@@ -122,7 +122,7 @@ export const DeviceHeader: React.FC<Props> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1
-                className="text-lg font-bold tracking-tight text-white truncate"
+                className="text-base sm:text-lg font-bold tracking-tight leading-snug text-white break-words"
                 title={device.name}
               >
                 {device.name}
@@ -300,8 +300,8 @@ export const DeviceHeader: React.FC<Props> = ({
       </div>
 
       {/* Bottom Row: Integrated Live Telemetry & Traffic Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-noc-border/80 bg-noc-inset/60 px-4 py-2.5 rounded-b-xl text-xs">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-noc-border/80 bg-noc-inset/60 px-4 py-2 rounded-b-xl text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {metricsEntries.map(([k, m]) => {
             const sem = analyzeMetric(m.display);
             const valueColor =
