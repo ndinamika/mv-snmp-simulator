@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  Check,
   FileCode2,
   HelpCircle,
   Info,
   LogOut,
   Menu,
+  Palette,
   Radio,
   RefreshCw,
   Search,
   Server,
 } from "lucide-react";
 import type { WsStatus } from "../api/client";
+import { COLOR_SCHEMES, type ColorSchemeId } from "../utils/themes";
 
 export type TopSection = "devices" | "traps" | "monitor" | "profiles";
 
@@ -35,6 +38,8 @@ interface Props {
   onSignOut: () => void;
   onOpenCommandPalette: () => void;
   onOpenQuickStart: () => void;
+  colorScheme: ColorSchemeId;
+  onSelectColorScheme: (scheme: ColorSchemeId) => void;
   showMobileDeviceDrawerToggle?: boolean;
   onOpenMobileDeviceDrawer?: () => void;
 }
@@ -59,21 +64,31 @@ export const TopNav: React.FC<Props> = ({
   onSignOut,
   onOpenCommandPalette,
   onOpenQuickStart,
+  colorScheme,
+  onSelectColorScheme,
   showMobileDeviceDrawerToggle = false,
   onOpenMobileDeviceDrawer,
 }) => {
   const [portInfoOpen, setPortInfoOpen] = useState(false);
   const portInfoRef = useRef<HTMLDivElement | null>(null);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!portInfoOpen) return;
+    if (!portInfoOpen && !themeMenuOpen) return;
     const onMouseDown = (e: MouseEvent) => {
-      if (portInfoRef.current && !portInfoRef.current.contains(e.target as Node)) {
+      if (portInfoOpen && portInfoRef.current && !portInfoRef.current.contains(e.target as Node)) {
         setPortInfoOpen(false);
+      }
+      if (themeMenuOpen && themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
+        setThemeMenuOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPortInfoOpen(false);
+      if (e.key === "Escape") {
+        setPortInfoOpen(false);
+        setThemeMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
@@ -81,7 +96,9 @@ export const TopNav: React.FC<Props> = ({
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [portInfoOpen]);
+  }, [portInfoOpen, themeMenuOpen]);
+
+  const activeScheme = COLOR_SCHEMES.find((s) => s.id === colorScheme) ?? COLOR_SCHEMES[0];
 
   const wsBadge = {
     connected: { dot: "bg-emerald-400", text: "Live", cls: "text-emerald-300" },
@@ -298,6 +315,100 @@ export const TopNav: React.FC<Props> = ({
               />
             )}
           </button>
+
+          <div ref={themeMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setThemeMenuOpen((v) => !v)}
+              title={`Color scheme: ${activeScheme.name}`}
+              aria-label="Choose color scheme"
+              aria-haspopup="menu"
+              aria-expanded={themeMenuOpen}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition ${
+                themeMenuOpen
+                  ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                  : "border-noc-border bg-noc-inset text-slate-400 hover:border-noc-borderStrong hover:text-sky-300"
+              }`}
+            >
+              <Palette className="w-4 h-4 shrink-0" />
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeScheme.swatches[2] }}
+              />
+            </button>
+
+            {themeMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Color schemes"
+                className="animate-fade-scale-in absolute right-0 top-full mt-2 z-50 w-64 rounded-xl border border-noc-borderStrong bg-noc-surface p-1.5 shadow-2xl space-y-1"
+              >
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-[11px] font-semibold text-white">Color Scheme</span>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {COLOR_SCHEMES.length} themes
+                  </span>
+                </div>
+                {COLOR_SCHEMES.map((scheme) => {
+                  const selected = scheme.id === colorScheme;
+                  return (
+                    <button
+                      key={scheme.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        onSelectColorScheme(scheme.id);
+                        setThemeMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2.5 rounded-lg px-2 py-2 text-left transition ${
+                        selected
+                          ? "bg-sky-500/15 border border-sky-500/35"
+                          : "border border-transparent hover:bg-noc-elevated/80"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-noc-borderStrong p-1"
+                          style={{ backgroundColor: scheme.swatches[0] }}
+                        >
+                          <span
+                            className="flex h-full w-full items-center justify-center rounded"
+                            style={{ backgroundColor: scheme.swatches[1] }}
+                          >
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: scheme.swatches[2] }}
+                            />
+                          </span>
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-xs font-medium truncate ${
+                                selected ? "text-sky-300 font-semibold" : "text-slate-100"
+                              }`}
+                            >
+                              {scheme.name}
+                            </span>
+                            <span className="rounded bg-noc-inset border border-noc-border px-1 py-px text-[9px] uppercase tracking-wider text-slate-500">
+                              {scheme.appearance}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {scheme.description}
+                          </div>
+                        </div>
+                      </div>
+                      {selected && <Check className="w-3.5 h-3.5 shrink-0 text-sky-400" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

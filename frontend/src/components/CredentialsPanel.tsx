@@ -155,7 +155,7 @@ export const CredentialsPanel: React.FC<Props> = ({ device, onSave, onNotify }) 
       )}
 
       {isDirty && (
-        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-[#19150d]/95 backdrop-blur px-4 py-2.5 text-xs shadow-lg">
+        <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/45 bg-noc-toastWarning/95 backdrop-blur px-4 py-2.5 text-xs shadow-lg">
           <div className="flex items-center gap-2 text-amber-200 font-medium">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             Unsaved credential changes — save to reload the live SNMP agent.

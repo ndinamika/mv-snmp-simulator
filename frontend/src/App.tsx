@@ -49,6 +49,12 @@ import {
   type Page,
   type RouteState,
 } from "./utils/routing";
+import {
+  applyColorScheme,
+  COLOR_SCHEMES,
+  getStoredColorScheme,
+  type ColorSchemeId,
+} from "./utils/themes";
 
 export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
@@ -88,6 +94,11 @@ export default function App() {
     }
   });
   const [seenErrorIds, setSeenErrorIds] = useState<Set<string>>(() => new Set());
+  const [colorScheme, setColorScheme] = useState<ColorSchemeId>(getStoredColorScheme);
+
+  useEffect(() => {
+    applyColorScheme(colorScheme);
+  }, [colorScheme]);
 
   // Admin auth & runtime mode
   const [simMode, setSimMode] = useState<string>("standalone");
@@ -209,6 +220,17 @@ export default function App() {
       return next;
     });
   }, [pollLogs]);
+
+  const handleSelectColorScheme = useCallback(
+    (scheme: ColorSchemeId) => {
+      setColorScheme(scheme);
+      const option = COLOR_SCHEMES.find((s) => s.id === scheme);
+      if (option) {
+        notify(`Switched color scheme to ${option.name}`, "info");
+      }
+    },
+    [notify]
+  );
 
   // Global Ctrl+K / Cmd+K shortcut for Command Palette
   useEffect(() => {
@@ -840,6 +862,8 @@ export default function App() {
         onSignOut={handleSignOut}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenQuickStart={() => setQuickStartOpen(true)}
+        colorScheme={colorScheme}
+        onSelectColorScheme={handleSelectColorScheme}
         showMobileDeviceDrawerToggle={isDevicesSection}
         onOpenMobileDeviceDrawer={() => setMobileRailOpen(true)}
       />
@@ -1164,10 +1188,12 @@ export default function App() {
         devices={devices}
         simMode={simMode}
         faultCount={faultCount}
+        colorScheme={colorScheme}
         onClose={() => setCommandPaletteOpen(false)}
         onSelectDevice={(id) => navigate({ page: "device", deviceId: id, deviceTab })}
         onSelectFleet={() => navigate({ page: "dashboard" })}
         onSelectPage={(p) => navigate({ page: p })}
+        onSelectColorScheme={handleSelectColorScheme}
         onAddDevice={() => setShowAddModal(true)}
         onRecoverAllFaults={handleRecoverAllFaults}
       />

@@ -39,19 +39,19 @@ export function inferToastVariant(message: string): ToastVariant {
 
 const STYLES: Record<ToastVariant, { box: string; icon: React.ReactNode }> = {
   success: {
-    box: "border-emerald-500/40 bg-[#0d1f1b]/95 text-emerald-100",
+    box: "border-emerald-500/40 bg-noc-toastSuccess/95 text-emerald-100",
     icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />,
   },
   error: {
-    box: "border-rose-500/50 bg-[#231018]/95 text-rose-100",
+    box: "border-rose-500/50 bg-noc-toastError/95 text-rose-100",
     icon: <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />,
   },
   warning: {
-    box: "border-amber-500/45 bg-[#21190d]/95 text-amber-100",
+    box: "border-amber-500/45 bg-noc-toastWarning/95 text-amber-100",
     icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />,
   },
   info: {
-    box: "border-sky-500/45 bg-[#0e192b]/95 text-sky-100",
+    box: "border-sky-500/45 bg-noc-toastInfo/95 text-sky-100",
     icon: <Info className="w-4 h-4 text-sky-400 shrink-0" />,
   },
 };

@@ -663,7 +663,7 @@ export const QuickControls: React.FC<Props> = ({
                           value={numericVal}
                           disabled={isBusy}
                           style={{
-                            background: `linear-gradient(to right, #38bdf8 ${sliderPct}%, #1e293b ${sliderPct}%)`,
+                            background: `linear-gradient(to right, rgb(var(--noc-accent)) ${sliderPct}%, rgb(var(--noc-border)) ${sliderPct}%)`,
                           }}
                           onChange={(e) => {
                             const val = Number(e.target.value);

@@ -3,8 +3,292 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  /* =========================================================================
+   * Theme 1 (Default): Midnight NOC — Deep navy slate with sky blue accent
+   * ========================================================================= */
+  :root,
+  html[data-theme="midnight"] {
     color-scheme: dark;
+
+    --noc-bg: 8 12 20;
+    --noc-sidebar: 11 16 27;
+    --noc-surface: 17 24 39;
+    --noc-elevated: 23 32 51;
+    --noc-inset: 12 19 34;
+    --noc-code: 7 11 18;
+    --noc-border: 30 41 59;
+    --noc-border-strong: 45 60 84;
+    --noc-accent: 56 189 248;
+    --noc-scrollbar: #24324a;
+    --noc-scrollbar-hover: #364b6e;
+
+    --noc-toast-success: 13 31 27;
+    --noc-toast-error: 35 16 24;
+    --noc-toast-warning: 33 25 13;
+    --noc-toast-info: 14 25 43;
+
+    /* Primary Accent (Sky) */
+    --accent-100: 224 242 254;
+    --accent-200: 186 230 253;
+    --accent-300: 125 211 252;
+    --accent-400: 56 189 248;
+    --accent-500: 14 165 233;
+    --accent-600: 2 132 199;
+    --accent-950: 8 47 73;
+
+    /* Neutrals (Slate) */
+    --slate-100: 241 245 249;
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    --slate-500: 100 116 139;
+    --slate-600: 71 85 105;
+    --slate-700: 51 65 85;
+    --slate-800: 30 41 59;
+    --slate-900: 15 23 42;
+    --slate-950: 2 6 23;
+
+    /* Semantic Status */
+    --emerald-100: 209 250 229;
+    --emerald-200: 167 243 208;
+    --emerald-300: 110 231 183;
+    --emerald-400: 52 211 153;
+    --emerald-500: 16 185 129;
+    --emerald-600: 5 150 105;
+    --emerald-950: 2 44 34;
+
+    --amber-100: 254 243 199;
+    --amber-200: 253 230 138;
+    --amber-300: 252 211 77;
+    --amber-400: 251 191 36;
+    --amber-500: 245 158 11;
+    --amber-600: 217 119 6;
+    --amber-950: 69 26 3;
+
+    --rose-100: 255 228 230;
+    --rose-200: 254 205 211;
+    --rose-300: 253 164 175;
+    --rose-400: 251 113 133;
+    --rose-500: 244 63 94;
+    --rose-600: 225 29 72;
+    --rose-950: 76 5 25;
+
+    --teal-300: 94 234 212;
+    --teal-500: 20 184 166;
+
+    --yellow-300: 253 224 71;
+    --yellow-500: 234 179 8;
+  }
+
+  /* =========================================================================
+   * Theme 2: Daylight Ops — High-contrast light canvas with ocean blue accent
+   * ========================================================================= */
+  html[data-theme="daylight"] {
+    color-scheme: light;
+
+    --noc-bg: 241 245 249;
+    --noc-sidebar: 248 250 252;
+    --noc-surface: 255 255 255;
+    --noc-elevated: 241 245 249;
+    --noc-inset: 248 250 252;
+    --noc-code: 241 245 249;
+    --noc-border: 226 232 240;
+    --noc-border-strong: 203 213 225;
+    --noc-accent: 2 132 199;
+    --noc-scrollbar: #cbd5e1;
+    --noc-scrollbar-hover: #94a3b8;
+
+    --noc-toast-success: 236 253 245;
+    --noc-toast-error: 255 241 242;
+    --noc-toast-warning: 255 251 235;
+    --noc-toast-info: 240 249 255;
+
+    /* Primary Accent (Ocean Blue — legible dark shades for light surfaces) */
+    --accent-100: 12 74 110;
+    --accent-200: 7 89 133;
+    --accent-300: 3 105 161;
+    --accent-400: 2 132 199;
+    --accent-500: 2 132 199;
+    --accent-600: 3 105 161;
+    --accent-950: 224 242 254;
+
+    /* Neutrals (Inverted dark ink on light surfaces) */
+    --slate-100: 15 23 42;
+    --slate-200: 30 41 59;
+    --slate-300: 51 65 85;
+    --slate-400: 71 85 105;
+    --slate-500: 100 116 139;
+    --slate-600: 148 163 184;
+    --slate-700: 203 213 225;
+    --slate-800: 226 232 240;
+    --slate-900: 241 245 249;
+    --slate-950: 248 250 252;
+
+    /* Semantic Status (Deep readable tones on white/light backgrounds) */
+    --emerald-100: 6 78 59;
+    --emerald-200: 6 95 70;
+    --emerald-300: 4 120 87;
+    --emerald-400: 5 150 105;
+    --emerald-500: 16 185 129;
+    --emerald-600: 5 150 105;
+    --emerald-950: 209 250 229;
+
+    --amber-100: 120 53 15;
+    --amber-200: 146 64 14;
+    --amber-300: 180 83 9;
+    --amber-400: 217 119 6;
+    --amber-500: 217 119 6;
+    --amber-600: 180 83 9;
+    --amber-950: 254 243 199;
+
+    --rose-100: 136 19 55;
+    --rose-200: 159 18 57;
+    --rose-300: 190 18 60;
+    --rose-400: 225 29 72;
+    --rose-500: 225 29 72;
+    --rose-600: 190 18 60;
+    --rose-950: 255 228 230;
+
+    --teal-300: 15 118 110;
+    --teal-500: 13 148 136;
+
+    --yellow-300: 161 98 7;
+    --yellow-500: 202 138 4;
+  }
+
+  /* =========================================================================
+   * Theme 3: Matrix Terminal — Dark forest console with emerald phosphor
+   * ========================================================================= */
+  html[data-theme="terminal"] {
+    color-scheme: dark;
+
+    --noc-bg: 6 13 10;
+    --noc-sidebar: 9 18 14;
+    --noc-surface: 12 23 19;
+    --noc-elevated: 18 35 28;
+    --noc-inset: 9 19 15;
+    --noc-code: 5 11 8;
+    --noc-border: 24 48 40;
+    --noc-border-strong: 38 74 61;
+    --noc-accent: 52 211 153;
+    --noc-scrollbar: #1e3d32;
+    --noc-scrollbar-hover: #2d5c4c;
+
+    --noc-toast-success: 10 33 24;
+    --noc-toast-error: 36 16 22;
+    --noc-toast-warning: 34 26 12;
+    --noc-toast-info: 11 32 25;
+
+    /* Primary Accent (Emerald Mint) */
+    --accent-100: 209 250 229;
+    --accent-200: 167 243 208;
+    --accent-300: 110 231 183;
+    --accent-400: 52 211 153;
+    --accent-500: 16 185 129;
+    --accent-600: 4 120 87;
+    --accent-950: 2 44 34;
+
+    /* Neutrals (Subtle pine-tinted slate) */
+    --slate-100: 232 245 239;
+    --slate-200: 209 232 222;
+    --slate-300: 167 203 189;
+    --slate-400: 125 166 151;
+    --slate-500: 90 129 115;
+    --slate-600: 61 93 82;
+    --slate-700: 38 64 55;
+    --slate-800: 22 41 35;
+    --slate-900: 12 23 19;
+    --slate-950: 6 13 10;
+  }
+
+  /* =========================================================================
+   * Theme 4: Amber Radar — Warm obsidian low-blue-light with amber gold
+   * ========================================================================= */
+  html[data-theme="amber"] {
+    color-scheme: dark;
+
+    --noc-bg: 14 11 8;
+    --noc-sidebar: 19 15 11;
+    --noc-surface: 24 19 14;
+    --noc-elevated: 35 28 21;
+    --noc-inset: 18 14 10;
+    --noc-code: 11 9 6;
+    --noc-border: 48 38 29;
+    --noc-border-strong: 71 57 44;
+    --noc-accent: 251 191 36;
+    --noc-scrollbar: #403226;
+    --noc-scrollbar-hover: #5e4b3a;
+
+    --noc-toast-success: 16 32 24;
+    --noc-toast-error: 38 17 20;
+    --noc-toast-warning: 38 28 13;
+    --noc-toast-info: 36 27 14;
+
+    /* Primary Accent (Warm Amber — AA-compliant button shade) */
+    --accent-100: 254 243 199;
+    --accent-200: 253 230 138;
+    --accent-300: 252 211 77;
+    --accent-400: 251 191 36;
+    --accent-500: 217 119 6;
+    --accent-600: 180 83 9;
+    --accent-950: 69 26 3;
+
+    /* Neutrals (Warm stone) */
+    --slate-100: 245 240 232;
+    --slate-200: 231 221 208;
+    --slate-300: 206 192 174;
+    --slate-400: 169 152 132;
+    --slate-500: 133 117 99;
+    --slate-600: 99 85 71;
+    --slate-700: 66 55 45;
+    --slate-800: 41 33 26;
+    --slate-900: 24 19 14;
+    --slate-950: 14 11 8;
+  }
+
+  /* =========================================================================
+   * Theme 5: Cyber Nebula — Deep ultraviolet indigo with electric violet
+   * ========================================================================= */
+  html[data-theme="nebula"] {
+    color-scheme: dark;
+
+    --noc-bg: 11 9 20;
+    --noc-sidebar: 15 12 27;
+    --noc-surface: 20 16 36;
+    --noc-elevated: 30 24 54;
+    --noc-inset: 15 12 28;
+    --noc-code: 9 7 16;
+    --noc-border: 41 33 69;
+    --noc-border-strong: 61 50 102;
+    --noc-accent: 167 139 250;
+    --noc-scrollbar: #332a57;
+    --noc-scrollbar-hover: #4b3f7d;
+
+    --noc-toast-success: 14 31 28;
+    --noc-toast-error: 38 15 28;
+    --noc-toast-warning: 35 24 16;
+    --noc-toast-info: 24 18 48;
+
+    /* Primary Accent (Electric Violet) */
+    --accent-100: 237 233 254;
+    --accent-200: 221 214 254;
+    --accent-300: 196 181 253;
+    --accent-400: 167 139 250;
+    --accent-500: 139 92 246;
+    --accent-600: 124 58 237;
+    --accent-950: 46 16 101;
+
+    /* Neutrals (Cool violet slate) */
+    --slate-100: 240 236 252;
+    --slate-200: 222 214 247;
+    --slate-300: 192 180 232;
+    --slate-400: 153 139 199;
+    --slate-500: 116 103 163;
+    --slate-600: 82 71 125;
+    --slate-700: 54 46 87;
+    --slate-800: 34 28 59;
+    --slate-900: 20 16 36;
+    --slate-950: 11 9 20;
   }
 
   body {
@@ -33,11 +317,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #24324a;
+    background: var(--noc-scrollbar);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #364b6e;
+    background: var(--noc-scrollbar-hover);
   }
 }
 
@@ -52,6 +336,9 @@
   .noc-card {
     @apply rounded-xl border border-noc-border bg-noc-surface;
   }
+  html[data-theme="daylight"] .noc-card {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
   .noc-inset {
     @apply rounded-lg border border-noc-border/80 bg-noc-inset;
   }
@@ -62,4 +349,31 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* ===========================================================================
+ * Daylight Light-Theme Contrast Safeguards
+ * Flip neutral white headings/hovers to dark ink while preserving pure white
+ * text on solid colored action buttons.
+ * =========================================================================== */
+html[data-theme="daylight"]
+  .text-white:not(.bg-sky-600):not(.bg-sky-500):not(.bg-emerald-600):not(.bg-emerald-500):not(
+    .bg-amber-600
+  ):not(.bg-amber-500):not(.bg-rose-600):not(.bg-rose-500):not([class*="bg-sky-600/"]):not(
+    [class*="bg-emerald-600/"]
+  ):not([class*="bg-amber-600/"]):not([class*="bg-rose-600/"]) {
+  color: rgb(var(--slate-100));
+}
+
+html[data-theme="daylight"]
+  .hover\:text-white:hover:not(.hover\:bg-sky-600):not(.hover\:bg-sky-500):not(
+    .hover\:bg-emerald-600
+  ):not(.hover\:bg-amber-600):not(.hover\:bg-rose-600) {
+  color: rgb(var(--slate-100));
+}
+
+html[data-theme="daylight"] .hover\:bg-white\/5:hover,
+html[data-theme="daylight"] .hover\:bg-white\/10:hover,
+html[data-theme="daylight"] .hover\:bg-white\/\[0\.03\]:hover {
+  background-color: rgba(15, 23, 42, 0.06);
 }
