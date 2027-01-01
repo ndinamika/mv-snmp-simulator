@@ -1,4 +1,4 @@
-"""Convert Net-SNMP `snmpwalk -On` output or snmpsim `.snmprec` files into NetSim YAML profiles."""
+"""Convert Net-SNMP `snmpwalk -On` output or snmpsim `.snmprec` files into MV SNMP Simulator YAML profiles."""
 
 from __future__ import annotations
 
@@ -295,7 +295,7 @@ def convert_walk_to_profile(
     platform: Optional[str] = None,
     default_port: int = 161,
 ) -> WalkImportResult:
-    """Parse snmpwalk/snmprec text and generate a validated NetSim YAML profile."""
+    """Parse snmpwalk/snmprec text and generate a validated MV SNMP Simulator YAML profile."""
     safe_id = sanitize_profile_id(profile_id)
     if not content or not content.strip():
         raise ValueError("Import content is empty")

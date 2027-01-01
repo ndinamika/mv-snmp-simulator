@@ -7,6 +7,37 @@
 
 An interactive **SNMPv2c & SNMPv3 (USM authPriv)** simulator with a live Web Dashboard, REST API, WebSocket monitoring stream, one-click fault injection scenarios, and editable YAML profiles covering **Cisco**, **F5 BIG-IP**, and **Check Point**.
 
+## Live Web Dashboard
+
+| Fleet Overview (6 Simulated Multi-Vendor Agents) | Device Workbench (Live Controls, Faults & OIDs) |
+|---|---|
+| ![MV SNMP Simulator Fleet Overview](docs/images/fleet-overview.png) | ![MV SNMP Simulator Device Workbench](docs/images/device-workbench.png) |
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  NMS["NMS / Poller<br/>(Zabbix, LibreNMS, Prometheus, snmpwalk)"]
+  UI["Web Dashboard / REST API<br/>(React + FastAPI :8080 & /ws)"]
+
+  subgraph Standalone["Standalone Mode (Single Process)"]
+    HUB1["SimulatorManager + Trap Receiver<br/>(UDP :1160 or :162)"]
+    A1["6+ SNMPv2c/v3 Agents<br/>(UDP :1161–:1166 or single :161)"]
+    HUB1 <--> A1
+  end
+
+  subgraph Docker["Optional Multi-IP Docker Compose Mode"]
+    HUB2["sim-hub (:8080, Trap Rx :162)<br/>172.28.0.10"]
+    C1["Agent Containers (:161 each)<br/>172.28.0.11 – 172.28.0.16"]
+    HUB2 <-->|"Internal HTTP :9000"| C1
+  end
+
+  UI <--> HUB1
+  UI <--> HUB2
+  NMS <-->|"SNMP GET / WALK / SET / TRAP"| A1
+  NMS <-->|"SNMP GET / WALK / SET / TRAP"| C1
+```
+
 ## Out-of-the-Box Simulated Devices
 
 | Device ID | Vendor | Role | Platform | Local UDP Port | Docker IP (Port 161) |
@@ -44,6 +75,15 @@ Runs natively on **Windows**, **Linux**, and **macOS** (pure Python `asyncio` ba
 ### Scaling Notes
 - **Native mode**: Each additional simulated device uses ~5–10 MB RAM (**50+ devices** run comfortably on a 2 vCPU / 2 GB RAM Linux VM).
 - **SNMPv3 (`authPriv` AES/SHA)** uses slightly more CPU than SNMPv2c under heavy polling bursts; allocate **2+ vCPUs** if your NMS polls dozens of devices every few seconds over SNMPv3.
+
+## Quick Start (Docker — Prebuilt Image)
+
+```bash
+docker run --rm -p 8080:8080 -p 1160-1166:1160-1166/udp \
+  ghcr.io/ndinamika/mv-snmp-simulator:latest
+```
+
+Then open **http://localhost:8080** in your browser (Swagger API docs at **http://localhost:8080/docs**).
 
 ## Quick Start (Windows)
 
@@ -114,6 +154,22 @@ snmpwalk -v3 -u snmpadmin -l authPriv -a SHA -A "AuthPass123!" -x AES -X "PrivPa
 # SNMPv2c GET Check Point ClusterXL HA state
 snmpget -v2c -c public 127.0.0.1:1166 1.3.6.1.4.1.2620.1.5.6.0
 ```
+
+## Connecting Your NMS (Zabbix / LibreNMS / Prometheus)
+
+- **Zabbix**: Add a Host with an **SNMP interface** pointing to `<simulator-host>` on port `1161` (or `161` in Single-IP Port 161 / Docker Multi-IP mode), set `SNMPv2` community `public` or `SNMPv3` (`snmpadmin`, `SHA` / `AuthPass123!`, `AES128` / `PrivPass123!`), and attach standard Cisco IOS / F5 BIG-IP / Check Point templates.
+- **LibreNMS**: Run `lnms device:add <simulator-ip> --v2c -c public --port=1161` (or `--v3` with `authPriv`, `SHA`, `AES`). Trigger a rediscovery after switching devices in Single-IP Port 161 mode.
+- **Prometheus `snmp_exporter`**: Point a scrape target at `<simulator-ip>:1161` using the standard `if_mib` or vendor module in `snmp.yml`:
+  ```yaml
+  scrape_configs:
+    - job_name: mv-snmp-simulator
+      static_configs:
+        - targets: ["127.0.0.1:1161", "127.0.0.1:1165", "127.0.0.1:1166"]
+      metrics_path: /snmp
+      params:
+        auth: [public_v2]
+        module: [if_mib]
+  ```
 
 ## Updating an Existing Installation
 
