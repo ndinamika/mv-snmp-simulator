@@ -2,8 +2,51 @@
 name = "mv-snmp-simulator"
 version = "1.0.0"
 description = "Multi-Vendor SNMPv2c/v3 polling and trap simulator with live Web UI"
-requires-python = ">=3.11"
 readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Zaini Zainuddin" }]
+requires-python = ">=3.11"
+keywords = [
+  "snmp",
+  "snmpv2c",
+  "snmpv3",
+  "simulator",
+  "nms",
+  "network-monitoring",
+  "traps",
+  "cisco",
+  "f5",
+  "checkpoint",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: System Administrators",
+  "Intended Audience :: Telecommunications Industry",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: System :: Networking :: Monitoring",
+]
+dependencies = [
+  "pysnmp>=7.1.0,<8.0.0",
+  "cryptography>=46.0.0",
+  "fastapi>=0.115.0,<1.0.0",
+  "uvicorn[standard]>=0.32.0,<1.0.0",
+  "pydantic>=2.9.0,<3.0.0",
+  "pyyaml>=6.0.2,<7.0.0",
+  "httpx>=0.27.0,<1.0.0",
+  "websockets>=13.0,<16.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ndinamika/mv-snmp-simulator"
+Repository = "https://github.com/ndinamika/mv-snmp-simulator"
+Issues = "https://github.com/ndinamika/mv-snmp-simulator/issues"
+Changelog = "https://github.com/ndinamika/mv-snmp-simulator/blob/main/CHANGELOG.md"
 
 [tool.ruff]
 target-version = "py311"
