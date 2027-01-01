@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live native-mode E2E verification suite for NetSim SNMP Simulator."""
+"""Live native-mode E2E verification suite for MV SNMP Simulator."""
 
 from __future__ import annotations
 
@@ -428,7 +428,7 @@ def run_suite(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run live native-mode E2E checks against NetSim SNMP Simulator.")
+    parser = argparse.ArgumentParser(description="Run live native-mode E2E checks against MV SNMP Simulator.")
     parser.add_argument("--base-url", default="http://127.0.0.1:8080", help="Simulator HTTP base URL")
     parser.add_argument("--snmp-host", default="127.0.0.1", help="Target host for SNMP UDP polls")
     parser.add_argument("--repo-dir", default=str(Path(__file__).resolve().parents[1]), help="Path to repo containing config/devices.yaml")

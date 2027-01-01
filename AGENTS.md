@@ -1,4 +1,4 @@
-# Agent Guidelines — NetSim SNMP Simulator
+# Agent Guidelines — MV SNMP Simulator
 
 Follow [.github/copilot-instructions.md](.github/copilot-instructions.md) and scoped rules under `.github/instructions/` (`backend.instructions.md`, `frontend.instructions.md`, `profiles.instructions.md`, `pr-review.instructions.md`).
 

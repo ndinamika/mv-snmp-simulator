@@ -8,9 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- GitHub Actions release workflow (`.github/workflows/release.yml`) to verify tests/builds, publish multi-arch (`linux/amd64`, `linux/arm64`) Docker images to GHCR, and create GitHub Releases on `v*.*.*` tags.
+- Live Web Dashboard screenshots (`docs/images/`), Mermaid architecture diagram, GHCR Docker quick start, and Zabbix / LibreNMS / Prometheus `snmp_exporter` integration guide in `README.md`.
 - Open-source governance and community documentation (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `.env.example`).
 - GitHub Issue templates (bug report, feature request, vendor profile), Pull Request template, and Dependabot configuration.
 - Complete package metadata in `pyproject.toml` and `frontend/package.json`, plus license, security, and trademark disclaimers in `README.md`.
+
+### Changed
+- Standardized user-facing project naming to **MV SNMP Simulator** across repository guidelines, scripts, and docstrings.
 
 ## [1.0.0] - 2026-12-29
 
