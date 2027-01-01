@@ -1,5 +1,10 @@
 # MV SNMP Simulator — Multi-Vendor Polling & Trap Simulator
 
+[![CI](https://github.com/ndinamika/mv-snmp-simulator/actions/workflows/ci.yml/badge.svg)](https://github.com/ndinamika/mv-snmp-simulator/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![Node 18+](https://img.shields.io/badge/node-18%2B-brightgreen.svg)](https://nodejs.org/)
+
 An interactive **SNMPv2c & SNMPv3 (USM authPriv)** simulator with a live Web Dashboard, REST API, WebSocket monitoring stream, one-click fault injection scenarios, and editable YAML profiles covering **Cisco**, **F5 BIG-IP**, and **Check Point**.
 
 ## Out-of-the-Box Simulated Devices
@@ -18,6 +23,8 @@ An interactive **SNMPv2c & SNMPv3 (USM authPriv)** simulator with a live Web Das
 - **SNMPv2c**: Read community `public`, Write community `private`
 - **SNMPv3**: User `snmpadmin`, Auth `SHA` (`AuthPass123!`), Priv `AES128` (`PrivPass123!`)
 - All credentials and EngineIDs can be modified live in the Web UI or `config/devices.yaml`.
+
+> **Security Notice (Lab & Testing Tool):** Default SNMP credentials are intentional test fixtures, and the HTTP/WebSocket control plane listens on `0.0.0.0:8080` without authentication unless `SIM_ADMIN_TOKEN` is set. Before exposing the simulator on a shared network, configure `SIM_ADMIN_TOKEN` (see `.env.example`) or bind `SIM_BIND_HOST=127.0.0.1`. See [SECURITY.md](SECURITY.md) for deployment hardening and vulnerability reporting.
 
 ## Supported Platforms & System Requirements
 
@@ -188,3 +195,15 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
 ```
+
+## Contributing
+
+Contributions, bug reports, and new vendor YAML profiles are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request. To report a security issue privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
+
+## Trademarks & Affiliation Disclaimer
+
+Cisco, Catalyst, IOS-XE, Firepower, F5, BIG-IP, Check Point, Quantum, and Gaia are trademarks or registered trademarks of their respective owners. MV SNMP Simulator is an independent open-source testing and simulation tool and is not affiliated with, endorsed by, or sponsored by Cisco Systems, F5, or Check Point Software Technologies. All bundled device profiles contain synthetic lab data for NMS testing purposes.
