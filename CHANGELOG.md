@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Installable Python CLI entrypoint (`mv-snmp-simulator`) in `pyproject.toml` and `backend/main.py` with `--host`, `--port`, `--mode`, `--profiles-dir`, `--config-dir`, `--log-level`, and `--version` flags, plus unit tests (`tests/test_cli.py`).
+- Frontend unit test suite using Vitest covering `oidDecode`, `snmpCli`, `routing`, `pollEvents`, and `themes` utilities (`npm --prefix frontend test`).
+- Cross-platform CI compatibility matrix (Ubuntu Python 3.11/3.12 + Windows Python 3.13) and PR Docker image build verification in `.github/workflows/ci.yml`.
 - GitHub Actions release workflow (`.github/workflows/release.yml`) to verify tests/builds, publish multi-arch (`linux/amd64`, `linux/arm64`) Docker images to GHCR, and create GitHub Releases on `v*.*.*` tags.
 - Live Web Dashboard screenshots (`docs/images/`), Mermaid architecture diagram, GHCR Docker quick start, and Zabbix / LibreNMS / Prometheus `snmp_exporter` integration guide in `README.md`.
 - Open-source governance and community documentation (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `.env.example`).

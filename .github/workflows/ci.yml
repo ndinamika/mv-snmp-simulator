@@ -28,16 +28,56 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      - name: Install dependencies
+      - name: Install dependencies and CLI package
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+          pip install --no-deps -e .
+
+      - name: Verify CLI entrypoint
+        run: mv-snmp-simulator --version
 
       - name: Run ruff lint
         run: ruff check backend tests
 
       - name: Run mypy type check
         run: mypy backend
+
+      - name: Run pytest
+        run: pytest -v
+
+  backend-compat-matrix:
+    name: Compatibility Matrix (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.13"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip install --no-deps -e .
+
+      - name: Verify CLI entrypoint
+        run: mv-snmp-simulator --version
 
       - name: Run pytest
         run: pytest -v
@@ -63,6 +103,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run frontend unit tests (Vitest)
+        run: npm test
+
       - name: Type-check and build
         run: npm run build
 
@@ -87,3 +130,22 @@ jobs:
 
       - name: Validate Docker Compose syntax
         run: docker compose config --quiet
+
+  docker-build:
+    name: Docker Image Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

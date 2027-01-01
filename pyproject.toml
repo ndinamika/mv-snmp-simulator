@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "mv-snmp-simulator"
 version = "1.0.0"
@@ -42,11 +46,17 @@ dependencies = [
   "websockets>=13.0,<16.0",
 ]
 
+[project.scripts]
+mv-snmp-simulator = "backend.main:cli"
+
 [project.urls]
 Homepage = "https://github.com/ndinamika/mv-snmp-simulator"
 Repository = "https://github.com/ndinamika/mv-snmp-simulator"
 Issues = "https://github.com/ndinamika/mv-snmp-simulator/issues"
 Changelog = "https://github.com/ndinamika/mv-snmp-simulator/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
 
 [tool.ruff]
 target-version = "py311"

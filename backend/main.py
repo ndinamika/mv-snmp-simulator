@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,6 +22,8 @@ from backend.api import traps as traps_router
 from backend.api import ws as ws_router
 from backend.logging_config import setup_logging
 from backend.simulation.manager import SimulatorManager
+
+APP_VERSION = "1.0.0"
 
 setup_logging()
 
@@ -82,7 +85,7 @@ def create_app(
 
     app = FastAPI(
         title="Multi-Vendor SNMP Polling & Trap Simulator",
-        version="1.0.0",
+        version=APP_VERSION,
         description="Simulates SNMPv2c/v3 polling and traps for Cisco, F5 BIG-IP, and Check Point.",
         lifespan=lifespan,
     )
@@ -165,10 +168,90 @@ def create_app(
 app = create_app()
 
 
-if __name__ == "__main__":
+def _valid_port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid port number: {value!r}") from exc
+    if not (1 <= port <= 65535):
+        raise argparse.ArgumentTypeError(f"port must be between 1 and 65535 (got {port})")
+    return port
+
+
+def build_cli_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="mv-snmp-simulator",
+        description="Multi-Vendor SNMPv2c/v3 polling and trap simulator with live Web UI.",
+    )
+    parser.add_argument(
+        "--host",
+        default=app_cfg.SIM_BIND_HOST,
+        help=f"HTTP bind host (default: {app_cfg.SIM_BIND_HOST})",
+    )
+    parser.add_argument(
+        "--port",
+        type=_valid_port,
+        default=app_cfg.SIM_HTTP_PORT,
+        help=f"HTTP port for Web UI and REST API (default: {app_cfg.SIM_HTTP_PORT})",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("standalone", "hub", "agent"),
+        default=None,
+        help=f"Runtime mode override (default from SIM_MODE: {app_cfg.SIM_MODE})",
+    )
+    parser.add_argument(
+        "--profiles-dir",
+        type=Path,
+        default=None,
+        help="Override directory containing vendor YAML device profiles",
+    )
+    parser.add_argument(
+        "--config-dir",
+        type=Path,
+        default=None,
+        help="Override directory containing devices.yaml and trap_destinations.yaml",
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        default=None,
+        help=f"Log verbosity override (default: {app_cfg.LOG_LEVEL})",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {APP_VERSION}",
+    )
+    return parser
+
+
+def cli(argv: Optional[list[str]] = None) -> None:
+    parser = build_cli_parser()
+    args = parser.parse_args(argv)
+
+    if args.log_level is not None:
+        setup_logging(level=args.log_level, force=True)
+
+    has_app_overrides = any(
+        val is not None for val in (args.mode, args.profiles_dir, args.config_dir)
+    )
+    target: FastAPI | str = (
+        create_app(
+            profiles_dir=args.profiles_dir,
+            config_dir=args.config_dir,
+            sim_mode=args.mode,
+        )
+        if has_app_overrides
+        else "backend.main:app"
+    )
     uvicorn.run(
-        "backend.main:app",
-        host=app_cfg.SIM_BIND_HOST,
-        port=app_cfg.SIM_HTTP_PORT,
+        target,
+        host=args.host,
+        port=args.port,
         reload=False,
     )
+
+
+if __name__ == "__main__":
+    cli()
