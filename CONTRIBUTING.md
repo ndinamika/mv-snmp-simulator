@@ -47,7 +47,8 @@ mypy backend
 # 3. Run backend tests
 pytest -v
 
-# 4. Type-check and build frontend (if touching frontend/)
+# 4. Run frontend unit tests, type-check, and build (if touching frontend/)
+npm --prefix frontend test
 npm --prefix frontend run build
 
 # 5. Validate Docker Compose syntax (if Docker is installed)

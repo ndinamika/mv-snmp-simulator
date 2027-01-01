@@ -102,6 +102,8 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 npm --prefix frontend ci && npm --prefix frontend run build
 python -m backend.main
+# Or install as a CLI command:
+# pip install -e . && mv-snmp-simulator --host 0.0.0.0 --port 8080
 ```
 
 Then open **http://localhost:8080** (or `http://<server-ip>:8080`).
@@ -229,12 +231,14 @@ pip install -r requirements-dev.txt
 pytest -v
 ruff check backend tests
 mypy backend
+npm --prefix frontend test
 ```
 
 **Windows:**
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -v
+npm --prefix frontend test
 ```
 
 ## Non-Root Linux (`systemd`) Tip for UDP 161 / 162
