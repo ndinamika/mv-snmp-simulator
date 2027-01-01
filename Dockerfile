@@ -7,7 +7,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: Python 3.13 SNMP Simulator runtime (non-root)
-FROM python:3.13-slim
+FROM python:3.15-slim
 WORKDIR /app
 
 RUN groupadd --system --gid 1000 netsim \
