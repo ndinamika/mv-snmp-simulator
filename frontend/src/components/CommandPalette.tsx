@@ -13,10 +13,11 @@ import {
   X,
 } from "lucide-react";
 import type { DeviceSummary } from "../api/client";
+import { COLOR_SCHEMES, type ColorSchemeId } from "../utils/themes";
 
 export interface PaletteItem {
   id: string;
-  group: "Devices" | "Navigate" | "Actions";
+  group: "Devices" | "Navigate" | "Actions" | "Color Scheme";
   label: string;
   subtitle?: string;
   badge?: string;
@@ -31,10 +32,12 @@ interface Props {
   devices: DeviceSummary[];
   simMode: string;
   faultCount: number;
+  colorScheme: ColorSchemeId;
   onClose: () => void;
   onSelectDevice: (id: string) => void;
   onSelectFleet: () => void;
   onSelectPage: (page: "traps" | "monitor" | "profiles") => void;
+  onSelectColorScheme: (scheme: ColorSchemeId) => void;
   onAddDevice: () => void;
   onRecoverAllFaults: () => void;
 }
@@ -44,10 +47,12 @@ export const CommandPalette: React.FC<Props> = ({
   devices,
   simMode,
   faultCount,
+  colorScheme,
   onClose,
   onSelectDevice,
   onSelectFleet,
   onSelectPage,
+  onSelectColorScheme,
   onAddDevice,
   onRecoverAllFaults,
 }) => {
@@ -150,14 +155,41 @@ export const CommandPalette: React.FC<Props> = ({
       });
     }
 
+    for (const scheme of COLOR_SCHEMES) {
+      items.push({
+        id: `theme:${scheme.id}`,
+        group: "Color Scheme",
+        label: `Theme: ${scheme.name}`,
+        subtitle: scheme.description,
+        badge: scheme.id === colorScheme ? "Active" : undefined,
+        badgeTone: "emerald",
+        icon: (
+          <span
+            aria-hidden="true"
+            className="flex h-4 w-4 items-center justify-center rounded border border-noc-borderStrong"
+            style={{ backgroundColor: scheme.swatches[0] }}
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: scheme.swatches[2] }}
+            />
+          </span>
+        ),
+        keywords: `theme color scheme palette appearance ${scheme.appearance} ${scheme.id} ${scheme.name} ${scheme.description}`,
+        onSelect: () => onSelectColorScheme(scheme.id),
+      });
+    }
+
     return items;
   }, [
     devices,
     simMode,
     faultCount,
+    colorScheme,
     onSelectDevice,
     onSelectFleet,
     onSelectPage,
+    onSelectColorScheme,
     onAddDevice,
     onRecoverAllFaults,
   ]);
@@ -204,7 +236,12 @@ export const CommandPalette: React.FC<Props> = ({
   if (!open) return null;
 
   let runningIndex = -1;
-  const groups: ("Devices" | "Navigate" | "Actions")[] = ["Devices", "Navigate", "Actions"];
+  const groups: ("Devices" | "Navigate" | "Actions" | "Color Scheme")[] = [
+    "Devices",
+    "Navigate",
+    "Actions",
+    "Color Scheme",
+  ];
 
   return (
     <div
