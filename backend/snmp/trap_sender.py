@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import hashlib
 import uuid
 from typing import Literal, Optional
 
@@ -97,8 +98,23 @@ class SnmpTrapSender:
         clean_trap_oid = format_oid(parse_oid(trap_oid))
         ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-        # Reuse persistent engine ID so SNMPv3 trap receivers see monotonic engineBoots/engineTime
-        snmp_engine, effective_engine_id = self._get_engine(engine_id_hex)
+        # Reuse persistent engine ID for TRAPs so SNMPv3 trap receivers see monotonic
+        # engineBoots/engineTime. Use an isolated short-lived engine for INFORMs because
+        # the receiver is authoritative (RFC 3414) and an isolated UDP socket avoids
+        # Windows ProactorEventLoop WinError 10054 poisoning from prior unreachable traps.
+        ephemeral_engine: Optional[SnmpEngine] = None
+        if destination.pdu_type == "inform":
+            if engine_id_hex:
+                effective_engine_id = engine_id_hex.lower()
+                ephemeral_engine = SnmpEngine(
+                    snmpEngineID=v2c.OctetString(bytes.fromhex(effective_engine_id))
+                )
+            else:
+                ephemeral_engine = SnmpEngine()
+                effective_engine_id = ephemeral_engine.snmpEngineID.asOctets().hex()
+            snmp_engine = ephemeral_engine
+        else:
+            snmp_engine, effective_engine_id = self._get_engine(engine_id_hex)
         if destination.version == "v3":
             security_name = destination.v3_username
             if destination.v3_auth_protocol == "NONE":
@@ -137,7 +153,18 @@ class SnmpTrapSender:
                     else None,
                 )
             else:
-                sec_data = CommunityData(destination.community, mpModel=1)
+                # Scope SNMPv2c communityIndex per (host, port, community) so PySNMP's
+                # SNMP-COMMUNITY-MIB transport tag never collides across destinations
+                # sharing a community string (which would otherwise drop INFORM ACKs).
+                comm_index = (
+                    "c"
+                    + hashlib.sha256(
+                        f"{destination.host}:{destination.port}:{destination.community}".encode(
+                            "utf-8"
+                        )
+                    ).hexdigest()[:16]
+                )
+                sec_data = CommunityData(comm_index, destination.community, mpModel=1)
 
             target = await UdpTransportTarget.create(
                 (destination.host, destination.port), timeout=2.0, retries=1
@@ -203,6 +230,12 @@ class SnmpTrapSender:
                 }
                 for vb in varbinds
             ]
+        finally:
+            if ephemeral_engine is not None:
+                try:
+                    ephemeral_engine.close_dispatcher()
+                except Exception:
+                    pass
 
         delivery_note: Optional[str] = None
         if status == "sent":
