@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from pysnmp.entity import config
@@ -24,6 +25,9 @@ from pysnmp.proto.api import v2c
 from backend.models.device import AuthProtocol, PrivProtocol, SnmpValueType
 
 OidTuple = tuple[int, ...]
+
+_HEX_OCTET_COMPACT_RE = re.compile(r"^0[xX]((?:[0-9a-fA-F]{2})+)$")
+_HEX_OCTET_SPACED_RE = re.compile(r"^0[xX][0-9a-fA-F]{2}(?:\s+0[xX][0-9a-fA-F]{2})+$")
 
 AUTH_PROTOCOL_MAP: dict[AuthProtocol, Any] = {
     "NONE": config.USM_AUTH_NONE,
@@ -139,7 +143,14 @@ def to_pysnmp_value(value_type: SnmpValueType, value: Any):
     # Default: OctetString
     if isinstance(value, bytes):
         return v2c.OctetString(value)
-    return v2c.OctetString(str(value))
+    text = str(value)
+    compact_match = _HEX_OCTET_COMPACT_RE.match(text)
+    if compact_match:
+        return v2c.OctetString(bytes.fromhex(compact_match.group(1)))
+    if _HEX_OCTET_SPACED_RE.match(text):
+        hex_bytes = "".join(part[2:] for part in text.split())
+        return v2c.OctetString(bytes.fromhex(hex_bytes))
+    return v2c.OctetString(text)
 
 
 def from_pysnmp_value(val: Any) -> tuple[SnmpValueType, Any]:

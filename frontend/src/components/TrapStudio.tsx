@@ -62,6 +62,46 @@ const PRIV_PROTOCOLS: SnmpV3User["priv_protocol"][] = [
   "AES256",
 ];
 
+function getTrapStatusBadge(t: TrapLogEntry): {
+  label: string;
+  textClass: string;
+  cardClass: string;
+} {
+  if (t.status === "error") {
+    if (t.direction === "outbound" && t.pdu_type === "inform") {
+      return {
+        label: "FAILED (NO ACK)",
+        textClass: "text-amber-300",
+        cardClass: "border-amber-500/45 bg-amber-950/20",
+      };
+    }
+    return {
+      label: "ERROR",
+      textClass: "text-rose-400",
+      cardClass: "border-rose-500/40 bg-rose-950/20",
+    };
+  }
+  if (t.direction === "outbound" && t.status === "sent") {
+    if (t.pdu_type === "inform") {
+      return {
+        label: "CONFIRMED (INFORM ACK)",
+        textClass: "text-emerald-400",
+        cardClass: "border-emerald-500/30 bg-noc-inset",
+      };
+    }
+    return {
+      label: "SENT (UDP TRAP)",
+      textClass: "text-sky-300",
+      cardClass: "border-noc-border/80 bg-noc-inset",
+    };
+  }
+  return {
+    label: t.status.toUpperCase(),
+    textClass: "text-emerald-400",
+    cardClass: "border-noc-border/80 bg-noc-inset",
+  };
+}
+
 function emptyDest(): TrapDestination {
   return {
     id: "",
@@ -244,6 +284,10 @@ export const TrapStudio: React.FC<Props> = ({
       return;
     }
     const targetIds = selectedDestinations.map((d) => d.id);
+    const targetSummary =
+      selectedDestinations.length === 1
+        ? selectedDestinations[0].name
+        : `${targetIds.length} targets`;
     setSending(true);
     try {
       if (mode === "preset" && selectedTplId) {
@@ -256,7 +300,7 @@ export const TrapStudio: React.FC<Props> = ({
           interval_ms: intervalMs,
         });
         onNotify(
-          `Dispatched ${logs.length} trap(s) from ${selectedDeviceId} to ${targetIds.length} target(s)`
+          `Dispatched ${logs.length} trap(s) from ${selectedDeviceId} to ${targetSummary}`
         );
       } else {
         const logs = await api.sendCustomTrap({
@@ -267,7 +311,7 @@ export const TrapStudio: React.FC<Props> = ({
           repeat_count: repeatCount,
           interval_ms: intervalMs,
         });
-        onNotify(`Dispatched ${logs.length} custom trap(s) to ${targetIds.length} target(s)`);
+        onNotify(`Dispatched ${logs.length} custom trap(s) to ${targetSummary}`);
       }
       onRefreshLogs();
     } catch (e) {
@@ -365,6 +409,9 @@ export const TrapStudio: React.FC<Props> = ({
           destDraft.v3_auth_protocol === "NONE" ? "NONE" : destDraft.v3_priv_protocol,
       };
       await api.upsertDestination(payload);
+      if (!editingDestId && payload.enabled) {
+        setSelectedDestIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      }
       setShowDestModal(false);
       setEditingDestId(null);
       loadDestinations();
@@ -786,27 +833,55 @@ export const TrapStudio: React.FC<Props> = ({
             <div className="flex flex-wrap gap-1.5">
               {destinations.map((d) => {
                 const checked = selectedDestIds.includes(d.id);
+                const isOnlySelected = checked && selectedDestIds.length === 1;
                 return (
-                  <label
+                  <div
                     key={d.id}
-                    title={`${d.name} — ${d.host}:${d.port} (${d.version.toUpperCase()} ${d.pdu_type.toUpperCase()})`}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] cursor-pointer select-none transition ${
+                    className={`inline-flex items-center rounded-lg border text-[11px] transition ${
                       checked
                         ? "border-amber-500/45 bg-amber-500/15 text-amber-100"
                         : "border-noc-border bg-noc-inset text-slate-400 hover:text-slate-200"
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleSelectedDest(d.id)}
-                      className="rounded border-noc-borderStrong bg-noc-surface text-amber-500"
-                    />
-                    <span className="font-medium leading-snug">{d.name}</span>
-                    <span className="font-mono text-[10px] opacity-75 shrink-0">
-                      {d.version.toUpperCase()} :{d.port}
-                    </span>
-                  </label>
+                    <label
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 cursor-pointer select-none"
+                      title={
+                        d.enabled
+                          ? `${d.name} — ${d.host}:${d.port} (${d.version.toUpperCase()} ${d.pdu_type.toUpperCase()})`
+                          : `${d.name} — ${d.host}:${d.port} (${d.version.toUpperCase()} ${d.pdu_type.toUpperCase()}) — globally Off for automatic traps; check to target on this manual send`
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectedDest(d.id)}
+                        className="rounded border-noc-borderStrong bg-noc-surface text-amber-500"
+                      />
+                      <span className="font-medium leading-snug">{d.name}</span>
+                      <span className="font-mono text-[10px] opacity-75 shrink-0">
+                        {d.version.toUpperCase()} :{d.port}
+                      </span>
+                      {!d.enabled && (
+                        <span className="rounded bg-slate-800/90 px-1 py-px text-[9px] uppercase tracking-wide text-slate-400">
+                          off
+                        </span>
+                      )}
+                    </label>
+                    {destinations.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDestIds([d.id])}
+                        title={`Target only ${d.name} on this send`}
+                        className={`border-l px-1.5 py-1 text-[10px] font-medium transition ${
+                          isOnlySelected
+                            ? "border-amber-500/35 text-amber-300"
+                            : "border-noc-border/70 text-slate-500 hover:text-sky-300"
+                        }`}
+                      >
+                        Only
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -847,14 +922,27 @@ export const TrapStudio: React.FC<Props> = ({
                 type="button"
                 onClick={handleFire}
                 disabled={sending || selectedDestinations.length === 0}
+                title={
+                  selectedDestinations.length > 0
+                    ? `Send to: ${selectedDestinations.map((d) => `${d.name} (${d.host}:${d.port})`).join(", ")}`
+                    : "Select at least one target"
+                }
                 className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 transition disabled:opacity-50"
               >
-                <Send className="w-3.5 h-3.5" />
-                {sending
-                  ? "Sending..."
-                  : repeatCount > 1
-                  ? `Send Burst (${repeatCount}x)`
-                  : "Send Trap"}
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[240px]">
+                  {sending
+                    ? "Sending..."
+                    : repeatCount > 1
+                    ? selectedDestinations.length === 1
+                      ? `Send Burst (${repeatCount}x) → ${selectedDestinations[0].name}`
+                      : `Send Burst (${repeatCount}x · ${selectedDestinations.length} targets)`
+                    : selectedDestinations.length === 1
+                    ? `Send Trap → ${selectedDestinations[0].name}`
+                    : selectedDestinations.length > 1
+                    ? `Send Trap (${selectedDestinations.length} targets)`
+                    : "Send Trap"}
+                </span>
               </button>
             </div>
           </div>
@@ -955,18 +1043,12 @@ export const TrapStudio: React.FC<Props> = ({
                 const destHostPort = (t.destination || "").split(" ")[0] || t.destination;
                 const endpointLabel =
                   t.direction === "outbound" ? destHostPort : t.source || destHostPort;
-                const unconfirmedUdp = t.status === "sent" && Boolean(t.delivery_note);
+                const statusBadge = getTrapStatusBadge(t);
 
                 return (
                   <div
                     key={rowKey}
-                    className={`rounded-lg border text-xs ${
-                      t.status === "error"
-                        ? "border-rose-500/40 bg-rose-950/20"
-                        : unconfirmedUdp
-                        ? "border-amber-500/30 bg-noc-inset"
-                        : "border-noc-border/80 bg-noc-inset"
-                    }`}
+                    className={`rounded-lg border text-xs ${statusBadge.cardClass}`}
                   >
                     <button
                       type="button"
@@ -1010,16 +1092,8 @@ export const TrapStudio: React.FC<Props> = ({
                             </span>
                           )}
                         </div>
-                        <span
-                          className={`text-[10px] font-semibold ${
-                            t.status === "error"
-                              ? "text-rose-400"
-                              : unconfirmedUdp
-                              ? "text-amber-300"
-                              : "text-emerald-400"
-                          }`}
-                        >
-                          {unconfirmedUdp ? "SENT (UNCONFIRMED)" : t.status.toUpperCase()}
+                        <span className={`text-[10px] font-semibold ${statusBadge.textClass}`}>
+                          {statusBadge.label}
                         </span>
                       </div>
                     </button>

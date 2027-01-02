@@ -163,7 +163,9 @@ class SnmpTrapSender:
                         "oid": vb_oid_str,
                         "name": vb.name or vb_oid_str,
                         "type": vb.type,
-                        "value": str(vb.value),
+                        "value": vb_val.prettyPrint()
+                        if isinstance(vb.value, bytes)
+                        else str(vb.value),
                     }
                 )
 
@@ -203,20 +205,10 @@ class SnmpTrapSender:
             ]
 
         delivery_note: Optional[str] = None
-        if status == "sent" and destination.pdu_type != "inform":
-            is_local_host = destination.host.strip().lower() in (
-                "127.0.0.1",
-                "localhost",
-                "::1",
-                "0.0.0.0",
-            )
-            targets_builtin_rx = (
-                known_receiver_port is not None
-                and destination.port == known_receiver_port
-                and is_local_host
-            )
-            if not targets_builtin_rx:
-                delivery_note = "no listener confirmed"
+        if status == "sent":
+            delivery_note = "inform ack" if destination.pdu_type == "inform" else "udp trap"
+        elif status == "error" and destination.pdu_type == "inform":
+            delivery_note = "no ack"
 
         entry = TrapLogEntry(
             id=str(uuid.uuid4())[:8],
@@ -241,7 +233,7 @@ class SnmpTrapSender:
         )
         if status == "error":
             traffic_logger.error(
-                "[TRAP_OUT_ERR] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s error=%s",
+                "[TRAP_OUT_ERR] device=%s dst=%s:%d (%s) ver=%s pdu=%s sec=%r level=%s engine_id=%s oid=.%s error=%s%s",
                 device_id or "simulator",
                 destination.host,
                 destination.port,
@@ -253,6 +245,7 @@ class SnmpTrapSender:
                 entry.engine_id or "-",
                 clean_trap_oid,
                 err_msg,
+                f' note="{delivery_note}"' if delivery_note else "",
             )
         else:
             traffic_logger.info(
@@ -279,14 +272,15 @@ class SnmpTrapSender:
         varbinds: list[TrapVarBind],
         repeat_count: int = 1,
         interval_ms: int = 500,
+        allow_disabled: bool = False,
         **kwargs,
     ) -> list[TrapLogEntry]:
         logs: list[TrapLogEntry] = []
+        target_dests = destinations if allow_disabled else [d for d in destinations if d.enabled]
         for i in range(repeat_count):
             tasks = [
                 self.send_trap(dest, trap_oid, varbinds, **kwargs)
-                for dest in destinations
-                if dest.enabled
+                for dest in target_dests
             ]
             if tasks:
                 batch = await asyncio.gather(*tasks)

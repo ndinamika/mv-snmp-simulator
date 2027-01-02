@@ -1302,14 +1302,6 @@ class SimulatorManager:
             return [TrapTemplate(**x) for x in data]
         return list(self._require_local(device_id).traps.values())
 
-    def _targets_local_receiver(self, destination_label: str) -> bool:
-        host_port = (destination_label or "").split(" ", 1)[0].strip()
-        suffix = f":{self.trap_receiver_port}"
-        if not host_port.endswith(suffix):
-            return False
-        host = host_port[: -len(suffix)].strip("[]").lower()
-        return host in ("127.0.0.1", "localhost", "::1", "0.0.0.0")
-
     def _resolve_destinations(
         self,
         destination_ids: Optional[list[str]],
@@ -1319,7 +1311,7 @@ class SimulatorManager:
             return list(resolved_destinations)
         if self.sim_mode == "agent":
             self._load_trap_destinations()
-        if destination_ids:
+        if destination_ids is not None:
             return [
                 self.trap_destinations[did]
                 for did in destination_ids
@@ -1345,14 +1337,6 @@ class SimulatorManager:
             )
             logs = [TrapLogEntry(**item) for item in raw]
             for entry in logs:
-                if (
-                    self.trap_receiver.running
-                    and entry.direction == "outbound"
-                    and entry.status == "sent"
-                    and entry.pdu_type != "inform"
-                    and self._targets_local_receiver(entry.destination)
-                ):
-                    entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
             try:
@@ -1379,6 +1363,7 @@ class SimulatorManager:
             varbinds=varbinds,
             repeat_count=req.repeat_count,
             interval_ms=req.interval_ms,
+            allow_disabled=req.destination_ids is not None,
             device_id=dev.id,
             device_name=dev.name,
             source_label=f"{dev.display_ip}:{dev.port}",
@@ -1386,7 +1371,6 @@ class SimulatorManager:
             trap_name=tpl.name,
             severity=tpl.severity,
             uptime_ticks=dev.store.uptime_ticks,
-            known_receiver_port=self.trap_receiver_port if self.trap_receiver.running else None,
         )
         dev.trap_count += len(logs)
         for entry in logs:
@@ -1416,14 +1400,6 @@ class SimulatorManager:
             )
             logs = [TrapLogEntry(**item) for item in raw]
             for entry in logs:
-                if (
-                    self.trap_receiver.running
-                    and entry.direction == "outbound"
-                    and entry.status == "sent"
-                    and entry.pdu_type != "inform"
-                    and self._targets_local_receiver(entry.destination)
-                ):
-                    entry.delivery_note = None
                 self.trap_logs.appendleft(entry)
                 self._publish_event("trap", entry.model_dump())
             try:
@@ -1446,6 +1422,7 @@ class SimulatorManager:
             varbinds=req.varbinds,
             repeat_count=req.repeat_count,
             interval_ms=req.interval_ms,
+            allow_disabled=req.destination_ids is not None,
             device_id=dev.id,
             device_name=dev.name,
             source_label=f"{dev.display_ip}:{dev.port}",
@@ -1453,7 +1430,6 @@ class SimulatorManager:
             trap_name=f"Custom ({req.trap_oid})",
             severity="info",
             uptime_ticks=dev.store.uptime_ticks,
-            known_receiver_port=self.trap_receiver_port if self.trap_receiver.running else None,
         )
         dev.trap_count += len(logs)
         for entry in logs:
