@@ -23,7 +23,7 @@ from backend.api import ws as ws_router
 from backend.logging_config import setup_logging
 from backend.simulation.manager import SimulatorManager
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 setup_logging()
 

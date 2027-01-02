@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mv-snmp-simulator"
-version = "1.0.0"
+version = "1.1.0"
 description = "Multi-Vendor SNMPv2c/v3 polling and trap simulator with live Web UI"
 readme = "README.md"
 license = { file = "LICENSE" }

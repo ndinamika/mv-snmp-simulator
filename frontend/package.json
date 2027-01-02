@@ -2,7 +2,7 @@
   "name": "snmp-simulator-ui",
   "description": "Web Dashboard for MV SNMP Simulator",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "author": "Zaini Zainuddin",
   "repository": {
