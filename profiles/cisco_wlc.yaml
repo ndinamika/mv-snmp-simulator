@@ -5,7 +5,7 @@ metadata:
   platform: Cisco Catalyst 9800-40 Wireless LAN Controller (IOS-XE 17.12.2)
   default_port: 1163
   sys_object_id: "1.3.6.1.4.1.9.1.2530"
-  description: Enterprise Wireless LAN Controller exposing AIRESPACE-WIRELESS-MIB & CISCO-LWAPP-AP-MIB Access Points, SSIDs, and wireless clients.
+  description: Enterprise Wireless LAN Controller exposing AIRESPACE-WIRELESS-MIB, CISCO-LWAPP-AP-MIB, per-core & wncd CPU, datapath drops, RF (2.4/5/6 GHz, noise, CCI, DFS), client states, RADIUS AAA health, mobility tunnels, HA, and EnvMon hardware sensors.
 
 headline_metrics:
   - key: cpu_pct
@@ -46,14 +46,45 @@ oids:
   - { oid: "1.3.6.1.2.1.2.2.1.7.1", name: ifAdminStatus.1, mib: IF-MIB, type: Integer32, value: 1, writable: true }
   - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.1", name: ifInDiscards.1, mib: IF-MIB, type: Counter32, value: 4 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.1", name: ifInErrors.1, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.1", name: ifOutDiscards.1, mib: IF-MIB, type: Counter32, value: 2 }
   - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 512340000000, generator: { kind: counter_rate, rate_per_sec: 45000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
   - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 781230000000, generator: { kind: counter_rate, rate_per_sec: 68000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
 
-  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB ---
+  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB (Overall, Per-Core & wncd Process CPU) ---
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 28, generator: { kind: random_walk, min_val: 18, max_val: 45, step: 3 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1", name: cpmCPUTotal1minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 27, generator: { kind: random_walk, min_val: 19, max_val: 42, step: 2 } }
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 26, generator: { kind: random_walk, min_val: 20, max_val: 40, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.2", name: cpmCPUTotal5minRev.2, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 29, generator: { kind: random_walk, min_val: 18, max_val: 44, step: 2 }, description: "Core 2 CPU 5m utilization" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.3", name: cpmCPUTotal5minRev.3, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 16, max_val: 38, step: 2 }, description: "Core 3 CPU 5m utilization" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.4", name: cpmCPUTotal5minRev.4, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 22, generator: { kind: random_walk, min_val: 14, max_val: 36, step: 2 }, description: "Core 4 CPU 5m utilization" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.2.1.1.2.1.101", name: cpmProcessName.1.101, mib: CISCO-PROCESS-MIB, type: OctetString, value: "wncd_0" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101", name: cpmProcExtUtil5MinRev.1.101, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 29, generator: { kind: random_walk, min_val: 18, max_val: 48, step: 3 }, description: "Catalyst 9800 wncd_0 process 5m CPU (%)" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.2.1.1.2.1.102", name: cpmProcessName.1.102, mib: CISCO-PROCESS-MIB, type: OctetString, value: "wncd_1" }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.102", name: cpmProcExtUtil5MinRev.1.102, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 15, max_val: 42, step: 3 }, description: "Catalyst 9800 wncd_1 process 5m CPU (%)" }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.1", name: ciscoMemoryPoolName.1, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "Processor" }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 3100000000, generator: { kind: random_walk, min_val: 2950000000, max_val: 3400000000, step: 10000000 } }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 5489934592 }
+
+  # --- CISCO-RF-MIB & CISCO-ENVMON-MIB (Controller HA, Crashes & Physical Hardware) ---
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.2.0", name: cRFStatusUnitState.0, mib: CISCO-RF-MIB, type: Integer32, value: 14, description: "14=active, 8=standbyHot, 1=notKnown" }
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.4.0", name: cRFStatusPeerUnitState.0, mib: CISCO-RF-MIB, type: Integer32, value: 8, description: "Peer WLC HA state (8=standbyHot, 1=lost)" }
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.8.0", name: cRFStatusSwitchOverCount.0, mib: CISCO-RF-MIB, type: Counter32, value: 0, description: "Unexpected HA switchover count" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "WLC Inlet Temp" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, mib: CISCO-ENVMON-MIB, type: Gauge32, value: 35, generator: { kind: random_walk, min_val: 32, max_val: 39, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "WLC Fan Tray 1" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "WLC PSU-1" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+
+  # --- C9800 Controller Datapath, Core Dumps & External Management Links ---
+  - { oid: "1.3.6.1.4.1.9.9.848.1.1.1.0", name: cWlcSystemReportCrashCount.0, mib: CISCO-WLC-HEALTH-MIB, type: Gauge32, value: 0, description: "Core dumps / system-reports recorded" }
+  - { oid: "1.3.6.1.4.1.9.9.848.1.2.1.0", name: cWlcDatapathUtilPct.0, mib: CISCO-WLC-HEALTH-MIB, type: Gauge32, value: 22, generator: { kind: random_walk, min_val: 14, max_val: 38, step: 2 }, description: "WLC datapath utilization (%)" }
+  - { oid: "1.3.6.1.4.1.9.9.848.1.2.2.0", name: cWlcPuntsToCpuPkts.0, mib: CISCO-WLC-HEALTH-MIB, type: Counter64, value: 148200, generator: { kind: counter_rate, rate_per_sec: 18, jitter: 0.3 }, description: "Packets punted from datapath to CPU" }
+  - { oid: "1.3.6.1.4.1.9.9.848.1.2.3.0", name: cWlcDatapathBufferFailures.0, mib: CISCO-WLC-HEALTH-MIB, type: Counter64, value: 0, description: "Datapath packet buffer allocation failures" }
+  - { oid: "1.3.6.1.4.1.9.9.848.1.3.1.0", name: cWlcCatalystCenterConnState.0, mib: CISCO-WLC-HEALTH-MIB, type: Integer32, value: 1, description: "Cisco Catalyst Center telemetry/mgmt state (1=connected, 2=disconnected)" }
+  - { oid: "1.3.6.1.4.1.9.9.848.1.3.2.0", name: cWlcDnaSpacesConnState.0, mib: CISCO-WLC-HEALTH-MIB, type: Integer32, value: 1, description: "Cisco DNA Spaces connection state (1=connected, 2=disconnected)" }
 
   # --- AIRESPACE-WIRELESS-MIB Globals ---
   - { oid: "1.3.6.1.4.1.14179.1.1.1.1.0", name: bsnGlobalDot11EssNumberOfActiveAPs.0, mib: AIRESPACE-WIRELESS-MIB, type: Gauge32, value: 5 }
@@ -85,9 +116,48 @@ oids:
   - { oid: "1.3.6.1.4.1.14179.2.1.1.1.38.2", name: bsnDot11EssNumberOfMobileStations.2, mib: AIRESPACE-WIRELESS-MIB, type: Counter32, value: 64, generator: { kind: random_walk, min_val: 40, max_val: 90, step: 3 } }
   - { oid: "1.3.6.1.4.1.14179.2.1.1.1.38.3", name: bsnDot11EssNumberOfMobileStations.3, mib: AIRESPACE-WIRELESS-MIB, type: Counter32, value: 33 }
 
-  # --- CISCO-LWAPP-AP-MIB ---
+  # --- CISCO-LWAPP-AP-MIB (AP Uptime, CAPWAP Restarts & Expected Count) ---
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.0", name: cLApExpectedCount.0, mib: CISCO-LWAPP-AP-MIB, type: Gauge32, value: 5 }
   - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.5.1", name: cLApName.1, mib: CISCO-LWAPP-AP-MIB, type: OctetString, value: "AP-FL1-LOBBY" }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.6.1", name: cLApUpTime.1, mib: CISCO-LWAPP-AP-MIB, type: TimeTicks, value: 0, generator: { kind: uptime }, description: "AP-FL1-LOBBY system uptime (reloads drop uptime)" }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.6.2", name: cLApUpTime.2, mib: CISCO-LWAPP-AP-MIB, type: TimeTicks, value: 0, generator: { kind: uptime } }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.7.1", name: cLApLwappUpTime.1, mib: CISCO-LWAPP-AP-MIB, type: TimeTicks, value: 0, generator: { kind: uptime }, description: "CAPWAP tunnel uptime for AP-FL1-LOBBY" }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.7.2", name: cLApLwappUpTime.2, mib: CISCO-LWAPP-AP-MIB, type: TimeTicks, value: 0, generator: { kind: uptime } }
   - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.10.1", name: cLApPrimaryControllerName.1, mib: CISCO-LWAPP-AP-MIB, type: OctetString, value: "cisco-wlc-01.corp.local" }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.45.1", name: cLApCapwapRestarts.1, mib: CISCO-LWAPP-AP-MIB, type: Counter32, value: 0, description: "CAPWAP tunnel restart counter for AP-FL1-LOBBY" }
+  - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.45.2", name: cLApCapwapRestarts.2, mib: CISCO-LWAPP-AP-MIB, type: Counter32, value: 0 }
+
+  # --- AIRESPACE-WIRELESS-MIB & CISCO-LWAPP-DOT11-MIB (RF: 2.4/5/6 GHz Util, CCI, Noise, DFS) ---
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0", name: bsnAPIfLoadChannelUtilization.1.0, mib: AIRESPACE-WIRELESS-MIB, type: Gauge32, value: 44, generator: { kind: random_walk, min_val: 30, max_val: 62, step: 3 }, description: "AP1 2.4 GHz channel utilization (%)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.1", name: bsnAPIfLoadChannelUtilization.1.1, mib: AIRESPACE-WIRELESS-MIB, type: Gauge32, value: 28, generator: { kind: random_walk, min_val: 16, max_val: 45, step: 2 }, description: "AP1 5 GHz channel utilization (%)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.2", name: bsnAPIfLoadChannelUtilization.1.2, mib: AIRESPACE-WIRELESS-MIB, type: Gauge32, value: 14, generator: { kind: random_walk, min_val: 6, max_val: 28, step: 2 }, description: "AP1 6 GHz channel utilization (%)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.4.1.0", name: bsnAPIfInterferencePower.1.0, mib: AIRESPACE-WIRELESS-MIB, type: Integer32, value: -82, description: "2.4 GHz co-channel interference (dBm)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.4.1.1", name: bsnAPIfInterferencePower.1.1, mib: AIRESPACE-WIRELESS-MIB, type: Integer32, value: -88, description: "5 GHz co-channel interference (dBm)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.21.1.0", name: bsnAPIfNoiseFloor.1.0, mib: AIRESPACE-WIRELESS-MIB, type: Integer32, value: -94, description: "2.4 GHz RF noise floor (dBm)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.21.1.1", name: bsnAPIfNoiseFloor.1.1, mib: AIRESPACE-WIRELESS-MIB, type: Integer32, value: -96, description: "5 GHz RF noise floor (dBm)" }
+  - { oid: "1.3.6.1.4.1.14179.2.2.13.1.21.1.2", name: bsnAPIfNoiseFloor.1.2, mib: AIRESPACE-WIRELESS-MIB, type: Integer32, value: -98, description: "6 GHz RF noise floor (dBm)" }
+  - { oid: "1.3.6.1.4.1.9.9.526.1.1.1.1.5.1.1", name: cLDot11DfsRadarEvents.1.1, mib: CISCO-LWAPP-DOT11-MIB, type: Counter32, value: 1, description: "DFS / radar-triggered 5 GHz channel changes" }
+
+  # --- CISCO-LWAPP-DOT11-CLIENT-MIB (Client States & Delete/Deauth Reasons) ---
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.1.0", name: cldcClientsAuthenticating.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: Gauge32, value: 4, generator: { kind: random_walk, min_val: 0, max_val: 12, step: 2 }, description: "Clients currently in Authenticating state" }
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.2.0", name: cldcClientsIpLearn.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: Gauge32, value: 2, generator: { kind: random_walk, min_val: 0, max_val: 8, step: 1 }, description: "Clients currently in IP Learn (DHCP) state" }
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.3.0", name: cldcClientsWebauth.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: Gauge32, value: 6, generator: { kind: random_walk, min_val: 1, max_val: 15, step: 2 }, description: "Clients currently in Webauth pending state" }
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.4.0", name: cldcClientsRunState.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: Gauge32, value: 330, generator: { kind: random_walk, min_val: 270, max_val: 405, step: 8 }, description: "Clients in normal Run state" }
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.5.0", name: cldcClientDeauthTotal.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: Counter64, value: 1240, generator: { kind: counter_rate, rate_per_sec: 1, jitter: 0.5 }, description: "Total client delete / deauth events" }
+  - { oid: "1.3.6.1.4.1.9.9.599.1.1.6.0", name: cldcTopDeleteReason.0, mib: CISCO-LWAPP-DOT11-CLIENT-MIB, type: OctetString, value: "Session Timeout (normal)" }
+
+  # --- RADIUS-AUTH-CLIENT-MIB (AAA / RADIUS Server Health & Latency) ---
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.2.1", name: radiusAuthServerAddress.1, mib: RADIUS-AUTH-CLIENT-MIB, type: IpAddress, value: "10.10.5.30" }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.4.1", name: radiusAuthClientRoundTripTime.1, mib: RADIUS-AUTH-CLIENT-MIB, type: TimeTicks, value: 3, generator: { kind: random_walk, min_val: 2, max_val: 8, step: 1 }, description: "RADIUS RTT in hundredths of a second (3 = 30 ms)" }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.5.1", name: radiusAuthClientAccessRequests.1, mib: RADIUS-AUTH-CLIENT-MIB, type: Counter32, value: 482100, generator: { kind: counter_rate, rate_per_sec: 12, jitter: 0.25 } }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.7.1", name: radiusAuthClientAccessAccepts.1, mib: RADIUS-AUTH-CLIENT-MIB, type: Counter32, value: 479800, generator: { kind: counter_rate, rate_per_sec: 12, jitter: 0.25 } }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.8.1", name: radiusAuthClientAccessRejects.1, mib: RADIUS-AUTH-CLIENT-MIB, type: Counter32, value: 2140 }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1", name: radiusAuthClientPendingRequests.1, mib: RADIUS-AUTH-CLIENT-MIB, type: Gauge32, value: 2, generator: { kind: random_walk, min_val: 0, max_val: 6, step: 1 }, description: "Unanswered in-flight RADIUS auth requests" }
+  - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.12.1", name: radiusAuthClientTimeouts.1, mib: RADIUS-AUTH-CLIENT-MIB, type: Counter32, value: 14, description: "RADIUS authentication timeouts" }
+
+  # --- CISCO-LWAPP-MOBILITY-MIB (Mobility Tunnels) ---
+  - { oid: "1.3.6.1.4.1.9.9.576.1.1.1.1.2.1", name: cLMobilityPeerIp.1, mib: CISCO-LWAPP-MOBILITY-MIB, type: IpAddress, value: "10.30.0.12" }
+  - { oid: "1.3.6.1.4.1.9.9.576.1.1.1.1.4.1", name: cLMobilityTunnelState.1, mib: CISCO-LWAPP-MOBILITY-MIB, type: Integer32, value: 1, description: "1=up, 2=controlDown, 3=dataDown, 4=down" }
 
 controls:
   - id: wlc_cpu
@@ -131,6 +201,39 @@ controls:
     oid: "1.3.6.1.4.1.14179.2.2.1.1.6.2"
     on_value: 1
     off_value: 2
+  - id: wncd0_cpu
+    label: C9800 wncd_0 Process CPU
+    group: Controller
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: rf_24g_util
+    label: AP1 2.4 GHz Channel Utilization
+    group: RF & Clients
+    kind: slider
+    oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: radius_pending
+    label: Unanswered RADIUS Requests
+    group: AAA & Mobility
+    kind: number
+    oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1"
+    min_val: 0
+    max_val: 500
+  - id: mobility_tunnel1
+    label: Mobility Tunnel (10.30.0.12)
+    group: AAA & Mobility
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.576.1.1.1.1.4.1"
+    options:
+      - { label: "Up (1)", value: 1 }
+      - { label: "Control Down (2)", value: 2 }
+      - { label: "Data Down (3)", value: 3 }
+      - { label: "Down (4)", value: 4 }
 
 scenarios:
   - id: ap_disconnect
@@ -165,10 +268,49 @@ scenarios:
     name: WLC HA Heartbeat Loss
     category: Redundancy
     severity: critical
-    description: Emits heartbeatLossTrap indicating secondary WLC peer heartbeat failure.
-    actions: []
+    description: Marks standby WLC peer state lost (1), increments HA switchover count, and emits heartbeatLossTrap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.176.1.1.4.0", value: 1, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.176.1.1.8.0", value: 1, pin: true }
     trap_template_id: wlc_heartbeat_loss
     recovery_trap_template_id: wlc_heartbeat_restored
+  - id: wncd_cpu_saturation
+    name: C9800 wncd_0 CPU Saturation (96%) & CAPWAP Drops
+    category: Performance
+    severity: critical
+    description: Drives wncd_0 process CPU to 96%, spikes CPU-punted packets and datapath utilization, and triggers AP CAPWAP restart.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101", value: 96, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.848.1.2.1.0", value: 89, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.848.1.2.3.0", value: 420, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.513.1.1.1.1.45.1", value: 3, pin: true }
+    trap_template_id: wncd_cpu_alert
+    recovery_trap_template_id: wncd_cpu_clear
+  - id: rf_interference_dfs
+    name: RF Channel Congestion & DFS Radar Channel Change
+    category: RF Environment
+    severity: major
+    description: Spikes 2.4 GHz channel utilization to 89%, 5 GHz to 82%, raises noise floor, increments DFS radar event count, and emits RF interference trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0", value: 89, pin: true }
+      - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.1", value: 82, pin: true }
+      - { oid: "1.3.6.1.4.1.14179.2.2.13.1.4.1.0", value: -62, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.526.1.1.1.1.5.1.1", value: 7, pin: true }
+    trap_template_id: rf_interference_trap
+    recovery_trap_template_id: rf_interference_clear
+  - id: radius_aaa_outage
+    name: AAA / RADIUS Timeout & Auth Stuck Clients
+    category: Authentication
+    severity: critical
+    description: Spikes RADIUS timeouts, pending requests (120), RTT (2500 ms), and clients stuck in Authenticating state (95).
+    actions:
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1", value: 120, pin: true }
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.12.1", value: 410, pin: true }
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.4.1", value: 250, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.599.1.1.1.0", value: 95, pin: true }
+      - { oid: "1.3.6.1.4.1.9.9.599.1.1.6.0", value: "RADIUS Server Unreachable / 802.1X Timeout", pin: true }
+    trap_template_id: radius_aaa_failure
+    recovery_trap_template_id: radius_aaa_restored
 
 traps:
   - id: ap_disassociated
@@ -227,6 +369,53 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.14179.1.1.4.1.0", name: bsnGlobalMobileStations.0, type: Gauge32, value: 342 }
       - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, type: Gauge32, value: 26 }
+  - id: wncd_cpu_alert
+    name: C9800 wncd Process CPU High (>= 85%)
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.109.2.0.1"
+    mib: CISCO-PROCESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.109.1.2.1.1.2.1.101", name: cpmProcessName.1.101, type: OctetString, value: "wncd_0" }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101", name: cpmProcExtUtil5MinRev.1.101, type: Gauge32, value: 96 }
+  - id: wncd_cpu_clear
+    name: C9800 wncd Process CPU Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.109.2.0.2"
+    mib: CISCO-PROCESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.109.1.2.1.1.2.1.101", name: cpmProcessName.1.101, type: OctetString, value: "wncd_0" }
+      - { oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101", name: cpmProcExtUtil5MinRev.1.101, type: Gauge32, value: 29 }
+  - id: rf_interference_trap
+    name: Airespace RF Channel Utilization & DFS Radar Alert
+    severity: major
+    trap_oid: "1.3.6.1.4.1.14179.2.6.3.42"
+    mib: AIRESPACE-WIRELESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0", name: bsnAPIfLoadChannelUtilization.1.0, type: Gauge32, value: 89 }
+      - { oid: "1.3.6.1.4.1.9.9.526.1.1.1.1.5.1.1", name: cLDot11DfsRadarEvents.1.1, type: Counter32, value: 7 }
+  - id: rf_interference_clear
+    name: Airespace RF Channel Utilization Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.14179.2.6.3.43"
+    mib: AIRESPACE-WIRELESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0", name: bsnAPIfLoadChannelUtilization.1.0, type: Gauge32, value: 44 }
+  - id: radius_aaa_failure
+    name: WLC RADIUS / AAA Server Unresponsive
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.14179.2.6.3.15"
+    mib: AIRESPACE-WIRELESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.2.1", name: radiusAuthServerAddress.1, type: IpAddress, value: "10.10.5.30" }
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1", name: radiusAuthClientPendingRequests.1, type: Gauge32, value: 120 }
+  - id: radius_aaa_restored
+    name: WLC RADIUS / AAA Server Healthy (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.14179.2.6.3.16"
+    mib: AIRESPACE-WIRELESS-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.2.1", name: radiusAuthServerAddress.1, type: IpAddress, value: "10.10.5.30" }
+      - { oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1", name: radiusAuthClientPendingRequests.1, type: Gauge32, value: 2 }
 
 thresholds:
   - id: wlc_low_aps
@@ -236,4 +425,28 @@ thresholds:
     threshold: 5
     trap_template_id: ap_disassociated
     recovery_trap_template_id: ap_associated
+    cooldown_sec: 30
+  - id: wlc_wncd_cpu_high
+    name: C9800 wncd_0 Process CPU High (>= 85%)
+    oid: "1.3.6.1.4.1.9.9.109.1.2.3.1.3.1.101"
+    operator: gte
+    threshold: 85
+    trap_template_id: wncd_cpu_alert
+    recovery_trap_template_id: wncd_cpu_clear
+    cooldown_sec: 30
+  - id: wlc_rf_util_high
+    name: 2.4 GHz RF Channel Utilization High (>= 80%)
+    oid: "1.3.6.1.4.1.14179.2.2.13.1.3.1.0"
+    operator: gte
+    threshold: 80
+    trap_template_id: rf_interference_trap
+    recovery_trap_template_id: rf_interference_clear
+    cooldown_sec: 30
+  - id: wlc_radius_pending_high
+    name: Unanswered RADIUS Requests Spike (>= 50)
+    oid: "1.3.6.1.2.1.67.1.2.1.1.1.11.1"
+    operator: gte
+    threshold: 50
+    trap_template_id: radius_aaa_failure
+    recovery_trap_template_id: radius_aaa_restored
     cooldown_sec: 30
