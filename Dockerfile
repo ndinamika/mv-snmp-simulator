@@ -1,13 +1,13 @@
 # Stage 1: Build React frontend
-FROM node:20-alpine AS frontend-builder
+FROM node:26-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Python 3.13 SNMP Simulator runtime (non-root)
-FROM python:3.13-slim
+# Stage 2: Python 3.15 SNMP Simulator runtime (non-root)
+FROM python:3.15-slim
 WORKDIR /app
 
 RUN groupadd --system --gid 1000 netsim \

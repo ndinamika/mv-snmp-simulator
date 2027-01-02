@@ -1,6 +1,97 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-noc-bg: rgb(var(--noc-bg));
+  --color-noc-sidebar: rgb(var(--noc-sidebar));
+  --color-noc-surface: rgb(var(--noc-surface));
+  --color-noc-elevated: rgb(var(--noc-elevated));
+  --color-noc-inset: rgb(var(--noc-inset));
+  --color-noc-code: rgb(var(--noc-code));
+  --color-noc-border: rgb(var(--noc-border));
+  --color-noc-borderStrong: rgb(var(--noc-border-strong));
+  --color-noc-accent: rgb(var(--noc-accent));
+  --color-noc-toastSuccess: rgb(var(--noc-toast-success));
+  --color-noc-toastError: rgb(var(--noc-toast-error));
+  --color-noc-toastWarning: rgb(var(--noc-toast-warning));
+  --color-noc-toastInfo: rgb(var(--noc-toast-info));
+
+  --color-sky-100: rgb(var(--accent-100));
+  --color-sky-200: rgb(var(--accent-200));
+  --color-sky-300: rgb(var(--accent-300));
+  --color-sky-400: rgb(var(--accent-400));
+  --color-sky-500: rgb(var(--accent-500));
+  --color-sky-600: rgb(var(--accent-600));
+  --color-sky-950: rgb(var(--accent-950));
+
+  --color-slate-100: rgb(var(--slate-100));
+  --color-slate-200: rgb(var(--slate-200));
+  --color-slate-300: rgb(var(--slate-300));
+  --color-slate-400: rgb(var(--slate-400));
+  --color-slate-500: rgb(var(--slate-500));
+  --color-slate-600: rgb(var(--slate-600));
+  --color-slate-700: rgb(var(--slate-700));
+  --color-slate-800: rgb(var(--slate-800));
+  --color-slate-900: rgb(var(--slate-900));
+  --color-slate-950: rgb(var(--slate-950));
+
+  --color-emerald-100: rgb(var(--emerald-100));
+  --color-emerald-200: rgb(var(--emerald-200));
+  --color-emerald-300: rgb(var(--emerald-300));
+  --color-emerald-400: rgb(var(--emerald-400));
+  --color-emerald-500: rgb(var(--emerald-500));
+  --color-emerald-600: rgb(var(--emerald-600));
+  --color-emerald-950: rgb(var(--emerald-950));
+
+  --color-amber-100: rgb(var(--amber-100));
+  --color-amber-200: rgb(var(--amber-200));
+  --color-amber-300: rgb(var(--amber-300));
+  --color-amber-400: rgb(var(--amber-400));
+  --color-amber-500: rgb(var(--amber-500));
+  --color-amber-600: rgb(var(--amber-600));
+  --color-amber-950: rgb(var(--amber-950));
+
+  --color-rose-100: rgb(var(--rose-100));
+  --color-rose-200: rgb(var(--rose-200));
+  --color-rose-300: rgb(var(--rose-300));
+  --color-rose-400: rgb(var(--rose-400));
+  --color-rose-500: rgb(var(--rose-500));
+  --color-rose-600: rgb(var(--rose-600));
+  --color-rose-950: rgb(var(--rose-950));
+
+  --color-teal-300: rgb(var(--teal-300));
+  --color-teal-500: rgb(var(--teal-500));
+
+  --color-yellow-300: rgb(var(--yellow-300));
+  --color-yellow-500: rgb(var(--yellow-500));
+
+  --animate-slide-in-right: slide-in-right 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-scale-in: fade-scale-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes slide-in-right {
+    0% {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes fade-scale-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
 
 @layer base {
   /* =========================================================================
@@ -293,6 +384,11 @@
 
   body {
     @apply font-sans bg-noc-bg text-slate-100;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 
   .font-mono,
