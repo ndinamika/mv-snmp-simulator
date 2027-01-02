@@ -202,3 +202,28 @@ class HubProxyClient:
         for b in batches:
             reloaded.extend(b)
         return reloaded
+
+    async def update_agents_logging(
+        self, payload: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        if not self.hub_agents:
+            return []
+        body = {**payload, "apply_to_agents": False}
+
+        async def _push(client: httpx.AsyncClient, base_url: str) -> dict[str, Any]:
+            clean_url = base_url.rstrip("/")
+            try:
+                resp = await client.put(f"{clean_url}/api/settings/logging", json=body)
+                if resp.status_code < 400:
+                    return {"url": clean_url, "ok": True, "error": None}
+                detail = resp.text
+                try:
+                    detail = resp.json().get("detail", detail)
+                except Exception:
+                    pass
+                return {"url": clean_url, "ok": False, "error": str(detail)}
+            except Exception as exc:
+                return {"url": clean_url, "ok": False, "error": str(exc)}
+
+        async with self.make_client(timeout=5.0) as client:
+            return list(await asyncio.gather(*(_push(client, u) for u in self.hub_agents)))

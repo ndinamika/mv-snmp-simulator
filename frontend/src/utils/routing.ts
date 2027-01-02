@@ -1,6 +1,6 @@
 import type { DeviceSummary } from "../api/client";
 
-export type Page = "dashboard" | "device" | "traps" | "monitor" | "profiles";
+export type Page = "dashboard" | "device" | "traps" | "monitor" | "profiles" | "settings";
 export type DeviceTab = "controls" | "scenarios" | "oids" | "credentials";
 
 export const VALID_TABS: DeviceTab[] = ["controls", "scenarios", "oids", "credentials"];
@@ -40,7 +40,12 @@ export function parseHashRoute(hash: string): RouteState {
   if (parts[0] === "traffic") {
     return { page: "monitor", deviceId: null, deviceTab: "controls" };
   }
-  if (parts[0] === "traps" || parts[0] === "monitor" || parts[0] === "profiles") {
+  if (
+    parts[0] === "traps" ||
+    parts[0] === "monitor" ||
+    parts[0] === "profiles" ||
+    parts[0] === "settings"
+  ) {
     return { page: parts[0], deviceId: null, deviceTab: "controls" };
   }
   return { page: "device", deviceId: null, deviceTab: "controls" };

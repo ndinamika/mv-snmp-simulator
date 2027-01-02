@@ -12,11 +12,12 @@ import {
   RefreshCw,
   Search,
   Server,
+  Settings,
 } from "lucide-react";
 import type { WsStatus } from "../api/client";
 import { COLOR_SCHEMES, type ColorSchemeId } from "../utils/themes";
 
-export type TopSection = "devices" | "traps" | "monitor" | "profiles";
+export type TopSection = "devices" | "traps" | "monitor" | "profiles" | "settings";
 
 interface Props {
   activeSection: TopSection;
@@ -133,6 +134,7 @@ export const TopNav: React.FC<Props> = ({
       badgeTitle: pollErrorTooltip,
     },
     { id: "profiles", label: "Profiles", icon: FileCode2 },
+    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   return (

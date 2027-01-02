@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
 from pathlib import Path
 from typing import Any, Callable
@@ -28,6 +29,8 @@ class ConfigPersistence:
     DEVICES_LOCAL_FILE = "devices.local.yaml"
     TRAPS_DEFAULT_FILE = "trap_destinations.yaml"
     TRAPS_LOCAL_FILE = "trap_destinations.local.yaml"
+    DEVICE_STATE_FILE = "device_state.yaml"
+    SETTINGS_LOCAL_FILE = "settings.local.yaml"
 
     def __init__(self, config_dir: Path, sim_mode: str = "standalone") -> None:
         self.config_dir = config_dir
@@ -231,3 +234,113 @@ class ConfigPersistence:
 
             items = [self.serialize_local_device(dev) for dev in local_devices.values()]
             atomic_write_text(out_file, yaml.safe_dump({"devices": items}, sort_keys=False))
+
+    # ------------------------------------------------------------------
+    # Runtime settings (settings.local.yaml) & lab state management
+    # ------------------------------------------------------------------
+    def load_settings(self) -> dict[str, Any]:
+        cfg_file = self.config_dir / self.SETTINGS_LOCAL_FILE
+        with file_lock(self.config_dir / ".settings.yaml.lock"):
+            if not cfg_file.exists():
+                return {}
+            data = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
+        return dict(data) if isinstance(data, dict) else {}
+
+    def save_settings(self, settings_data: dict[str, Any]) -> None:
+        out_file = self.config_dir / self.SETTINGS_LOCAL_FILE
+        with file_lock(self.config_dir / ".settings.yaml.lock"):
+            existing: dict[str, Any] = {}
+            if out_file.exists():
+                raw = yaml.safe_load(out_file.read_text(encoding="utf-8")) or {}
+                if isinstance(raw, dict):
+                    existing = dict(raw)
+            existing.update(settings_data)
+            atomic_write_text(out_file, yaml.safe_dump(existing, sort_keys=False))
+
+    def load_all_device_state(self) -> dict[str, dict[str, Any]]:
+        with file_lock(self.config_dir / ".device_state.yaml.lock"):
+            return self._read_device_state_unlocked()
+
+    def replace_all_device_state(self, state: dict[str, dict[str, Any]]) -> None:
+        if self.sim_mode == "hub":
+            return
+        cfg_file = self.config_dir / self.DEVICE_STATE_FILE
+        with file_lock(self.config_dir / ".device_state.yaml.lock"):
+            if state:
+                atomic_write_text(cfg_file, yaml.safe_dump({"devices": state}, sort_keys=False))
+            elif cfg_file.exists():
+                cfg_file.unlink()
+
+    def reset_overrides(self, scope: str) -> list[str]:
+        """Remove selected gitignored local override files so seed defaults take effect."""
+        removed: list[str] = []
+        if scope in ("devices", "all") and self.sim_mode != "hub":
+            with file_lock(self.config_dir / ".devices.yaml.lock"):
+                f = self.config_dir / self.DEVICES_LOCAL_FILE
+                if f.exists():
+                    f.unlink()
+                    removed.append(self.DEVICES_LOCAL_FILE)
+        if scope in ("traps", "all"):
+            with file_lock(self.config_dir / ".trap_destinations.yaml.lock"):
+                f = self.config_dir / self.TRAPS_LOCAL_FILE
+                if f.exists():
+                    f.unlink()
+                    removed.append(self.TRAPS_LOCAL_FILE)
+        if scope in ("device_state", "all") and self.sim_mode != "hub":
+            with file_lock(self.config_dir / ".device_state.yaml.lock"):
+                f = self.config_dir / self.DEVICE_STATE_FILE
+                if f.exists():
+                    f.unlink()
+                    removed.append(self.DEVICE_STATE_FILE)
+        if scope in ("settings", "all"):
+            with file_lock(self.config_dir / ".settings.yaml.lock"):
+                f = self.config_dir / self.SETTINGS_LOCAL_FILE
+                if f.exists():
+                    f.unlink()
+                    removed.append(self.SETTINGS_LOCAL_FILE)
+        return removed
+
+    def get_persistence_status(self, profiles_dir: Path) -> dict[str, Any]:
+        """Inspect tracked seed files and active gitignored local override files."""
+        specs = [
+            (self.DEVICES_LOCAL_FILE, "Devices Local Override", True),
+            (self.TRAPS_LOCAL_FILE, "Trap Destinations Override", True),
+            (self.DEVICE_STATE_FILE, "Custom OIDs & Threshold State", True),
+            (self.SETTINGS_LOCAL_FILE, "Runtime & Logging Settings", True),
+            (self.DEVICES_DEFAULT_FILE, "Seed Devices Config (tracked)", False),
+            (self.TRAPS_DEFAULT_FILE, "Seed Trap Targets (tracked)", False),
+        ]
+        files: list[dict[str, Any]] = []
+        for filename, label, is_override in specs:
+            p = self.config_dir / filename
+            exists = p.is_file()
+            size_bytes = 0
+            modified_at: str | None = None
+            if exists:
+                try:
+                    st = p.stat()
+                    size_bytes = st.st_size
+                    modified_at = datetime.datetime.fromtimestamp(
+                        st.st_mtime, tz=datetime.timezone.utc
+                    ).isoformat()
+                except OSError:
+                    pass
+            files.append(
+                {
+                    "name": filename,
+                    "label": label,
+                    "exists": exists,
+                    "is_override": is_override,
+                    "size_bytes": size_bytes,
+                    "modified_at": modified_at,
+                }
+            )
+        return {
+            "config_dir": str(self.config_dir),
+            "profiles_dir": str(profiles_dir),
+            "has_local_devices": (self.config_dir / self.DEVICES_LOCAL_FILE).is_file(),
+            "has_local_traps": (self.config_dir / self.TRAPS_LOCAL_FILE).is_file(),
+            "has_device_state": (self.config_dir / self.DEVICE_STATE_FILE).is_file(),
+            "has_local_settings": (self.config_dir / self.SETTINGS_LOCAL_FILE).is_file(),
+            "files": files,
+        }
