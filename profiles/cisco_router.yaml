@@ -5,7 +5,7 @@ metadata:
   platform: Cisco Catalyst 8300-1N1S-6T (IOS-XE 17.12.3)
   default_port: 1161
   sys_object_id: "1.3.6.1.4.1.9.1.2800"
-  description: Enterprise WAN/Core Router with IOS-XE CPU/Memory, EnvMon, Interfaces, BGP4 peers, and OSPF neighbors.
+  description: Enterprise WAN/Core Router with IOS-XE CPU/Memory (Processor & I/O), EnvMon, HA/RF redundancy, Interfaces with errors/discards/CRC/DOM SFP optics, BGP4/OSPF/EIGRP routing, and HSRP/VRRP.
 
 headline_metrics:
   - key: cpu_pct
@@ -103,13 +103,37 @@ oids:
   - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 1 }
 
+  - { oid: "1.3.6.1.2.1.2.2.1.9.1", name: ifLastChange.1, mib: IF-MIB, type: TimeTicks, value: 1200, description: "Last link state transition timestamp (flap detection)" }
+  - { oid: "1.3.6.1.2.1.2.2.1.9.2", name: ifLastChange.2, mib: IF-MIB, type: TimeTicks, value: 1200 }
+  - { oid: "1.3.6.1.2.1.2.2.1.9.3", name: ifLastChange.3, mib: IF-MIB, type: TimeTicks, value: 1200 }
+
   - { oid: "1.3.6.1.2.1.2.2.1.10.1", name: ifInOctets.1, mib: IF-MIB, type: Counter32, value: 452100000, generator: { kind: counter_rate, rate_per_sec: 18750000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
   - { oid: "1.3.6.1.2.1.2.2.1.10.2", name: ifInOctets.2, mib: IF-MIB, type: Counter32, value: 823400000, generator: { kind: counter_rate, rate_per_sec: 12500000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
   - { oid: "1.3.6.1.2.1.2.2.1.10.3", name: ifInOctets.3, mib: IF-MIB, type: Counter32, value: 192300000, generator: { kind: counter_rate, rate_per_sec: 6250000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.1", name: ifInDiscards.1, mib: IF-MIB, type: Counter32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.2", name: ifInDiscards.2, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.3", name: ifInDiscards.3, mib: IF-MIB, type: Counter32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.14.1", name: ifInErrors.1, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.2", name: ifInErrors.2, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.3", name: ifInErrors.3, mib: IF-MIB, type: Counter32, value: 0 }
   - { oid: "1.3.6.1.2.1.2.2.1.16.1", name: ifOutOctets.1, mib: IF-MIB, type: Counter32, value: 391200000, generator: { kind: counter_rate, rate_per_sec: 15000000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
   - { oid: "1.3.6.1.2.1.2.2.1.16.2", name: ifOutOctets.2, mib: IF-MIB, type: Counter32, value: 711900000, generator: { kind: counter_rate, rate_per_sec: 11250000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
   - { oid: "1.3.6.1.2.1.2.2.1.16.3", name: ifOutOctets.3, mib: IF-MIB, type: Counter32, value: 175100000, generator: { kind: counter_rate, rate_per_sec: 5500000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.1", name: ifOutDiscards.1, mib: IF-MIB, type: Counter32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.2", name: ifOutDiscards.2, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.3", name: ifOutDiscards.3, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.1", name: ifOutErrors.1, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.2", name: ifOutErrors.2, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.3", name: ifOutErrors.3, mib: IF-MIB, type: Counter32, value: 0 }
+
+  # --- OLD-CISCO-INTERFACES-MIB (CRC, Runts, Giants, Queue Drops, Utilization %) ---
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.10.1", name: locIfInRunts.1, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.11.1", name: locIfInGiants.1, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.12.1", name: locIfInCRC.1, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.26.1", name: locIfInputQueueDrops.1, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 4 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.27.1", name: locIfOutputQueueDrops.1, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 6 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.1", name: ifUtilInPct.1, mib: OLD-CISCO-INTERFACES-MIB, type: Gauge32, value: 18, generator: { kind: random_walk, min_val: 12, max_val: 32, step: 2 }, description: "WAN Gi0/0/0 inbound bandwidth utilization (%)" }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.102.1", name: ifUtilOutPct.1, mib: OLD-CISCO-INTERFACES-MIB, type: Gauge32, value: 14, generator: { kind: random_walk, min_val: 9, max_val: 26, step: 2 }, description: "WAN Gi0/0/0 outbound bandwidth utilization (%)" }
 
   # --- IF-MIB ifXTable (64-bit counters & aliases) ---
   - { oid: "1.3.6.1.2.1.31.1.1.1.1.1", name: ifName.1, mib: IF-MIB, type: OctetString, value: "Gi0/0/0" }
@@ -137,20 +161,57 @@ oids:
   - { oid: "1.3.6.1.2.1.15.3.1.7.10.255.0.2", name: bgpPeerRemoteAddr.10.255.0.2, mib: BGP4-MIB, type: IpAddress, value: "10.255.0.2" }
   - { oid: "1.3.6.1.2.1.15.3.1.9.198.51.100.1", name: bgpPeerRemoteAs.198.51.100.1, mib: BGP4-MIB, type: Integer32, value: 65001 }
   - { oid: "1.3.6.1.2.1.15.3.1.9.10.255.0.2", name: bgpPeerRemoteAs.10.255.0.2, mib: BGP4-MIB, type: Integer32, value: 65002 }
+  - { oid: "1.3.6.1.2.1.15.3.1.15.198.51.100.1", name: bgpPeerFsmEstablishedTransitions.198.51.100.1, mib: BGP4-MIB, type: Counter32, value: 2, description: "BGP session flap/transition counter" }
+  - { oid: "1.3.6.1.2.1.15.3.1.15.10.255.0.2", name: bgpPeerFsmEstablishedTransitions.10.255.0.2, mib: BGP4-MIB, type: Counter32, value: 1 }
 
   # --- OSPF-MIB Neighbor ---
   - { oid: "1.3.6.1.2.1.14.10.1.1.10.0.0.2.0", name: ospfNbrIpAddr.10.0.0.2, mib: OSPF-MIB, type: IpAddress, value: "10.0.0.2" }
   - { oid: "1.3.6.1.2.1.14.10.1.6.10.0.0.2.0", name: ospfNbrState.10.0.0.2, mib: OSPF-MIB, type: Integer32, value: 8, description: "1=down, 8=full" }
+  - { oid: "1.3.6.1.2.1.14.10.1.7.10.0.0.2.0", name: ospfNbrEvents.10.0.0.2, mib: OSPF-MIB, type: Counter32, value: 3, description: "OSPF neighbor adjacency flap count" }
+
+  # --- CISCO-EIGRP-MIB (EIGRP AS 100) ---
+  - { oid: "1.3.6.1.4.1.9.9.449.1.2.1.1.2.0.100", name: cEigrpNbrCount.0.100, mib: CISCO-EIGRP-MIB, type: Gauge32, value: 2, description: "Active EIGRP AS 100 neighbor count" }
+  - { oid: "1.3.6.1.4.1.9.9.449.1.2.1.1.6.0.100", name: cEigrpTopoRoutes.0.100, mib: CISCO-EIGRP-MIB, type: Gauge32, value: 148, description: "EIGRP topology table route count" }
+  - { oid: "1.3.6.1.4.1.9.9.449.1.4.1.1.3.0.100.1", name: cEigrpPeerAddr.0.100.1, mib: CISCO-EIGRP-MIB, type: OctetString, value: "10.10.1.2" }
+  - { oid: "1.3.6.1.4.1.9.9.449.1.4.1.1.8.0.100.1", name: cEigrpPeerSrtt.0.100.1, mib: CISCO-EIGRP-MIB, type: Gauge32, value: 12, generator: { kind: random_walk, min_val: 8, max_val: 22, step: 2 }, description: "EIGRP peer smooth round-trip time (ms)" }
+
+  # --- CISCO-HSRP-MIB & VRRP-MIB (First-Hop HA Protocols) ---
+  - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.11.2.10", name: cHsrpGrpVirtualIpAddr.2.10, mib: CISCO-HSRP-MIB, type: IpAddress, value: "10.0.10.1" }
+  - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.2.10", name: cHsrpGrpStandbyState.2.10, mib: CISCO-HSRP-MIB, type: Integer32, value: 6, description: "1=initial, 5=standby, 6=active" }
+  - { oid: "1.3.6.1.2.1.68.1.3.1.3.2.20", name: vrrpOperState.2.20, mib: VRRP-MIB, type: Integer32, value: 3, description: "1=initialize, 2=backup, 3=master" }
 
   # --- CISCO-PROCESS-MIB (CPU) ---
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 12, max_val: 42, step: 3 } }
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1", name: cpmCPUTotal1minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 22, generator: { kind: random_walk, min_val: 14, max_val: 38, step: 2 } }
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 21, generator: { kind: random_walk, min_val: 15, max_val: 35, step: 1 } }
 
-  # --- CISCO-MEMORY-POOL-MIB ---
+  # --- CISCO-MEMORY-POOL-MIB (Processor & I/O Pools) ---
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.1", name: ciscoMemoryPoolName.1, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "Processor" }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 1850000000, generator: { kind: random_walk, min_val: 1750000000, max_val: 2100000000, step: 8000000 } }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 2444967296 }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.2", name: ciscoMemoryPoolName.2, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "I/O" }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.2", name: ciscoMemoryPoolUsed.2, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 134217728, generator: { kind: random_walk, min_val: 118000000, max_val: 165000000, step: 2000000 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.2", name: ciscoMemoryPoolFree.2, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 402653184 }
+
+  # --- CISCO-RF-MIB & OLD-CISCO-SYS-MIB (HA Switchovers & Reload Reason) ---
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.2.0", name: cRFStatusUnitState.0, mib: CISCO-RF-MIB, type: Integer32, value: 14, description: "14=active, 8=standbyHot" }
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.4.0", name: cRFStatusPeerUnitState.0, mib: CISCO-RF-MIB, type: Integer32, value: 8 }
+  - { oid: "1.3.6.1.4.1.9.9.176.1.1.8.0", name: cRFStatusSwitchOverCount.0, mib: CISCO-RF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.1.2.0", name: whyReload.0, mib: OLD-CISCO-SYS-MIB, type: OctetString, value: "power-on" }
+
+  # --- ENTITY-MIB & CISCO-ENTITY-SENSOR-MIB (SFP DOM TX/RX Optical Power in tenths of dBm) ---
+  - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1011", name: entPhysicalDescr.1011, mib: ENTITY-MIB, type: OctetString, value: "Gi0/0/0 SFP Transmit Optical Power Sensor" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.1.1011", name: entSensorType.1011, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 14, description: "14=dBm" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.2.1011", name: entSensorScale.1011, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 9 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.3.1011", name: entSensorPrecision.1011, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1011", name: entSensorValue.1011, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: -25, description: "SFP TX power (-2.5 dBm scaled by precision 1)" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.5.1011", name: entSensorStatus.1011, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1012", name: entPhysicalDescr.1012, mib: ENTITY-MIB, type: OctetString, value: "Gi0/0/0 SFP Receive Optical Power Sensor" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.1.1012", name: entSensorType.1012, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 14 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.2.1012", name: entSensorScale.1012, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 9 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.3.1012", name: entSensorPrecision.1012, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012", name: entSensorValue.1012, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: -42, description: "SFP RX power (-4.2 dBm scaled by precision 1)" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.5.1012", name: entSensorStatus.1012, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 1 }
 
   # --- CISCO-ENVMON-MIB (Temp, Fan, PSU) ---
   - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Inlet Sensor" }
@@ -237,6 +298,32 @@ controls:
       - { label: "Down (1)", value: 1 }
       - { label: "Init (4)", value: 4 }
       - { label: "Full (8)", value: 8 }
+  - id: hsrp_grp10_state
+    label: HSRP Group 10 State
+    group: Routing & HA
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.2.10"
+    options:
+      - { label: "Initial (1)", value: 1 }
+      - { label: "Standby (5)", value: 5 }
+      - { label: "Active (6)", value: 6 }
+  - id: wan_util_in
+    label: WAN Gi0/0/0 Inbound Utilization
+    group: Interfaces
+    kind: slider
+    oid: "1.3.6.1.4.1.9.2.2.1.1.101.1"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: sfp_rx_power
+    label: Gi0/0/0 SFP RX Optical Power (0.1 dBm)
+    group: Interfaces
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012"
+    min_val: -300
+    max_val: 0
+    step: 5
+    unit: "0.1 dBm"
 
 scenarios:
   - id: wan_link_down
@@ -288,6 +375,37 @@ scenarios:
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", value: 3, pin: true }
     trap_template_id: temp_critical_trap
     recovery_trap_template_id: temp_normal_clear
+  - id: wan_bandwidth_saturation
+    name: WAN Bandwidth Saturation (>85% Sustained)
+    category: Interface
+    severity: major
+    description: Pushes WAN Gi0/0/0 inbound utilization to 91%, spikes output queue drops, and fires high-utilization alert trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.1", value: 91, pin: true }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.102.1", value: 84, pin: true }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.27.1", value: 4820, pin: true }
+    trap_template_id: wan_bw_high_trap
+    recovery_trap_template_id: wan_bw_normal_clear
+  - id: sfp_dom_degraded
+    name: SFP Optical Power Degraded (Gi0/0/0 RX -22.5 dBm)
+    category: Hardware
+    severity: major
+    description: Drops Gi0/0/0 SFP transceiver RX optical power to -22.5 dBm (-225) and raises CRC errors before link drops.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012", value: -225, pin: true }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.12.1", value: 642, pin: true }
+    trap_template_id: sfp_dom_alert
+    recovery_trap_template_id: sfp_dom_clear
+  - id: hsrp_failover
+    name: HSRP / VRRP Active-to-Standby Failover
+    category: Redundancy
+    severity: major
+    description: Transitions HSRP Group 10 from Active (6) to Standby (5), VRRP Group 20 to Backup (2), and sends cHsrpStateChange trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.2.10", value: 5, pin: true }
+      - { oid: "1.3.6.1.2.1.68.1.3.1.3.2.20", value: 2, pin: true }
+    trap_template_id: hsrp_state_change
+    recovery_trap_template_id: hsrp_state_active
 
 traps:
   - id: link_down_wan
@@ -386,6 +504,52 @@ traps:
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, type: OctetString, value: "Inlet Sensor" }
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, type: Gauge32, value: 34 }
       - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", name: ciscoEnvMonTemperatureState.1, type: Integer32, value: 1 }
+  - id: wan_bw_high_trap
+    name: Cisco WAN Bandwidth Utilization High (>= 80%)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.10"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "GigabitEthernet0/0/0" }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.1", name: ifUtilInPct.1, type: Gauge32, value: 91 }
+  - id: wan_bw_normal_clear
+    name: Cisco WAN Bandwidth Utilization Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.11"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, type: OctetString, value: "GigabitEthernet0/0/0" }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.1", name: ifUtilInPct.1, type: Gauge32, value: 18 }
+  - id: sfp_dom_alert
+    name: Cisco Entity Sensor SFP RX Optical Power Low
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.91.2.0.1"
+    mib: CISCO-ENTITY-SENSOR-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1012", name: entPhysicalDescr.1012, type: OctetString, value: "Gi0/0/0 SFP Receive Optical Power Sensor" }
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012", name: entSensorValue.1012, type: Integer32, value: -225 }
+  - id: sfp_dom_clear
+    name: Cisco Entity Sensor SFP RX Optical Power Normal
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.91.2.0.2"
+    mib: CISCO-ENTITY-SENSOR-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1012", name: entPhysicalDescr.1012, type: OctetString, value: "Gi0/0/0 SFP Receive Optical Power Sensor" }
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012", name: entSensorValue.1012, type: Integer32, value: -42 }
+  - id: hsrp_state_change
+    name: Cisco HSRP Group State Change (Standby)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.106.2.0.1"
+    mib: CISCO-HSRP-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.2.10", name: cHsrpGrpStandbyState.2.10, type: Integer32, value: 5 }
+  - id: hsrp_state_active
+    name: Cisco HSRP Group State Restored (Active)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.106.2.0.1"
+    mib: CISCO-HSRP-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.2.10", name: cHsrpGrpStandbyState.2.10, type: Integer32, value: 6 }
 
 thresholds:
   - id: rtr_high_cpu
@@ -403,4 +567,20 @@ thresholds:
     threshold: 65
     trap_template_id: temp_critical_trap
     recovery_trap_template_id: temp_normal_clear
+    cooldown_sec: 30
+  - id: rtr_wan_bw_high
+    name: WAN Inbound Bandwidth High (>= 80%)
+    oid: "1.3.6.1.4.1.9.2.2.1.1.101.1"
+    operator: gte
+    threshold: 80
+    trap_template_id: wan_bw_high_trap
+    recovery_trap_template_id: wan_bw_normal_clear
+    cooldown_sec: 30
+  - id: rtr_sfp_rx_low
+    name: SFP RX Optical Power Low (<= -18.0 dBm)
+    oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1012"
+    operator: lte
+    threshold: -180
+    trap_template_id: sfp_dom_alert
+    recovery_trap_template_id: sfp_dom_clear
     cooldown_sec: 30

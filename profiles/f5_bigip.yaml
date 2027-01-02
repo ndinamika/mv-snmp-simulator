@@ -5,7 +5,7 @@ metadata:
   platform: F5 BIG-IP i5800 LTM (TMOS 17.1.1)
   default_port: 1165
   sys_object_id: "1.3.6.1.4.1.3375.2.1.3.4.113"
-  description: F5 BIG-IP Local Traffic Manager (LTM) covering F5-BIGIP-SYSTEM-MIB (TMM memory, CPU, HA failover, ConfigSync) and F5-BIGIP-LOCAL-MIB (Virtual Servers, Pools, Pool Members).
+  description: F5 BIG-IP LTM/GTM & APM/VPN covering F5-BIGIP-SYSTEM-MIB (TMM CPU & memory, fans/PSU/temp, /var & /shared disks, HA failover/heartbeat/ConfigSync), F5-BIGIP-LOCAL-MIB (VIPs, pools, monitors, CPS, SNAT, persistence), F5-BIGIP-GLOBAL-MIB (GTM), SSL cert expiry & TPS, and IPsec S2S + F5 APM Remote Access VPN.
 
 headline_metrics:
   - key: ha_status
@@ -35,32 +35,59 @@ oids:
   - { oid: "1.3.6.1.2.1.1.6.0", name: sysLocation.0, mib: SNMPv2-MIB, type: OctetString, value: "DC1-ADC-Rack-D02", writable: true }
   - { oid: "1.3.6.1.2.1.1.7.0", name: sysServices.0, mib: SNMPv2-MIB, type: Integer32, value: 76 }
 
-  # --- IF-MIB (1.1 External, 1.2 Internal, mgmt) ---
-  - { oid: "1.3.6.1.2.1.2.1.0", name: ifNumber.0, mib: IF-MIB, type: Integer32, value: 3 }
+  # --- IF-MIB (1.1 External, 1.2 Internal, mgmt, 1.3 HA Failover/Mirror) ---
+  - { oid: "1.3.6.1.2.1.2.1.0", name: ifNumber.0, mib: IF-MIB, type: Integer32, value: 4 }
   - { oid: "1.3.6.1.2.1.2.2.1.1.1", name: ifIndex.1, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.1.2", name: ifIndex.2, mib: IF-MIB, type: Integer32, value: 2 }
   - { oid: "1.3.6.1.2.1.2.2.1.1.3", name: ifIndex.3, mib: IF-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.1.4", name: ifIndex.4, mib: IF-MIB, type: Integer32, value: 4 }
   - { oid: "1.3.6.1.2.1.2.2.1.2.1", name: ifDescr.1, mib: IF-MIB, type: OctetString, value: "1.1 (External VLAN)" }
   - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "1.2 (Internal VLAN)" }
   - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "mgmt" }
+  - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, mib: IF-MIB, type: OctetString, value: "1.3 (HA Failover / Mirror VLAN)" }
   - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 2450100000000, generator: { kind: counter_rate, rate_per_sec: 85000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
   - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 3890400000000, generator: { kind: counter_rate, rate_per_sec: 145000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
 
-  # --- F5-BIGIP-SYSTEM-MIB (TMM Memory, CPU, HA Failover, Sync, Chassis) ---
+  # --- F5-BIGIP-SYSTEM-MIB (TMM CPU & Memory, CPS, SSL TPS, HA Failover/Heartbeat, Sync, Chassis, Disks) ---
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.7.0", name: sysStatClientTotConns.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 192840000, generator: { kind: counter_rate, rate_per_sec: 1450, jitter: 0.2 }, description: "Cumulative client-side connections" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.8.0", name: sysStatClientCurConns.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 24600, generator: { kind: random_walk, min_val: 19000, max_val: 31000, step: 650 } }
   - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.44.0", name: sysStatMemoryTotal.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 34359738368, description: "Total TMM Memory (32 GB)" }
   - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.45.0", name: sysStatMemoryUsed.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 12884901888, generator: { kind: random_walk, min_val: 11500000000, max_val: 15000000000, step: 45000000 }, description: "Current TMM memory used in bytes" }
-  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.8.0", name: sysStatClientCurConns.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 24600, generator: { kind: random_walk, min_val: 19000, max_val: 31000, step: 650 } }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.1.80.0", name: sysStatClientNewCps.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 1450, generator: { kind: random_walk, min_val: 950, max_val: 2100, step: 110 }, description: "New client connections per second (CPS)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.9.2.0", name: sysClientsslStatTotNativeConns.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 84210000, generator: { kind: counter_rate, rate_per_sec: 1840, jitter: 0.2 }, description: "Total client SSL/TLS handshakes" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.9.6.0", name: sysClientsslStatCurTps.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 1840, generator: { kind: random_walk, min_val: 1200, max_val: 2600, step: 140 }, description: "Current SSL Transactions Per Second (TPS)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.1.2.9.100.0", name: sysClientsslStatLicensedTpsLimit.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 10000, description: "Licensed SSL TPS capacity" }
   - { oid: "1.3.6.1.4.1.3375.2.1.1.2.20.29.0", name: sysGlobalTmmStatMemoryUsed.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 12884901888 }
   - { oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0", name: sysGlobalHostCpuUsageRatio5m.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 27, generator: { kind: random_walk, min_val: 18, max_val: 42, step: 2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.1.8.2.3.1.37.0", name: sysGlobalTmmStatTmUsageRatio5s.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 34, generator: { kind: random_walk, min_val: 22, max_val: 52, step: 3 }, description: "TMM data-plane CPU utilization 5s (%)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.8.2.3.1.38.0", name: sysGlobalTmmStatTmUsageRatio1m.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 32, generator: { kind: random_walk, min_val: 24, max_val: 48, step: 2 }, description: "TMM data-plane CPU utilization 1m (%)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.8.2.3.1.39.0", name: sysGlobalTmmStatTmUsageRatio5m.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 31, generator: { kind: random_walk, min_val: 24, max_val: 46, step: 2 }, description: "TMM data-plane CPU utilization 5m (%)" }
   - { oid: "1.3.6.1.4.1.3375.2.1.14.1.1.0", name: sysCmSyncStatusId.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 3, description: "3=In Sync, 4=Changes Pending, 6=Disconnected" }
   - { oid: "1.3.6.1.4.1.3375.2.1.14.1.2.0", name: sysCmSyncStatusStatus.0, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "In Sync" }
   - { oid: "1.3.6.1.4.1.3375.2.1.14.3.1.0", name: sysCmFailoverStatusId.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 4, description: "3=standby, 4=active, 1=offline" }
   - { oid: "1.3.6.1.4.1.3375.2.1.14.3.2.0", name: sysCmFailoverStatusStatus.0, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "ACTIVE" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.3.10.0", name: sysCmFailoverHeartbeatState.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "Network failover heartbeat state (1=healthy, 2=lost)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.14.3.11.0", name: sysCmMirrorChannelState.0, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "HA connection mirror channel state (1=connected, 2=disconnected)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.3.2.1.2.1.2.1", name: sysChassisFanStatus.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "0=bad, 1=good, 2=notpresent" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.3.2.1.2.1.3.1", name: sysChassisFanSpeed.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 4800, generator: { kind: random_walk, min_val: 4600, max_val: 5100, step: 40 } }
   - { oid: "1.3.6.1.4.1.3375.2.1.3.2.3.2.1.2.1", name: sysChassisTempTemperature.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 36, generator: { kind: random_walk, min_val: 34, max_val: 40, step: 1 } }
   - { oid: "1.3.6.1.4.1.3375.2.1.3.2.2.2.1.2.1", name: sysChassisPowerSupplyStatus.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "0=bad, 1=good, 2=notpresent" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.1.1", name: sysHostDiskPartition.1, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "/var" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.3.1", name: sysHostDiskTotalBlocks.1, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 10485760 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.4.1", name: sysHostDiskFreeBlocks.1, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 6291456 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.9.1", name: sysHostDiskUsedPct.1, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 40, description: "/var disk space used (%)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.1.2", name: sysHostDiskPartition.2, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "/shared" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.3.2", name: sysHostDiskTotalBlocks.2, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 20971520 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.4.2", name: sysHostDiskFreeBlocks.2, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 13631488 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.9.2", name: sysHostDiskUsedPct.2, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 35, description: "/shared disk space used (%)" }
+
+  # --- F5 SSL Certificate Expiration Monitoring ---
+  - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.1", name: sysCertObjName.1, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "/Common/wildcard_corp_local.crt" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", name: sysCertObjDaysRemaining.1, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 95, description: "Days remaining until SSL certificate expiry (alerts at 60/30/14d)" }
 
   # --- F5-BIGIP-LOCAL-MIB Pool Status Table (1=pool_web, 2=pool_api) ---
   - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.1.1", name: ltmPoolStatusName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/pool_web_443" }
@@ -71,23 +98,71 @@ oids:
   - { oid: "1.3.6.1.4.1.3375.2.2.5.5.2.1.3.2", name: ltmPoolStatusEnabledState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1", name: ltmPoolActiveMemberCnt.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 3 }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.2", name: ltmPoolActiveMemberCnt.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 2 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.15.1", name: ltmPoolMinActiveMembers.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 2, description: "Minimum active member threshold for pool_web_443" }
 
-  # --- F5-BIGIP-LOCAL-MIB Pool Members (1=10.10.20.11:443, 2=10.10.20.12:443) ---
+  # --- F5-BIGIP-LOCAL-MIB Pool Members & Health Monitors ---
   - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.1.1", name: ltmPoolMbrStatusPoolName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/pool_web_443" }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.2.1", name: ltmPoolMbrStatusNodeName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/10.10.20.11" }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.1", name: ltmPoolMbrStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 3=red (down)" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.6.1", name: ltmPoolMbrMonitorStatus.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "up (https_monitor)" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.10.1", name: ltmPoolMbrMonitorTimeouts.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter32, value: 0, description: "Health monitor timeout count" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.11.1", name: ltmPoolMbrMonitorFlaps.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter32, value: 0, description: "Health monitor up/down flap count" }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.2.2", name: ltmPoolMbrStatusNodeName.2, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/10.10.20.12" }
   - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.2", name: ltmPoolMbrStatusAvailState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.2.3", name: ltmPoolMbrStatusNodeName.3, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/10.10.20.13" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.5.3", name: ltmPoolMbrStatusAvailState.3, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
 
-  # --- F5-BIGIP-LOCAL-MIB Virtual Servers (1=vs_web_https, 2=vs_api_443) ---
+  # --- F5-BIGIP-LOCAL-MIB Virtual Servers, SNAT Pool & Persistence ---
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.1.1", name: ltmVirtualServStatName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/vs_web_https" }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.1.2", name: ltmVirtualServStatName.2, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/vs_api_443" }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.7.1", name: ltmVirtualServStatClientBytesIn.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 98120000000, generator: { kind: counter_rate, rate_per_sec: 35000000, jitter: 0.2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.7.2", name: ltmVirtualServStatClientBytesIn.2, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 44120000000, generator: { kind: counter_rate, rate_per_sec: 16000000, jitter: 0.2 } }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.9.1", name: ltmVirtualServStatClientBytesOut.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 214500000000, generator: { kind: counter_rate, rate_per_sec: 92000000, jitter: 0.2 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.9.2", name: ltmVirtualServStatClientBytesOut.2, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 78400000000, generator: { kind: counter_rate, rate_per_sec: 31000000, jitter: 0.2 } }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.1", name: ltmVirtualServStatClientCurConns.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 16400, generator: { kind: random_walk, min_val: 13000, max_val: 21000, step: 450 } }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.12.2", name: ltmVirtualServStatClientCurConns.2, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 8200, generator: { kind: random_walk, min_val: 6000, max_val: 11000, step: 300 } }
-  - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.1", name: ltmVsStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 3=red" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.2.3.1.99.0", name: ltmPersistenceCurEntries.0, mib: F5-BIGIP-LOCAL-MIB, type: Gauge32, value: 14200, generator: { kind: random_walk, min_val: 11000, max_val: 18500, step: 320 }, description: "Active LTM persistence table records" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.1", name: ltmVsStatusAvailState.1, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1, description: "1=green, 2=yellow, 3=red, 4=blue" }
   - { oid: "1.3.6.1.4.1.3375.2.2.10.13.2.1.2.2", name: ltmVsStatusAvailState.2, mib: F5-BIGIP-LOCAL-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.2.9.6.2.3.1.1.1", name: ltmSnatPoolStatName.1, mib: F5-BIGIP-LOCAL-MIB, type: OctetString, value: "/Common/snatpool_ext" }
+  - { oid: "1.3.6.1.4.1.3375.2.2.9.6.2.3.1.9.1", name: ltmSnatPoolStatCurConns.1, mib: F5-BIGIP-LOCAL-MIB, type: Counter64, value: 18200, generator: { kind: random_walk, min_val: 14000, max_val: 24000, step: 450 } }
+  - { oid: "1.3.6.1.4.1.3375.2.2.9.6.2.3.1.20.1", name: ltmSnatPoolPortUtilPct.1, mib: F5-BIGIP-LOCAL-MIB, type: Gauge32, value: 28, generator: { kind: random_walk, min_val: 20, max_val: 38, step: 2 }, description: "SNAT pool ephemeral port utilization (%)" }
+
+  # --- F5-BIGIP-GLOBAL-MIB (GTM / BIG-IP DNS Wide IP & Pool) ---
+  - { oid: "1.3.6.1.4.1.3375.2.3.12.2.2.1.1.1", name: gtmWideipStatusName.1, mib: F5-BIGIP-GLOBAL-MIB, type: OctetString, value: "app.corp.local" }
+  - { oid: "1.3.6.1.4.1.3375.2.3.12.2.2.1.2.1", name: gtmWideipStatusAvailState.1, mib: F5-BIGIP-GLOBAL-MIB, type: Integer32, value: 1, description: "1=green, 3=red, 4=blue" }
+  - { oid: "1.3.6.1.4.1.3375.2.3.6.2.2.1.1.1", name: gtmPoolStatusName.1, mib: F5-BIGIP-GLOBAL-MIB, type: OctetString, value: "gtm_pool_dc1_dc2" }
+  - { oid: "1.3.6.1.4.1.3375.2.3.6.2.2.1.2.1", name: gtmPoolStatusAvailState.1, mib: F5-BIGIP-GLOBAL-MIB, type: Integer32, value: 1 }
+
+  # --- Site-to-Site IPsec VPN (Phase 1 & 2, Crypto Throughput, Drops/Replays, PMTU, IKE Errors) ---
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.1", name: ipsecTunnelName.1, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "S2S-Azure-VNet-Primary" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.2", name: ipsecTunnelPhase1State.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "IKE Phase 1 state (1=up, 2=down)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.3", name: ipsecTunnelPhase2State.1, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1, description: "IPsec Phase 2 SA state (1=up, 2=down)" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.2.1", name: ipsecTunnelName.2, mib: F5-BIGIP-SYSTEM-MIB, type: OctetString, value: "S2S-Partner-DC2" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.2.2", name: ipsecTunnelPhase1State.2, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.2.3", name: ipsecTunnelPhase2State.2, mib: F5-BIGIP-SYSTEM-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.1.0", name: ipsecStatEncryptBytes.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 62840000000, generator: { kind: counter_rate, rate_per_sec: 18000000, jitter: 0.2 }, description: "Encrypted outbound VPN bytes" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.2.0", name: ipsecStatDecryptBytes.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 71490000000, generator: { kind: counter_rate, rate_per_sec: 22000000, jitter: 0.2 }, description: "Decrypted inbound VPN bytes" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.3.0", name: ipsecStatDropPkts.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 12, description: "Dropped packets on encrypted VPN interfaces" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.4.0", name: ipsecStatReplayDrops.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 0, description: "IPsec anti-replay dropped packets" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.5.0", name: ipsecStatPmtuFragDrops.0, mib: F5-BIGIP-SYSTEM-MIB, type: Counter64, value: 4, description: "PMTU mismatch / fragmentation dropped packets" }
+  - { oid: "1.3.6.1.4.1.3375.2.1.16.2.6.0", name: ipsecIkeAuthErrorsPerMin.0, mib: F5-BIGIP-SYSTEM-MIB, type: Gauge32, value: 2, generator: { kind: random_walk, min_val: 0, max_val: 5, step: 1 }, description: "IKE / VPN authentication error rate per minute" }
+
+  # --- F5-BIGIP-APM-MIB (Remote Access VPN CCU Sessions, AAA/IdP Reachability, IP Lease Pools) ---
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.4.3.0", name: apmAccessStatCurrentActiveSessions.0, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 640, generator: { kind: random_walk, min_val: 520, max_val: 790, step: 18 }, description: "Active F5 APM Remote Access VPN user sessions" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.4.10.0", name: apmAccessStatMaxCcuLicense.0, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 2500, description: "Licensed F5 APM CCU capacity" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.1.1", name: apmAaaServerName.1, mib: F5-BIGIP-APM-MIB, type: OctetString, value: "AD-LDAPS-Primary" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.2.1", name: apmAaaServerStatus.1, mib: F5-BIGIP-APM-MIB, type: Integer32, value: 1, description: "1=up, 2=degraded, 3=down" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.3.1", name: apmAaaServerLatencyMs.1, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 14, max_val: 45, step: 3 }, description: "AD/LDAP AAA reachability latency (ms)" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.1.2", name: apmAaaServerName.2, mib: F5-BIGIP-APM-MIB, type: OctetString, value: "Okta-SAML-MFA-IdP" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.2.2", name: apmAaaServerStatus.2, mib: F5-BIGIP-APM-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.3.2", name: apmAaaServerLatencyMs.2, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 85, generator: { kind: random_walk, min_val: 55, max_val: 140, step: 8 }, description: "SAML/MFA IdP reachability latency (ms)" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.2.0", name: apmAaaTimeoutsTotal.0, mib: F5-BIGIP-APM-MIB, type: Counter64, value: 3 }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.5.3.0", name: apmAaaAuthFailuresTotal.0, mib: F5-BIGIP-APM-MIB, type: Counter64, value: 48 }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.1.1", name: apmLeasePoolName.1, mib: F5-BIGIP-APM-MIB, type: OctetString, value: "/Common/vpn_client_pool_10_200" }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.2.1", name: apmLeasePoolTotalIps.1, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 1022 }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.3.1", name: apmLeasePoolAssignedIps.1, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 412, generator: { kind: random_walk, min_val: 340, max_val: 510, step: 14 } }
+  - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1", name: apmLeasePoolUtilPct.1, mib: F5-BIGIP-APM-MIB, type: Gauge32, value: 40, generator: { kind: random_walk, min_val: 33, max_val: 50, step: 2 }, description: "VPN client IP lease pool utilization (%)" }
 
 controls:
   - id: f5_cpu
@@ -95,6 +170,23 @@ controls:
     group: System & TMM
     kind: slider
     oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: f5_tmm_cpu
+    label: TMM Data-Plane CPU (5m)
+    group: System & TMM
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.1.8.2.3.1.39.0"
+    linked_oids: ["1.3.6.1.4.1.3375.2.1.8.2.3.1.37.0", "1.3.6.1.4.1.3375.2.1.8.2.3.1.38.0"]
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: f5_var_disk
+    label: /var Disk Space Used
+    group: System & TMM
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.9.1"
     min_val: 0
     max_val: 100
     unit: "%"
@@ -115,6 +207,7 @@ controls:
       - { label: "Green / Available (1)", value: 1 }
       - { label: "Yellow / Unavailable (2)", value: 2 }
       - { label: "Red / Offline (3)", value: 3 }
+      - { label: "Blue / Unknown (4)", value: 4 }
   - id: pool_web_state
     label: pool_web_443 Availability
     group: Pools & Members
@@ -151,6 +244,50 @@ controls:
       - { label: "In Sync", value: "In Sync" }
       - { label: "Changes Pending", value: "Changes Pending" }
       - { label: "Disconnected", value: "Disconnected" }
+  - id: ssl_cert_days
+    label: SSL Cert Days Remaining (wildcard_corp_local)
+    group: SSL/TLS & Security
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2"
+    min_val: 0
+    max_val: 365
+    unit: "days"
+  - id: ssl_tps
+    label: Client SSL Handshakes (TPS / 10k limit)
+    group: SSL/TLS & Security
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.1.1.2.9.6.0"
+    min_val: 0
+    max_val: 10000
+    step: 100
+    unit: "TPS"
+  - id: ipsec_s2s_tunnel1
+    label: IPsec S2S Tunnel (Azure VNet)
+    group: VPN & APM
+    kind: toggle
+    oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.2"
+    linked_oids: ["1.3.6.1.4.1.3375.2.1.16.1.1.1.3"]
+    on_value: 1
+    off_value: 2
+    on_trap_id: ipsec_tunnel_up
+    off_trap_id: ipsec_tunnel_down
+  - id: apm_active_sessions
+    label: F5 APM Active Remote Access Users (CCU / 2500)
+    group: VPN & APM
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.6.1.4.3.0"
+    min_val: 0
+    max_val: 2500
+    step: 25
+    unit: "users"
+  - id: vpn_lease_pool_pct
+    label: VPN IP Lease Pool Utilization
+    group: VPN & APM
+    kind: slider
+    oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1"
+    min_val: 0
+    max_val: 100
+    unit: "%"
 
 scenarios:
   - id: pool_member_down
@@ -196,6 +333,72 @@ scenarios:
       - { oid: "1.3.6.1.4.1.3375.2.1.1.2.21.28.0", value: 91, pin: true }
     trap_template_id: port_exhaustion
     recovery_trap_template_id: port_exhaustion_clear
+  - id: disk_var_full
+    name: /var Disk Partition Space Low (92% Used)
+    category: Hardware
+    severity: warning
+    description: Raises /var partition usage to 92% and emits bigipDiskPartitionWarn trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.9.1", value: 92, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.4.1", value: 838860, pin: true }
+    trap_template_id: disk_warn
+    recovery_trap_template_id: disk_normal
+  - id: monitor_flap_storm
+    name: Backend Health Monitor Timeout & Flap Storm
+    category: LTM Pool
+    severity: major
+    description: Increments monitor timeouts/flaps on 10.10.20.11:443, marks 2 members down (dropping below min active threshold 2), and alerts.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.6.1", value: "down (https_monitor timeout)", pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.10.1", value: 18, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.6.2.1.11.1", value: 12, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1", value: 1, pin: true }
+    trap_template_id: service_down
+    recovery_trap_template_id: service_up
+  - id: ssl_cert_expiring
+    name: SSL Certificate Expiring Critical (12 Days Left)
+    category: SSL/TLS
+    severity: critical
+    description: Sets wildcard_corp_local.crt days remaining to 12 (breaching 60/30/14-day thresholds) and fires certificate expiry alert.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", value: 12, pin: true }
+    trap_template_id: ssl_cert_expiring_14d
+    recovery_trap_template_id: ssl_cert_renewed
+  - id: ipsec_s2s_tunnel_down
+    name: IPsec Site-to-Site Tunnel Down (Azure VNet)
+    category: VPN
+    severity: critical
+    description: Drops Phase 1 and Phase 2 SAs for S2S-Azure-VNet-Primary, spikes IKE auth errors and fragmentation drops, and emits VPN down trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.2", value: 2, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.3", value: 2, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.2.6.0", value: 78, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.2.5.0", value: 310, pin: true }
+    trap_template_id: ipsec_tunnel_down
+    recovery_trap_template_id: ipsec_tunnel_up
+  - id: vpn_lease_pool_exhaustion
+    name: F5 APM Remote Access CCU & IP Lease Pool Exhaustion
+    category: VPN
+    severity: critical
+    description: Drives APM active user sessions to 2,380/2,500 and client IP lease pool to 94% utilization (961/1,022 IPs).
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.4.3.0", value: 2380, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.3.1", value: 961, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1", value: 94, pin: true }
+    trap_template_id: vpn_lease_pool_critical
+    recovery_trap_template_id: vpn_lease_pool_clear
+  - id: vpn_aaa_idp_failure
+    name: VPN AAA / IdP Unreachable (AD LDAPS & Okta SAML)
+    category: VPN
+    severity: critical
+    description: Marks AD-LDAPS-Primary down (3), spikes Okta SAML latency to 2,400 ms, increments AAA timeouts/auth failures, and emits AAA alert trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.2.1", value: 3, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.3.2", value: 2400, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.2.0", value: 215, pin: true }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.3.0", value: 640, pin: true }
+    trap_template_id: vpn_aaa_down
+    recovery_trap_template_id: vpn_aaa_up
 
 traps:
   - id: service_down
@@ -272,6 +475,107 @@ traps:
     mib: F5-BIGIP-COMMON-MIB
     varbinds:
       - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "TMM memory and CPU utilization returned to normal thresholds." }
+  - id: disk_normal
+    name: F5 bigipDiskPartitionNormal (/var Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.26"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.4.1.1", name: bigipNotifyObjMsg, type: OctetString, value: "Disk partition /var usage returned to normal (40%)." }
+  - id: ssl_cert_expiring_60d
+    name: F5 SSL Certificate Expiring Warning (<= 60 Days)
+    severity: warning
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.150"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.1", name: sysCertObjName.1, type: OctetString, value: "/Common/wildcard_corp_local.crt" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", name: sysCertObjDaysRemaining.1, type: Gauge32, value: 60 }
+  - id: ssl_cert_expiring_30d
+    name: F5 SSL Certificate Expiring Major (<= 30 Days)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.151"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.1", name: sysCertObjName.1, type: OctetString, value: "/Common/wildcard_corp_local.crt" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", name: sysCertObjDaysRemaining.1, type: Gauge32, value: 30 }
+  - id: ssl_cert_expiring_14d
+    name: F5 SSL Certificate Expiring Critical (<= 14 Days)
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.152"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.1", name: sysCertObjName.1, type: OctetString, value: "/Common/wildcard_corp_local.crt" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", name: sysCertObjDaysRemaining.1, type: Gauge32, value: 12 }
+  - id: ssl_cert_renewed
+    name: F5 SSL Certificate Renewed (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.153"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.1", name: sysCertObjName.1, type: OctetString, value: "/Common/wildcard_corp_local.crt" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2", name: sysCertObjDaysRemaining.1, type: Gauge32, value: 95 }
+  - id: ssl_tps_high_trap
+    name: F5 Client SSL TPS Approaching Licensed Limit
+    severity: major
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.154"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.1.2.9.6.0", name: sysClientsslStatCurTps.0, type: Gauge32, value: 8800 }
+  - id: ssl_tps_normal_clear
+    name: F5 Client SSL TPS Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.155"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.1.2.9.6.0", name: sysClientsslStatCurTps.0, type: Gauge32, value: 1840 }
+  - id: ipsec_tunnel_down
+    name: F5 IPsec Site-to-Site Tunnel Down
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.160"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.1", name: ipsecTunnelName.1, type: OctetString, value: "S2S-Azure-VNet-Primary" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.2", name: ipsecTunnelPhase1State.1, type: Integer32, value: 2 }
+  - id: ipsec_tunnel_up
+    name: F5 IPsec Site-to-Site Tunnel Up (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.161"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.1", name: ipsecTunnelName.1, type: OctetString, value: "S2S-Azure-VNet-Primary" }
+      - { oid: "1.3.6.1.4.1.3375.2.1.16.1.1.1.2", name: ipsecTunnelPhase1State.1, type: Integer32, value: 1 }
+  - id: vpn_lease_pool_critical
+    name: F5 APM VPN IP Lease Pool / CCU Capacity Critical
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.162"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.1.1", name: apmLeasePoolName.1, type: OctetString, value: "/Common/vpn_client_pool_10_200" }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1", name: apmLeasePoolUtilPct.1, type: Gauge32, value: 94 }
+  - id: vpn_lease_pool_clear
+    name: F5 APM VPN IP Lease Pool / CCU Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.163"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.1.1", name: apmLeasePoolName.1, type: OctetString, value: "/Common/vpn_client_pool_10_200" }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1", name: apmLeasePoolUtilPct.1, type: Gauge32, value: 40 }
+  - id: vpn_aaa_down
+    name: F5 APM AAA / IdP Authentication Reachability Failure
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.164"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.1.1", name: apmAaaServerName.1, type: OctetString, value: "AD-LDAPS-Primary" }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.2.1", name: apmAaaServerStatus.1, type: Integer32, value: 3 }
+  - id: vpn_aaa_up
+    name: F5 APM AAA / IdP Authentication Restored (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.3375.2.4.0.165"
+    mib: F5-BIGIP-COMMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.1.1", name: apmAaaServerName.1, type: OctetString, value: "AD-LDAPS-Primary" }
+      - { oid: "1.3.6.1.4.1.3375.2.6.1.5.1.2.1", name: apmAaaServerStatus.1, type: Integer32, value: 1 }
 
 thresholds:
   - id: f5_high_cpu
@@ -281,4 +585,84 @@ thresholds:
     threshold: 85
     trap_template_id: port_exhaustion
     recovery_trap_template_id: port_exhaustion_clear
+    cooldown_sec: 30
+  - id: f5_high_tmm_cpu
+    name: TMM Data-Plane CPU High (>= 80%)
+    oid: "1.3.6.1.4.1.3375.2.1.8.2.3.1.39.0"
+    operator: gte
+    threshold: 80
+    trap_template_id: port_exhaustion
+    recovery_trap_template_id: port_exhaustion_clear
+    cooldown_sec: 30
+  - id: f5_var_disk_high
+    name: /var Disk Partition High (>= 85%)
+    oid: "1.3.6.1.4.1.3375.2.1.7.3.2.1.9.1"
+    operator: gte
+    threshold: 85
+    trap_template_id: disk_warn
+    recovery_trap_template_id: disk_normal
+    cooldown_sec: 30
+  - id: f5_pool_min_members
+    name: pool_web_443 Below Minimum Active Members (< 2)
+    oid: "1.3.6.1.4.1.3375.2.2.5.1.2.1.8.1"
+    operator: lt
+    threshold: 2
+    trap_template_id: service_down
+    recovery_trap_template_id: service_up
+    cooldown_sec: 30
+  - id: f5_ssl_cert_60d
+    name: SSL Certificate Expiry Warning (<= 60 Days)
+    oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2"
+    operator: lte
+    threshold: 60
+    trap_template_id: ssl_cert_expiring_60d
+    recovery_trap_template_id: ssl_cert_renewed
+    cooldown_sec: 30
+  - id: f5_ssl_cert_30d
+    name: SSL Certificate Expiry Major (<= 30 Days)
+    oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2"
+    operator: lte
+    threshold: 30
+    trap_template_id: ssl_cert_expiring_30d
+    recovery_trap_template_id: ssl_cert_renewed
+    cooldown_sec: 30
+  - id: f5_ssl_cert_14d
+    name: SSL Certificate Expiry Critical (<= 14 Days)
+    oid: "1.3.6.1.4.1.3375.2.1.15.1.1.1.2"
+    operator: lte
+    threshold: 14
+    trap_template_id: ssl_cert_expiring_14d
+    recovery_trap_template_id: ssl_cert_renewed
+    cooldown_sec: 30
+  - id: f5_ssl_tps_high
+    name: Client SSL TPS High (>= 8,500 / 10,000 Licensed)
+    oid: "1.3.6.1.4.1.3375.2.1.1.2.9.6.0"
+    operator: gte
+    threshold: 8500
+    trap_template_id: ssl_tps_high_trap
+    recovery_trap_template_id: ssl_tps_normal_clear
+    cooldown_sec: 30
+  - id: f5_vpn_ccu_high
+    name: F5 APM Remote Access CCU High (>= 85% / 2,125 Users)
+    oid: "1.3.6.1.4.1.3375.2.6.1.4.3.0"
+    operator: gte
+    threshold: 2125
+    trap_template_id: vpn_lease_pool_critical
+    recovery_trap_template_id: vpn_lease_pool_clear
+    cooldown_sec: 30
+  - id: f5_vpn_lease_pool_high
+    name: VPN Client IP Lease Pool Exhaustion (>= 85%)
+    oid: "1.3.6.1.4.1.3375.2.6.1.6.1.4.1"
+    operator: gte
+    threshold: 85
+    trap_template_id: vpn_lease_pool_critical
+    recovery_trap_template_id: vpn_lease_pool_clear
+    cooldown_sec: 30
+  - id: f5_ike_auth_spike
+    name: IKE / VPN Auth Error Rate Spike (>= 50 / min)
+    oid: "1.3.6.1.4.1.3375.2.1.16.2.6.0"
+    operator: gte
+    threshold: 50
+    trap_template_id: ipsec_tunnel_down
+    recovery_trap_template_id: ipsec_tunnel_up
     cooldown_sec: 30

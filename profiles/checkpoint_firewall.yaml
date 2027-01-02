@@ -5,7 +5,7 @@ metadata:
   platform: Check Point Quantum 6600 Security Gateway (Gaia R81.20)
   default_port: 1166
   sys_object_id: "1.3.6.1.4.1.2620.1.6.123.1.48"
-  description: Check Point Quantum Firewall covering CHECKPOINT-MIB (.2620) firewall connections & drops, ClusterXL HA state, per-core CPU, memory, and chkpntTrap notifications.
+  description: Check Point Quantum Firewall covering CHECKPOINT-MIB (.2620) CoreXL/SecureXL, RAM/swap/kernel memory, disks (/, /var/log, /opt), ClusterXL HA & Pnotes, sync/CCP, IPsec/RA VPN, and log server health.
 
 headline_metrics:
   - key: cpu_pct
@@ -45,16 +45,45 @@ oids:
   - { oid: "1.3.6.1.2.1.2.2.1.2.2", name: ifDescr.2, mib: IF-MIB, type: OctetString, value: "eth1 (Internal)" }
   - { oid: "1.3.6.1.2.1.2.2.1.2.3", name: ifDescr.3, mib: IF-MIB, type: OctetString, value: "eth2 (DMZ)" }
   - { oid: "1.3.6.1.2.1.2.2.1.2.4", name: ifDescr.4, mib: IF-MIB, type: OctetString, value: "eth3 (ClusterXL Sync)" }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.1", name: ifSpeed.1, mib: IF-MIB, type: Gauge32, value: 4294967295 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.2", name: ifSpeed.2, mib: IF-MIB, type: Gauge32, value: 4294967295 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.3", name: ifSpeed.3, mib: IF-MIB, type: Gauge32, value: 1000000000 }
+  - { oid: "1.3.6.1.2.1.2.2.1.5.4", name: ifSpeed.4, mib: IF-MIB, type: Gauge32, value: 4294967295 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.1", name: ifOperStatus.1, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.2", name: ifOperStatus.2, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.3", name: ifOperStatus.3, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.4", name: ifOperStatus.4, mib: IF-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.1", name: ifInDiscards.1, mib: IF-MIB, type: Counter32, value: 18, description: "Physical/congestion inbound discards on eth0" }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.2", name: ifInDiscards.2, mib: IF-MIB, type: Counter32, value: 4 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.3", name: ifInDiscards.3, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.4", name: ifInDiscards.4, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.1", name: ifInErrors.1, mib: IF-MIB, type: Counter32, value: 2, description: "Physical/CRC inbound errors on eth0" }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.2", name: ifInErrors.2, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.3", name: ifInErrors.3, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.4", name: ifInErrors.4, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.1", name: ifOutDiscards.1, mib: IF-MIB, type: Counter32, value: 11 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.2", name: ifOutDiscards.2, mib: IF-MIB, type: Counter32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.4", name: ifOutDiscards.4, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.1", name: ifOutErrors.1, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.4", name: ifOutErrors.4, mib: IF-MIB, type: Counter32, value: 0 }
   - { oid: "1.3.6.1.2.1.31.1.1.1.6.1", name: ifHCInOctets.1, mib: IF-MIB, type: Counter64, value: 1580200000000, generator: { kind: counter_rate, rate_per_sec: 64000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.2", name: ifHCInOctets.2, mib: IF-MIB, type: Counter64, value: 1390400000000, generator: { kind: counter_rate, rate_per_sec: 56000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.3", name: ifHCInOctets.3, mib: IF-MIB, type: Counter64, value: 245100000000, generator: { kind: counter_rate, rate_per_sec: 9500000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.4", name: ifHCInOctets.4, mib: IF-MIB, type: Counter64, value: 98400000000, generator: { kind: counter_rate, rate_per_sec: 4200000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.4" } }
   - { oid: "1.3.6.1.2.1.31.1.1.1.10.1", name: ifHCOutOctets.1, mib: IF-MIB, type: Counter64, value: 1412800000000, generator: { kind: counter_rate, rate_per_sec: 58000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.1" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.2", name: ifHCOutOctets.2, mib: IF-MIB, type: Counter64, value: 1521900000000, generator: { kind: counter_rate, rate_per_sec: 61000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.2" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.3", name: ifHCOutOctets.3, mib: IF-MIB, type: Counter64, value: 218300000000, generator: { kind: counter_rate, rate_per_sec: 8400000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.3" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.4", name: ifHCOutOctets.4, mib: IF-MIB, type: Counter64, value: 102100000000, generator: { kind: counter_rate, rate_per_sec: 4500000, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.4" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.1", name: ifHighSpeed.1, mib: IF-MIB, type: Gauge32, value: 10000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.2", name: ifHighSpeed.2, mib: IF-MIB, type: Gauge32, value: 10000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.3", name: ifHighSpeed.3, mib: IF-MIB, type: Gauge32, value: 1000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.4", name: ifHighSpeed.4, mib: IF-MIB, type: Gauge32, value: 10000 }
 
   # --- CHECKPOINT-MIB Firewall (.2620.1.1) ---
   - { oid: "1.3.6.1.4.1.2620.1.1.1.0", name: fwModuleState.0, mib: CHECKPOINT-MIB, type: OctetString, value: "Installed" }
   - { oid: "1.3.6.1.4.1.2620.1.1.2.0", name: fwFilterName.0, mib: CHECKPOINT-MIB, type: OctetString, value: "Corp-Perimeter-Policy-R81" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.3.0", name: fwFilterDate.0, mib: CHECKPOINT-MIB, type: OctetString, value: "2027-01-01 22:15:00" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.3.1.0", name: fwPolicyClusterSyncMatch.0, mib: CHECKPOINT-MIB, type: Integer32, value: 1, description: "1=matched across cluster, 2=mismatch" }
   - { oid: "1.3.6.1.4.1.2620.1.1.4.0", name: fwAccepted.0, mib: CHECKPOINT-MIB, type: Counter64, value: 482910450, generator: { kind: counter_rate, rate_per_sec: 4200, jitter: 0.25 } }
   - { oid: "1.3.6.1.4.1.2620.1.1.5.0", name: fwRejected.0, mib: CHECKPOINT-MIB, type: Counter64, value: 120410, generator: { kind: counter_rate, rate_per_sec: 4, jitter: 0.5 } }
   - { oid: "1.3.6.1.4.1.2620.1.1.6.0", name: fwDropped.0, mib: CHECKPOINT-MIB, type: Counter64, value: 9412300, generator: { kind: counter_rate, rate_per_sec: 85, jitter: 0.4 } }
@@ -62,27 +91,93 @@ oids:
   - { oid: "1.3.6.1.4.1.2620.1.1.25.3.0", name: fwNumConn.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 74500, generator: { kind: random_walk, min_val: 62000, max_val: 92000, step: 2200 } }
   - { oid: "1.3.6.1.4.1.2620.1.1.25.4.0", name: fwPeakNumConn.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 138400 }
   - { oid: "1.3.6.1.4.1.2620.1.1.25.10.0", name: fwConnTableLimit.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 2000000 }
+  - { oid: "1.3.6.1.4.1.2620.1.1.25.11.0", name: fwConnectionsStatConnectionRate.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 1850, generator: { kind: random_walk, min_val: 1200, max_val: 2600, step: 140 }, description: "New connections per second (CPS)" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.26.1.1.0", name: fwKernelMemoryUsedBytes.0, mib: CHECKPOINT-MIB, type: Counter64, value: 4831838208, generator: { kind: random_walk, min_val: 4500000000, max_val: 5400000000, step: 15000000 }, description: "Kernel-space (hmem/smem/kmem) memory used in bytes" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.26.1.2.0", name: fwUserSpaceMemoryUsedBytes.0, mib: CHECKPOINT-MIB, type: Counter64, value: 9968161792, generator: { kind: random_walk, min_val: 9200000000, max_val: 10800000000, step: 25000000 }, description: "User-space memory used in bytes" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.30.1.0", name: fwLSConnOverall.0, mib: CHECKPOINT-MIB, type: Integer32, value: 0, description: "0=Connected to SMS/SmartEvent, 1=Disconnected/Error" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.30.2.0", name: fwLSConnOverallDesc.0, mib: CHECKPOINT-MIB, type: OctetString, value: "Connected to SMS/SmartEvent 10.10.5.20" }
+  - { oid: "1.3.6.1.4.1.2620.1.1.30.3.0", name: fwLocalLoggingQueueDepth.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 12, generator: { kind: random_walk, min_val: 0, max_val: 45, step: 4 }, description: "Pending untransferred logs queued locally" }
 
-  # --- CHECKPOINT-MIB ClusterXL HA (.2620.1.5) ---
+  # --- CHECKPOINT-MIB ClusterXL HA, Pnotes & Sync/CCP (.2620.1.5) ---
   - { oid: "1.3.6.1.4.1.2620.1.5.2.0", name: haInstalled.0, mib: CHECKPOINT-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.2620.1.5.4.0", name: haMode.0, mib: CHECKPOINT-MIB, type: OctetString, value: "High Availability (Active/Standby)" }
   - { oid: "1.3.6.1.4.1.2620.1.5.5.0", name: haStarted.0, mib: CHECKPOINT-MIB, type: OctetString, value: "yes" }
   - { oid: "1.3.6.1.4.1.2620.1.5.6.0", name: haState.0, mib: CHECKPOINT-MIB, type: OctetString, value: "active", description: "active | standby | active attention | down" }
   - { oid: "1.3.6.1.4.1.2620.1.5.7.0", name: haBlockState.0, mib: CHECKPOINT-MIB, type: OctetString, value: "OK" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.11.1.2.1", name: haIfName.1, mib: CHECKPOINT-MIB, type: OctetString, value: "eth3" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.11.1.4.1", name: haIfStatus.1, mib: CHECKPOINT-MIB, type: OctetString, value: "UP" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.11.1.5.1", name: haIfTrustState.1, mib: CHECKPOINT-MIB, type: OctetString, value: "Sync" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.12.1.0", name: haSyncState.0, mib: CHECKPOINT-MIB, type: OctetString, value: "Delta Sync OK" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.12.2.0", name: haSyncPacketsSent.0, mib: CHECKPOINT-MIB, type: Counter64, value: 41289000, generator: { kind: counter_rate, rate_per_sec: 1200, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.4" } }
+  - { oid: "1.3.6.1.4.1.2620.1.5.12.3.0", name: haSyncPacketsRecv.0, mib: CHECKPOINT-MIB, type: Counter64, value: 41195000, generator: { kind: counter_rate, rate_per_sec: 1180, jitter: 0.15, status_oid: "1.3.6.1.2.1.2.2.1.8.4" } }
+  - { oid: "1.3.6.1.4.1.2620.1.5.12.4.0", name: haCcpPacketsDropped.0, mib: CHECKPOINT-MIB, type: Counter64, value: 0, description: "Cluster Control Protocol (CCP) packet drops" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.1", name: haProblemName.1, mib: CHECKPOINT-MIB, type: OctetString, value: "fwd" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.1", name: haProblemStatus.1, mib: CHECKPOINT-MIB, type: OctetString, value: "OK", description: "OK | problem (Pnote daemon state)" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.6.1", name: haProblemDescr.1, mib: CHECKPOINT-MIB, type: OctetString, value: "Firewall daemon (fwd) healthy" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.2", name: haProblemName.2, mib: CHECKPOINT-MIB, type: OctetString, value: "cphad" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.2", name: haProblemStatus.2, mib: CHECKPOINT-MIB, type: OctetString, value: "OK" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.6.2", name: haProblemDescr.2, mib: CHECKPOINT-MIB, type: OctetString, value: "ClusterXL HA daemon (cphad) healthy" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.3", name: haProblemName.3, mib: CHECKPOINT-MIB, type: OctetString, value: "routed" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.3", name: haProblemStatus.3, mib: CHECKPOINT-MIB, type: OctetString, value: "OK" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.6.3", name: haProblemDescr.3, mib: CHECKPOINT-MIB, type: OctetString, value: "Routing daemon (routed) healthy" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.4", name: haProblemName.4, mib: CHECKPOINT-MIB, type: OctetString, value: "cvpnd" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.4", name: haProblemStatus.4, mib: CHECKPOINT-MIB, type: OctetString, value: "OK" }
+  - { oid: "1.3.6.1.4.1.2620.1.5.13.1.6.4", name: haProblemDescr.4, mib: CHECKPOINT-MIB, type: OctetString, value: "Mobile Access VPN daemon (cvpnd) healthy" }
   - { oid: "1.3.6.1.4.1.2620.1.5.101.0", name: haStatCode.0, mib: CHECKPOINT-MIB, type: Integer32, value: 0, description: "0=OK, 1=Problem" }
   - { oid: "1.3.6.1.4.1.2620.1.5.103.0", name: haStatLong.0, mib: CHECKPOINT-MIB, type: OctetString, value: "ClusterXL is working properly (Active)" }
 
-  # --- CHECKPOINT-MIB SVN / System / CPU / Memory (.2620.1.6) ---
+  # --- CHECKPOINT-MIB SVN / System / CPU / Memory / Swap / Disks (.2620.1.6) ---
   - { oid: "1.3.6.1.4.1.2620.1.6.1.0", name: svnProdName.0, mib: CHECKPOINT-MIB, type: OctetString, value: "SVN Foundation" }
   - { oid: "1.3.6.1.4.1.2620.1.6.4.1.0", name: svnVersion.0, mib: CHECKPOINT-MIB, type: OctetString, value: "R81.20" }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.2.4.0", name: procUsage.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 33, generator: { kind: random_walk, min_val: 22, max_val: 48, step: 3 } }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.1.0", name: multiProcIndex.0, mib: CHECKPOINT-MIB, type: Integer32, value: 0, description: "Core 0 (SecureXL SND)" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.1.1", name: multiProcIndex.1, mib: CHECKPOINT-MIB, type: Integer32, value: 1, description: "Core 1 (SecureXL SND)" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.1.2", name: multiProcIndex.2, mib: CHECKPOINT-MIB, type: Integer32, value: 2, description: "Core 2 (CoreXL FW Worker 0)" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.1.3", name: multiProcIndex.3, mib: CHECKPOINT-MIB, type: Integer32, value: 3, description: "Core 3 (CoreXL FW Worker 1)" }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.0", name: multiProcUsage.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 36, generator: { kind: random_walk, min_val: 20, max_val: 55, step: 4 } }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.1", name: multiProcUsage.1, mib: CHECKPOINT-MIB, type: Gauge32, value: 31, generator: { kind: random_walk, min_val: 18, max_val: 50, step: 4 } }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.2", name: multiProcUsage.2, mib: CHECKPOINT-MIB, type: Gauge32, value: 34, generator: { kind: random_walk, min_val: 20, max_val: 52, step: 4 } }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.3", name: multiProcUsage.3, mib: CHECKPOINT-MIB, type: Gauge32, value: 30, generator: { kind: random_walk, min_val: 18, max_val: 46, step: 4 } }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.4.1.0", name: memTotalVirtual64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 8589934592, description: "Total Swap / Virtual Memory (8 GB)" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.4.2.0", name: memActiveVirtual64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 536870912, generator: { kind: random_walk, min_val: 420000000, max_val: 720000000, step: 12000000 }, description: "Active Swap / Virtual Memory used" }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.4.3.0", name: memTotalReal64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 34359738368 }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", name: memActiveReal64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 14800000000, generator: { kind: random_walk, min_val: 13800000000, max_val: 16200000000, step: 35000000 } }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", name: memFreeReal64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 19559738368 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.4.6.0", name: memFreeVirtual64.0, mib: CHECKPOINT-MIB, type: Counter64, value: 8053063680, description: "Free Swap / Virtual Memory" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.2.1", name: svnDiskName.1, mib: CHECKPOINT-MIB, type: OctetString, value: "/" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.3.1", name: svnDiskTotal.1, mib: CHECKPOINT-MIB, type: Counter64, value: 53687091200 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.4.1", name: svnDiskAvail.1, mib: CHECKPOINT-MIB, type: Counter64, value: 31138512896 }
   - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.1", name: diskPercent.1, mib: CHECKPOINT-MIB, type: Gauge32, value: 42 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.6.1", name: diskFreePercent.1, mib: CHECKPOINT-MIB, type: Gauge32, value: 58 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.2.2", name: svnDiskName.2, mib: CHECKPOINT-MIB, type: OctetString, value: "/var/log" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.3.2", name: svnDiskTotal.2, mib: CHECKPOINT-MIB, type: Counter64, value: 214748364800 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.4.2", name: svnDiskAvail.2, mib: CHECKPOINT-MIB, type: Counter64, value: 98784247808 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2", name: diskPercent.2, mib: CHECKPOINT-MIB, type: Gauge32, value: 54 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.6.2", name: diskFreePercent.2, mib: CHECKPOINT-MIB, type: Gauge32, value: 46 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.2.3", name: svnDiskName.3, mib: CHECKPOINT-MIB, type: OctetString, value: "/opt" }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.3.3", name: svnDiskTotal.3, mib: CHECKPOINT-MIB, type: Counter64, value: 64424509440 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.4.3", name: svnDiskAvail.3, mib: CHECKPOINT-MIB, type: Counter64, value: 39943195852 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.3", name: diskPercent.3, mib: CHECKPOINT-MIB, type: Gauge32, value: 38 }
+  - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.6.3", name: diskFreePercent.3, mib: CHECKPOINT-MIB, type: Gauge32, value: 62 }
+
+  # --- CHECKPOINT-MIB CoreXL & SecureXL Acceleration (.2620.1.36) ---
+  - { oid: "1.3.6.1.4.1.2620.1.36.1.1.0", name: fwCoreXLNumInstances.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 2, description: "CoreXL firewall worker instances (Cores 2-3)" }
+  - { oid: "1.3.6.1.4.1.2620.1.36.1.2.0", name: fwCoreXLSndCores.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 2, description: "SecureXL SND dispatcher cores (Cores 0-1)" }
+  - { oid: "1.3.6.1.4.1.2620.1.36.2.1.0", name: fwSxlStatus.0, mib: CHECKPOINT-MIB, type: OctetString, value: "enabled", description: "fwaccel stat acceleration state (enabled | disabled)" }
+  - { oid: "1.3.6.1.4.1.2620.1.36.2.2.0", name: fwSxlAccelPackets.0, mib: CHECKPOINT-MIB, type: Counter64, value: 8942100000, generator: { kind: counter_rate, rate_per_sec: 36000, jitter: 0.2 }, description: "SecureXL accelerated packets" }
+  - { oid: "1.3.6.1.4.1.2620.1.36.2.3.0", name: fwSxlF2fPackets.0, mib: CHECKPOINT-MIB, type: Counter64, value: 584200000, generator: { kind: counter_rate, rate_per_sec: 2400, jitter: 0.25 }, description: "Non-accelerated F2F (slow-path) packets" }
+  - { oid: "1.3.6.1.4.1.2620.1.36.2.4.0", name: fwSxlAccelRatioPct.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 94, generator: { kind: random_walk, min_val: 88, max_val: 98, step: 1 }, description: "Percentage of traffic accelerated by SecureXL" }
+
+  # --- CHECKPOINT-MIB IPsec Site-to-Site & Remote Access VPN (.2620.500) ---
+  - { oid: "1.3.6.1.4.1.2620.500.9001.1.0", name: raUsersActive.0, mib: CHECKPOINT-MIB, type: Gauge32, value: 184, generator: { kind: random_walk, min_val: 140, max_val: 240, step: 8 }, description: "Active Remote Access VPN users" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.1.1", name: tunnelPeerIpAddr.1, mib: CHECKPOINT-MIB, type: IpAddress, value: "203.0.113.10" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.2.1", name: tunnelPeerObjName.1, mib: CHECKPOINT-MIB, type: OctetString, value: "AWS-VPC-Transit-GW" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.3.1", name: tunnelState.1, mib: CHECKPOINT-MIB, type: Integer32, value: 3, description: "3=active, 4=destroy, 129=idle, 130=phase1, 131=down" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.1.2", name: tunnelPeerIpAddr.2, mib: CHECKPOINT-MIB, type: IpAddress, value: "198.51.100.25" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.2.2", name: tunnelPeerObjName.2, mib: CHECKPOINT-MIB, type: OctetString, value: "DR-Site-CheckPoint-GW" }
+  - { oid: "1.3.6.1.4.1.2620.500.9002.1.3.2", name: tunnelState.2, mib: CHECKPOINT-MIB, type: Integer32, value: 3 }
+  - { oid: "1.3.6.1.4.1.2620.500.9003.1.0", name: ikePhase1Errors.0, mib: CHECKPOINT-MIB, type: Counter64, value: 2, description: "IKE Phase 1 negotiation errors" }
+  - { oid: "1.3.6.1.4.1.2620.500.9003.2.0", name: ikePhase2Errors.0, mib: CHECKPOINT-MIB, type: Counter64, value: 1, description: "IKE Phase 2 SA negotiation errors" }
 
 controls:
   - id: cp_cpu
@@ -130,6 +225,64 @@ controls:
     off_value: 2
     on_trap_id: cluster_if_up
     off_trap_id: cluster_if_down
+  - id: cp_core0_cpu
+    label: Core 0 SecureXL SND CPU
+    group: Compute & CoreXL
+    kind: slider
+    oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.0"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: cp_core2_cpu
+    label: Core 2 CoreXL FW Worker CPU
+    group: Compute & CoreXL
+    kind: slider
+    oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.2"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: cp_varlog_disk
+    label: /var/log Disk Usage
+    group: Storage & Logging
+    kind: slider
+    oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: cp_sxl_ratio
+    label: SecureXL Acceleration Ratio
+    group: Firewall Kernel
+    kind: slider
+    oid: "1.3.6.1.4.1.2620.1.36.2.4.0"
+    min_val: 0
+    max_val: 100
+    unit: "%"
+  - id: cp_pnote_fwd
+    label: Pnote Critical Device (fwd)
+    group: ClusterXL HA
+    kind: select
+    oid: "1.3.6.1.4.1.2620.1.5.13.1.3.1"
+    options:
+      - { label: "OK", value: "OK" }
+      - { label: "problem", value: "problem" }
+  - id: cp_vpn_tunnel1
+    label: IPsec S2S Tunnel (AWS-VPC-Transit-GW)
+    group: VPN & Logging
+    kind: select
+    oid: "1.3.6.1.4.1.2620.500.9002.1.3.1"
+    options:
+      - { label: "Active (3)", value: 3 }
+      - { label: "Phase1 (130)", value: 130 }
+      - { label: "Down (131)", value: 131 }
+  - id: cp_log_server
+    label: Log Server / SmartEvent Status
+    group: VPN & Logging
+    kind: toggle
+    oid: "1.3.6.1.4.1.2620.1.1.30.1.0"
+    on_value: 0
+    off_value: 1
+    on_trap_id: log_server_restored
+    off_trap_id: log_server_down
 
 scenarios:
   - id: clusterxl_failover
@@ -176,6 +329,62 @@ scenarios:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", value: 2405181686, pin: true }
     trap_template_id: real_memory_trap
     recovery_trap_template_id: real_memory_clear
+  - id: pnote_fwd_problem
+    name: ClusterXL Pnote Failure (fwd daemon)
+    category: High Availability
+    severity: critical
+    description: Sets critical device 'fwd' Pnote to problem, transitions member to down, and triggers ClusterXL failover trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.1", value: "problem", pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.6.1", value: "Firewall daemon (fwd) unresponsive - Pnote failed", pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.5.6.0", value: "down", pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.5.101.0", value: 1, pin: true }
+    trap_template_id: pnote_problem_trap
+    recovery_trap_template_id: pnote_problem_clear
+  - id: disk_varlog_full
+    name: /var/log Disk Exhaustion (92% Used / 8% Free)
+    category: Storage
+    severity: critical
+    description: Pushes /var/log utilization to 92% (below 10% free threshold) and emits disk space alert trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2", value: 92, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.6.2", value: 8, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.4.2", value: 17179869184, pin: true }
+    trap_template_id: disk_space_critical
+    recovery_trap_template_id: disk_space_clear
+  - id: securexl_degraded
+    name: SecureXL Disabled / F2F Slow-Path Surge
+    category: Performance
+    severity: major
+    description: Disables SecureXL acceleration, drops acceleration ratio to 18%, and spikes CoreXL worker Core 2 CPU to 95%.
+    actions:
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.1.0", value: "disabled", pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.4.0", value: 18, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.2", value: 95, pin: true }
+    trap_template_id: securexl_degraded_trap
+    recovery_trap_template_id: securexl_restored_trap
+  - id: vpn_tunnel_down
+    name: IPsec Site-to-Site Tunnel Down (AWS-VPC)
+    category: VPN
+    severity: critical
+    description: Drops AWS-VPC-Transit-GW IPsec tunnel to down (131), increments IKE Phase 1/2 errors, and sends VPN tunnel down trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.2620.500.9002.1.3.1", value: 131, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.500.9003.1.0", value: 47, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.500.9003.2.0", value: 23, pin: true }
+    trap_template_id: vpn_tunnel_down_trap
+    recovery_trap_template_id: vpn_tunnel_up_trap
+  - id: log_server_disconnected
+    name: Security Management / SmartEvent Log Server Disconnected
+    category: Logging
+    severity: major
+    description: Marks Log Server connectivity failed and backs up local log queue to 18,500 pending logs.
+    actions:
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.1.0", value: 1, pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.2.0", value: "Disconnected from SMS/SmartEvent 10.10.5.20 - local logging active", pin: true }
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.3.0", value: 18500, pin: true }
+    trap_template_id: log_server_down
+    recovery_trap_template_id: log_server_restored
 
 traps:
   - id: clusterxl_failover_trap
@@ -243,11 +452,101 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.4.0", name: memActiveReal64.0, type: Counter64, value: 14800000000 }
       - { oid: "1.3.6.1.4.1.2620.1.6.7.4.5.0", name: memFreeReal64.0, type: Counter64, value: 19559738368 }
+  - id: pnote_problem_trap
+    name: Check Point ClusterXL Critical Device (Pnote) Problem
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.6.7"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.1", name: haProblemName.1, type: OctetString, value: "fwd" }
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.1", name: haProblemStatus.1, type: OctetString, value: "problem" }
+      - { oid: "1.3.6.1.4.1.2620.1.5.6.0", name: haState.0, type: OctetString, value: "down" }
+  - id: pnote_problem_clear
+    name: Check Point ClusterXL Critical Device (Pnote) Recovered
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.6.8"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.2.1", name: haProblemName.1, type: OctetString, value: "fwd" }
+      - { oid: "1.3.6.1.4.1.2620.1.5.13.1.3.1", name: haProblemStatus.1, type: OctetString, value: "OK" }
+      - { oid: "1.3.6.1.4.1.2620.1.5.6.0", name: haState.0, type: OctetString, value: "active" }
+  - id: disk_space_critical
+    name: Check Point Disk Space Critical (/var/log)
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.5.1"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.2.2", name: svnDiskName.2, type: OctetString, value: "/var/log" }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2", name: diskPercent.2, type: Gauge32, value: 92 }
+  - id: disk_space_clear
+    name: Check Point Disk Space Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.5.2"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.2.2", name: svnDiskName.2, type: OctetString, value: "/var/log" }
+      - { oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2", name: diskPercent.2, type: Gauge32, value: 54 }
+  - id: securexl_degraded_trap
+    name: Check Point SecureXL Acceleration Degraded
+    severity: major
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.7.1"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.1.0", name: fwSxlStatus.0, type: OctetString, value: "disabled" }
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.4.0", name: fwSxlAccelRatioPct.0, type: Gauge32, value: 18 }
+  - id: securexl_restored_trap
+    name: Check Point SecureXL Acceleration Restored
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.7.2"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.1.0", name: fwSxlStatus.0, type: OctetString, value: "enabled" }
+      - { oid: "1.3.6.1.4.1.2620.1.36.2.4.0", name: fwSxlAccelRatioPct.0, type: Gauge32, value: 94 }
+  - id: vpn_tunnel_down_trap
+    name: Check Point IPsec Site-to-Site Tunnel Down
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.8.1"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.500.9002.1.2.1", name: tunnelPeerObjName.1, type: OctetString, value: "AWS-VPC-Transit-GW" }
+      - { oid: "1.3.6.1.4.1.2620.500.9002.1.3.1", name: tunnelState.1, type: Integer32, value: 131 }
+  - id: vpn_tunnel_up_trap
+    name: Check Point IPsec Site-to-Site Tunnel Up (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.8.2"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.500.9002.1.2.1", name: tunnelPeerObjName.1, type: OctetString, value: "AWS-VPC-Transit-GW" }
+      - { oid: "1.3.6.1.4.1.2620.500.9002.1.3.1", name: tunnelState.1, type: Integer32, value: 3 }
+  - id: log_server_down
+    name: Check Point Log Server / SmartEvent Disconnected
+    severity: major
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.9.1"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.1.0", name: fwLSConnOverall.0, type: Integer32, value: 1 }
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.3.0", name: fwLocalLoggingQueueDepth.0, type: Gauge32, value: 18500 }
+  - id: log_server_restored
+    name: Check Point Log Server / SmartEvent Reconnected
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.2620.1.2000.9.2"
+    mib: CHECKPOINT-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.1.0", name: fwLSConnOverall.0, type: Integer32, value: 0 }
+      - { oid: "1.3.6.1.4.1.2620.1.1.30.3.0", name: fwLocalLoggingQueueDepth.0, type: Gauge32, value: 12 }
 
 thresholds:
   - id: cp_high_cpu
     name: High Overall CPU (>= 85%)
     oid: "1.3.6.1.4.1.2620.1.6.7.2.4.0"
+    operator: gte
+    threshold: 85
+    trap_template_id: cpu_core_util_trap
+    recovery_trap_template_id: cpu_core_util_clear
+    cooldown_sec: 30
+  - id: cp_core0_snd_high_cpu
+    name: Single-Core SecureXL SND CPU Bottleneck (Core 0 >= 85%)
+    oid: "1.3.6.1.4.1.2620.1.6.7.5.1.5.0"
     operator: gte
     threshold: 85
     trap_template_id: cpu_core_util_trap
@@ -260,4 +559,28 @@ thresholds:
     threshold: 30064771072
     trap_template_id: real_memory_trap
     recovery_trap_template_id: real_memory_clear
+    cooldown_sec: 30
+  - id: cp_varlog_disk_high
+    name: /var/log Disk Space Critical (>= 85% Used / <= 15% Free)
+    oid: "1.3.6.1.4.1.2620.1.6.7.6.1.5.2"
+    operator: gte
+    threshold: 85
+    trap_template_id: disk_space_critical
+    recovery_trap_template_id: disk_space_clear
+    cooldown_sec: 30
+  - id: cp_sxl_ratio_low
+    name: SecureXL Acceleration Ratio Low (< 70%)
+    oid: "1.3.6.1.4.1.2620.1.36.2.4.0"
+    operator: lt
+    threshold: 70
+    trap_template_id: securexl_degraded_trap
+    recovery_trap_template_id: securexl_restored_trap
+    cooldown_sec: 30
+  - id: cp_log_queue_high
+    name: Local Log Queue Depth High (>= 5,000 logs)
+    oid: "1.3.6.1.4.1.2620.1.1.30.3.0"
+    operator: gte
+    threshold: 5000
+    trap_template_id: log_server_down
+    recovery_trap_template_id: log_server_restored
     cooldown_sec: 30

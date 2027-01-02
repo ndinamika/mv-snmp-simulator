@@ -5,7 +5,7 @@ metadata:
   platform: Cisco Catalyst 9300-48P (IOS-XE 17.9.4a)
   default_port: 1162
   sys_object_id: "1.3.6.1.4.1.9.1.2494"
-  description: Enterprise Access/Distribution Switch with 8 representative ports, StackWise, PoE budget, VLANs, and EnvMon sensors.
+  description: Enterprise Access/Distribution Switch with 8 representative ports, StackWise/SVL, STP, LACP/EtherChannel, SFP DOM optics, PoE budget, VLANs, OSPF/HSRP, CPU/Memory pools, and full EnvMon sensors.
 
 headline_metrics:
   - key: cpu_pct
@@ -72,26 +72,79 @@ oids:
   - { oid: "1.3.6.1.2.1.2.2.1.8.7", name: ifOperStatus.7, mib: IF-MIB, type: Integer32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.8.8", name: ifOperStatus.8, mib: IF-MIB, type: Integer32, value: 1 }
 
+  - { oid: "1.3.6.1.2.1.2.2.1.9.7", name: ifLastChange.7, mib: IF-MIB, type: TimeTicks, value: 1800 }
+  - { oid: "1.3.6.1.2.1.2.2.1.9.8", name: ifLastChange.8, mib: IF-MIB, type: TimeTicks, value: 1800 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.7", name: ifInDiscards.7, mib: IF-MIB, type: Counter32, value: 5 }
+  - { oid: "1.3.6.1.2.1.2.2.1.13.8", name: ifInDiscards.8, mib: IF-MIB, type: Counter32, value: 1 }
   - { oid: "1.3.6.1.2.1.2.2.1.14.7", name: ifInErrors.7, mib: IF-MIB, type: Counter32, value: 2 }
+  - { oid: "1.3.6.1.2.1.2.2.1.14.8", name: ifInErrors.8, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.7", name: ifOutDiscards.7, mib: IF-MIB, type: Counter32, value: 3 }
+  - { oid: "1.3.6.1.2.1.2.2.1.19.8", name: ifOutDiscards.8, mib: IF-MIB, type: Counter32, value: 0 }
   - { oid: "1.3.6.1.2.1.2.2.1.20.7", name: ifOutErrors.7, mib: IF-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.2.1.2.2.1.20.8", name: ifOutErrors.8, mib: IF-MIB, type: Counter32, value: 0 }
 
   - { oid: "1.3.6.1.2.1.31.1.1.1.6.7", name: ifHCInOctets.7, mib: IF-MIB, type: Counter64, value: 984210000000, generator: { kind: counter_rate, rate_per_sec: 125000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.7" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.6.8", name: ifHCInOctets.8, mib: IF-MIB, type: Counter64, value: 742180000000, generator: { kind: counter_rate, rate_per_sec: 98000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.8" } }
   - { oid: "1.3.6.1.2.1.31.1.1.1.10.7", name: ifHCOutOctets.7, mib: IF-MIB, type: Counter64, value: 812430000000, generator: { kind: counter_rate, rate_per_sec: 95000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.7" } }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.10.8", name: ifHCOutOctets.8, mib: IF-MIB, type: Counter64, value: 681520000000, generator: { kind: counter_rate, rate_per_sec: 84000000, jitter: 0.2, status_oid: "1.3.6.1.2.1.2.2.1.8.8" } }
   - { oid: "1.3.6.1.2.1.31.1.1.1.15.7", name: ifHighSpeed.7, mib: IF-MIB, type: Gauge32, value: 10000 }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.15.8", name: ifHighSpeed.8, mib: IF-MIB, type: Gauge32, value: 10000 }
   - { oid: "1.3.6.1.2.1.31.1.1.1.18.7", name: ifAlias.7, mib: IF-MIB, type: OctetString, value: "Core-Dist-Uplink-Primary", writable: true }
+  - { oid: "1.3.6.1.2.1.31.1.1.1.18.8", name: ifAlias.8, mib: IF-MIB, type: OctetString, value: "Core-Dist-Uplink-Secondary", writable: true }
 
-  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB ---
+  # --- OLD-CISCO-INTERFACES-MIB (CRC, Runts, Giants, Queue Drops, Utilization %) ---
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.10.7", name: locIfInRunts.7, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.11.7", name: locIfInGiants.7, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 0 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.12.7", name: locIfInCRC.7, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 2 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.26.7", name: locIfInputQueueDrops.7, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.27.7", name: locIfOutputQueueDrops.7, mib: OLD-CISCO-INTERFACES-MIB, type: Counter32, value: 4 }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.7", name: ifUtilInPct.7, mib: OLD-CISCO-INTERFACES-MIB, type: Gauge32, value: 24, generator: { kind: random_walk, min_val: 16, max_val: 38, step: 2 }, description: "Uplink Te1/1/1 inbound bandwidth utilization (%)" }
+  - { oid: "1.3.6.1.4.1.9.2.2.1.1.102.7", name: ifUtilOutPct.7, mib: OLD-CISCO-INTERFACES-MIB, type: Gauge32, value: 19, generator: { kind: random_walk, min_val: 12, max_val: 32, step: 2 }, description: "Uplink Te1/1/1 outbound bandwidth utilization (%)" }
+
+  # --- CISCO-PROCESS-MIB & CISCO-MEMORY-POOL-MIB (5s/1m/5m CPU, Processor & I/O Memory) ---
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.6.1", name: cpmCPUTotal5secRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 18, generator: { kind: random_walk, min_val: 10, max_val: 35, step: 2 } }
+  - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.7.1", name: cpmCPUTotal1minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 17, generator: { kind: random_walk, min_val: 11, max_val: 32, step: 2 } }
   - { oid: "1.3.6.1.4.1.9.9.109.1.1.1.1.8.1", name: cpmCPUTotal5minRev.1, mib: CISCO-PROCESS-MIB, type: Gauge32, value: 16, generator: { kind: random_walk, min_val: 12, max_val: 30, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.1", name: ciscoMemoryPoolName.1, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "Processor" }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.1", name: ciscoMemoryPoolUsed.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 1420000000, generator: { kind: random_walk, min_val: 1350000000, max_val: 1650000000, step: 5000000 } }
   - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.1", name: ciscoMemoryPoolFree.1, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 2874967296 }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.2.2", name: ciscoMemoryPoolName.2, mib: CISCO-MEMORY-POOL-MIB, type: OctetString, value: "I/O" }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.5.2", name: ciscoMemoryPoolUsed.2, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 96468992, generator: { kind: random_walk, min_val: 84000000, max_val: 120000000, step: 1500000 } }
+  - { oid: "1.3.6.1.4.1.9.9.48.1.1.1.6.2", name: ciscoMemoryPoolFree.2, mib: CISCO-MEMORY-POOL-MIB, type: Gauge32, value: 171966464 }
 
-  # --- CISCO-STACKWISE-MIB (2-member switch stack) ---
+  # --- CISCO-STACKWISE-MIB & CISCO-VIRTUAL-SWITCH-MIB (StackWise / SVL / Reloads) ---
   - { oid: "1.3.6.1.4.1.9.9.500.1.1.3.0", name: cswRingRedundant.0, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 1, description: "1=true (redundant), 2=false (half-ring)" }
   - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.3.1", name: cswSwitchRole.1, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 1, description: "1=master, 2=member, 4=standby" }
   - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.3.2", name: cswSwitchRole.2, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4 }
   - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.1", name: cswSwitchState.1, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4, description: "4=ready, 11=removed/invalid" }
   - { oid: "1.3.6.1.4.1.9.9.500.1.2.1.1.6.2", name: cswSwitchState.2, mib: CISCO-STACKWISE-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.4.1.9.9.388.1.1.1.0", name: cvsGlobalDomainID.0, mib: CISCO-VIRTUAL-SWITCH-MIB, type: Gauge32, value: 10, description: "VSS / StackWise Virtual domain ID" }
+  - { oid: "1.3.6.1.4.1.9.9.388.1.3.1.1.3.1", name: cvsVSLConnectionRowStatus.1, mib: CISCO-VIRTUAL-SWITCH-MIB, type: Integer32, value: 1, description: "1=up, 2=down (SVL/VSL link state)" }
+  - { oid: "1.3.6.1.4.1.9.2.1.2.0", name: whyReload.0, mib: OLD-CISCO-SYS-MIB, type: OctetString, value: "power-on" }
+
+  # --- BRIDGE-MIB (Spanning Tree / STP Stability) ---
+  - { oid: "1.3.6.1.2.1.17.2.3.0", name: dot1dStpTimeSinceTopologyChange.0, mib: BRIDGE-MIB, type: TimeTicks, value: 8640000 }
+  - { oid: "1.3.6.1.2.1.17.2.4.0", name: dot1dStpTopChanges.0, mib: BRIDGE-MIB, type: Counter32, value: 3, description: "STP topology change count" }
+  - { oid: "1.3.6.1.2.1.17.2.5.0", name: dot1dStpDesignatedRoot.0, mib: BRIDGE-MIB, type: OctetString, value: "80:00:00:1a:2b:3c:4d:01", description: "STP Root Bridge ID" }
+  - { oid: "1.3.6.1.2.1.17.2.6.0", name: dot1dStpRootCost.0, mib: BRIDGE-MIB, type: Integer32, value: 4 }
+  - { oid: "1.3.6.1.2.1.17.2.15.1.3.7", name: dot1dStpPortState.7, mib: BRIDGE-MIB, type: Integer32, value: 5, description: "2=blocking, 5=forwarding" }
+
+  # --- IEEE8023-LAG-MIB (EtherChannel / LACP Port-channel1) ---
+  - { oid: "1.2.840.10006.300.43.1.1.1.1.3.10", name: dot3adAggActorSystemID.10, mib: IEEE8023-LAG-MIB, type: OctetString, value: "Po1 (Uplink-LACP)" }
+  - { oid: "1.2.840.10006.300.43.1.1.1.1.10.10", name: dot3adAggPartnerOperSystemID.10, mib: IEEE8023-LAG-MIB, type: OctetString, value: "00:1a:2b:3c:4d:01" }
+  - { oid: "1.2.840.10006.300.43.1.1.1.1.13.10", name: dot3adAggActiveMembers.10, mib: IEEE8023-LAG-MIB, type: Gauge32, value: 2, description: "Active LACP links in Po1 (Te1/1/1, Te1/1/2)" }
+
+  # --- L3 Routing & First-Hop HA (OSPF & HSRP on Distribution Switch) ---
+  - { oid: "1.3.6.1.2.1.14.10.1.6.10.10.0.1.0", name: ospfNbrState.10.10.0.1, mib: OSPF-MIB, type: Integer32, value: 8, description: "1=down, 8=full" }
+  - { oid: "1.3.6.1.4.1.9.9.106.1.2.1.1.15.10.10", name: cHsrpGrpStandbyState.10.10, mib: CISCO-HSRP-MIB, type: Integer32, value: 6, description: "5=standby, 6=active" }
+
+  # --- ENTITY-MIB & CISCO-ENTITY-SENSOR-MIB (Te1/1/1 SFP+ DOM TX/RX Power in 0.1 dBm) ---
+  - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1071", name: entPhysicalDescr.1071, mib: ENTITY-MIB, type: OctetString, value: "Te1/1/1 SFP+ Transmit Power Sensor" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.1.1071", name: entSensorType.1071, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 14 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1071", name: entSensorValue.1071, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: -21, description: "SFP+ TX optical power (-2.1 dBm)" }
+  - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1072", name: entPhysicalDescr.1072, mib: ENTITY-MIB, type: OctetString, value: "Te1/1/1 SFP+ Receive Power Sensor" }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.1.1072", name: entSensorType.1072, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: 14 }
+  - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072", name: entSensorValue.1072, mib: CISCO-ENTITY-SENSOR-MIB, type: Integer32, value: -38, description: "SFP+ RX optical power (-3.8 dBm)" }
 
   # --- POWER-ETHERNET-MIB (PoE) ---
   - { oid: "1.3.6.1.2.1.105.1.3.1.1.2.1", name: pethMainPsePower.1, mib: POWER-ETHERNET-MIB, type: Gauge32, value: 715 }
@@ -103,9 +156,16 @@ oids:
   - { oid: "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1.20", name: vtpVlanName.20, mib: CISCO-VTP-MIB, type: OctetString, value: "VOICE-VOIP" }
   - { oid: "1.3.6.1.4.1.9.9.46.1.3.1.1.4.1.30", name: vtpVlanName.30, mib: CISCO-VTP-MIB, type: OctetString, value: "WIRELESS-AP" }
 
-  # --- CISCO-ENVMON-MIB ---
+  # --- CISCO-ENVMON-MIB (Temp, Fan, PSU-A, PSU-B) ---
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Switch 1 Inlet Temp" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, mib: CISCO-ENVMON-MIB, type: Gauge32, value: 33, generator: { kind: random_walk, min_val: 30, max_val: 37, step: 1 } }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.6.1", name: ciscoEnvMonTemperatureState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1, description: "1=normal, 2=warning, 3=critical" }
   - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Switch 1 Fan 1" }
   - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Switch 1 PSU-A" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.2", name: ciscoEnvMonSupplyStatusDescr.2, mib: CISCO-ENVMON-MIB, type: OctetString, value: "Switch 1 PSU-B" }
+  - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.2", name: ciscoEnvMonSupplyState.2, mib: CISCO-ENVMON-MIB, type: Integer32, value: 1 }
 
 controls:
   - id: cpu_5m
@@ -151,6 +211,39 @@ controls:
     max_val: 715
     step: 5
     unit: "W"
+  - id: sw_temp
+    label: Switch 1 Inlet Temperature
+    group: System
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1"
+    min_val: 15
+    max_val: 95
+    unit: "°C"
+  - id: sw_psu_a
+    label: Switch 1 PSU-A State
+    group: System
+    kind: select
+    oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1"
+    options:
+      - { label: "Normal (1)", value: 1 }
+      - { label: "Warning (2)", value: 2 }
+      - { label: "Critical (3)", value: 3 }
+  - id: lacp_po1_members
+    label: EtherChannel Po1 Active LACP Links
+    group: Layer 2 & Optics
+    kind: number
+    oid: "1.2.840.10006.300.43.1.1.1.1.13.10"
+    min_val: 0
+    max_val: 2
+  - id: uplink_sfp_rx
+    label: Te1/1/1 SFP+ RX Power (0.1 dBm)
+    group: Layer 2 & Optics
+    kind: slider
+    oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072"
+    min_val: -300
+    max_val: 0
+    step: 5
+    unit: "0.1 dBm"
 
 scenarios:
   - id: uplink_down
@@ -199,6 +292,46 @@ scenarios:
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", value: 3, pin: true }
     trap_template_id: fan_critical
     recovery_trap_template_id: fan_normal
+  - id: sw_psu_failure
+    name: Switch PSU-A Failure
+    category: Hardware
+    severity: critical
+    description: Marks Switch 1 PSU-A critical (3) while PSU-B carries load and sends EnvMon supply fault trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", value: 3, pin: true }
+    trap_template_id: sw_psu_critical
+    recovery_trap_template_id: sw_psu_normal
+  - id: stp_topology_change
+    name: Spanning Tree (STP) Root Shift & Topology Change
+    category: Layer 2
+    severity: major
+    description: Changes STP Designated Root, increments dot1dStpTopChanges to 18, resets topology change timer, and emits BRIDGE-MIB topologyChange trap.
+    actions:
+      - { oid: "1.3.6.1.2.1.17.2.4.0", value: 18, pin: true }
+      - { oid: "1.3.6.1.2.1.17.2.3.0", value: 100, pin: true }
+      - { oid: "1.3.6.1.2.1.17.2.5.0", value: "10:00:aa:bb:cc:dd:ee:99", pin: true }
+    trap_template_id: stp_tcn_trap
+    recovery_trap_template_id: stp_tcn_clear
+  - id: lacp_bundle_degraded
+    name: EtherChannel / LACP Bundle Degraded (Po1)
+    category: Layer 2
+    severity: major
+    description: Drops Te1/1/2 from LACP bundle Po1 (active members 2 -> 1) and emits LAG degraded notification.
+    actions:
+      - { oid: "1.2.840.10006.300.43.1.1.1.1.13.10", value: 1, pin: true }
+      - { oid: "1.3.6.1.2.1.2.2.1.8.8", value: 2, pin: true }
+    trap_template_id: lacp_degraded_trap
+    recovery_trap_template_id: lacp_restored_trap
+  - id: uplink_sfp_dom_low
+    name: Te1/1/1 SFP+ Optical Power Low (-21.0 dBm)
+    category: Hardware
+    severity: major
+    description: Drops Te1/1/1 SFP+ transceiver RX optical power to -21.0 dBm (-210) and emits entity sensor trap.
+    actions:
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072", value: -210, pin: true }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.12.7", value: 840, pin: true }
+    trap_template_id: sw_sfp_dom_alert
+    recovery_trap_template_id: sw_sfp_dom_clear
 
 traps:
   - id: uplink_down
@@ -283,6 +416,101 @@ traps:
     varbinds:
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.2.1", name: ciscoEnvMonFanStatusDescr.1, type: OctetString, value: "Switch 1 Fan 1" }
       - { oid: "1.3.6.1.4.1.9.9.13.1.4.1.3.1", name: ciscoEnvMonFanState.1, type: Integer32, value: 1 }
+  - id: sw_psu_critical
+    name: Cisco EnvMon Switch PSU-A Failure
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.5"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, type: OctetString, value: "Switch 1 PSU-A" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, type: Integer32, value: 3 }
+  - id: sw_psu_normal
+    name: Cisco EnvMon Switch PSU-A Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.5"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.2.1", name: ciscoEnvMonSupplyStatusDescr.1, type: OctetString, value: "Switch 1 PSU-A" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.5.1.3.1", name: ciscoEnvMonSupplyState.1, type: Integer32, value: 1 }
+  - id: sw_temp_critical
+    name: Cisco EnvMon Switch Temperature Critical
+    severity: critical
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.3"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, type: OctetString, value: "Switch 1 Inlet Temp" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, type: Gauge32, value: 72 }
+  - id: sw_temp_normal
+    name: Cisco EnvMon Switch Temperature Normal (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.13.3.0.3"
+    mib: CISCO-ENVMON-MIB
+    varbinds:
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.2.1", name: ciscoEnvMonTemperatureStatusDescr.1, type: OctetString, value: "Switch 1 Inlet Temp" }
+      - { oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1", name: ciscoEnvMonTemperatureStatusValue.1, type: Gauge32, value: 33 }
+  - id: stp_tcn_trap
+    name: BRIDGE-MIB STP Topology Change / Root Shift
+    severity: major
+    trap_oid: "1.3.6.1.2.1.17.0.2"
+    mib: BRIDGE-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.17.2.4.0", name: dot1dStpTopChanges.0, type: Counter32, value: 18 }
+      - { oid: "1.3.6.1.2.1.17.2.5.0", name: dot1dStpDesignatedRoot.0, type: OctetString, value: "10:00:aa:bb:cc:dd:ee:99" }
+  - id: stp_tcn_clear
+    name: BRIDGE-MIB STP Topology Stabilized (Recovery)
+    severity: clear
+    trap_oid: "1.3.6.1.2.1.17.0.1"
+    mib: BRIDGE-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.17.2.5.0", name: dot1dStpDesignatedRoot.0, type: OctetString, value: "80:00:00:1a:2b:3c:4d:01" }
+  - id: lacp_degraded_trap
+    name: EtherChannel / LACP Bundle Degraded (Po1)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.225.0.1"
+    mib: IEEE8023-LAG-MIB
+    varbinds:
+      - { oid: "1.2.840.10006.300.43.1.1.1.1.3.10", name: dot3adAggActorSystemID.10, type: OctetString, value: "Po1 (Uplink-LACP)" }
+      - { oid: "1.2.840.10006.300.43.1.1.1.1.13.10", name: dot3adAggActiveMembers.10, type: Gauge32, value: 1 }
+  - id: lacp_restored_trap
+    name: EtherChannel / LACP Bundle Restored (Po1)
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.225.0.2"
+    mib: IEEE8023-LAG-MIB
+    varbinds:
+      - { oid: "1.2.840.10006.300.43.1.1.1.1.3.10", name: dot3adAggActorSystemID.10, type: OctetString, value: "Po1 (Uplink-LACP)" }
+      - { oid: "1.2.840.10006.300.43.1.1.1.1.13.10", name: dot3adAggActiveMembers.10, type: Gauge32, value: 2 }
+  - id: sw_sfp_dom_alert
+    name: Cisco Switch SFP+ RX Optical Power Low (Te1/1/1)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.91.2.0.1"
+    mib: CISCO-ENTITY-SENSOR-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1072", name: entPhysicalDescr.1072, type: OctetString, value: "Te1/1/1 SFP+ Receive Power Sensor" }
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072", name: entSensorValue.1072, type: Integer32, value: -210 }
+  - id: sw_sfp_dom_clear
+    name: Cisco Switch SFP+ RX Optical Power Normal
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.91.2.0.2"
+    mib: CISCO-ENTITY-SENSOR-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.47.1.1.1.1.2.1072", name: entPhysicalDescr.1072, type: OctetString, value: "Te1/1/1 SFP+ Receive Power Sensor" }
+      - { oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072", name: entSensorValue.1072, type: Integer32, value: -38 }
+  - id: sw_uplink_bw_high
+    name: Cisco Switch Uplink Bandwidth High (>= 80%)
+    severity: major
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.10"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.7", name: ifUtilInPct.7, type: Gauge32, value: 88 }
+  - id: sw_uplink_bw_clear
+    name: Cisco Switch Uplink Bandwidth Normal
+    severity: clear
+    trap_oid: "1.3.6.1.4.1.9.9.276.0.11"
+    mib: CISCO-IF-EXTENSION-MIB
+    varbinds:
+      - { oid: "1.3.6.1.2.1.2.2.1.2.7", name: ifDescr.7, type: OctetString, value: "TenGigabitEthernet1/1/1" }
+      - { oid: "1.3.6.1.4.1.9.2.2.1.1.101.7", name: ifUtilInPct.7, type: Gauge32, value: 24 }
 
 thresholds:
   - id: sw_poe_high
@@ -292,4 +520,28 @@ thresholds:
     threshold: 650
     trap_template_id: poe_threshold_trap
     recovery_trap_template_id: poe_normal_clear
+    cooldown_sec: 30
+  - id: sw_temp_high
+    name: Switch Inlet Over-Temperature (>= 65°C)
+    oid: "1.3.6.1.4.1.9.9.13.1.3.1.3.1"
+    operator: gte
+    threshold: 65
+    trap_template_id: sw_temp_critical
+    recovery_trap_template_id: sw_temp_normal
+    cooldown_sec: 30
+  - id: sw_uplink_bw_threshold
+    name: Uplink Te1/1/1 Bandwidth High (>= 80%)
+    oid: "1.3.6.1.4.1.9.2.2.1.1.101.7"
+    operator: gte
+    threshold: 80
+    trap_template_id: sw_uplink_bw_high
+    recovery_trap_template_id: sw_uplink_bw_clear
+    cooldown_sec: 30
+  - id: sw_sfp_rx_low
+    name: Te1/1/1 SFP+ RX Optical Power Low (<= -18.0 dBm)
+    oid: "1.3.6.1.4.1.9.9.91.1.1.1.1.4.1072"
+    operator: lte
+    threshold: -180
+    trap_template_id: sw_sfp_dom_alert
+    recovery_trap_template_id: sw_sfp_dom_clear
     cooldown_sec: 30
