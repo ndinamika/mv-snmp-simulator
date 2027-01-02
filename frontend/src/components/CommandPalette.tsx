@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Server,
+  Settings,
   X,
 } from "lucide-react";
 import type { DeviceSummary } from "../api/client";
@@ -36,7 +37,7 @@ interface Props {
   onClose: () => void;
   onSelectDevice: (id: string) => void;
   onSelectFleet: () => void;
-  onSelectPage: (page: "traps" | "monitor" | "profiles") => void;
+  onSelectPage: (page: "traps" | "monitor" | "profiles" | "settings") => void;
   onSelectColorScheme: (scheme: ColorSchemeId) => void;
   onAddDevice: () => void;
   onRecoverAllFaults: () => void;
@@ -128,6 +129,15 @@ export const CommandPalette: React.FC<Props> = ({
         icon: <FileCode2 className="w-4 h-4 text-slate-400" />,
         keywords: "yaml profiles import snmpwalk snmprec mib",
         onSelect: () => onSelectPage("profiles"),
+      },
+      {
+        id: "nav:settings",
+        group: "Navigate",
+        label: "Settings",
+        subtitle: "Runtime, trap receiver, logging, PySNMP debug, backup & reset",
+        icon: <Settings className="w-4 h-4 text-sky-400" />,
+        keywords: "settings config runtime logging debug pysnmp export import reset preferences security",
+        onSelect: () => onSelectPage("settings"),
       }
     );
 

@@ -15,7 +15,47 @@ PYSNMP_LOGGER_NAME = "pysnmp.protocol"
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
+VALID_PYSNMP_DEBUG_FLAGS: tuple[str, ...] = (
+    "all",
+    "io",
+    "dsp",
+    "msgproc",
+    "secmod",
+    "mibbuild",
+    "mibview",
+    "mibinstrum",
+    "acl",
+    "proxy",
+    "app",
+)
+
 _CONFIGURED = False
+_CURRENT_PYSNMP_DEBUG = app_cfg.PYSNMP_DEBUG
+
+
+def validate_pysnmp_debug_flags(flags_csv: str) -> str:
+    """Validate and normalize comma-separated PySNMP debug flags."""
+    if not flags_csv or not flags_csv.strip():
+        return ""
+    seen: list[str] = []
+    invalid: list[str] = []
+    for raw in flags_csv.split(","):
+        flag = raw.strip().lower()
+        if not flag:
+            continue
+        if flag not in VALID_PYSNMP_DEBUG_FLAGS:
+            invalid.append(flag)
+            continue
+        if flag not in seen:
+            seen.append(flag)
+    if invalid:
+        allowed = ", ".join(VALID_PYSNMP_DEBUG_FLAGS)
+        raise ValueError(
+            f"Unsupported PySNMP debug flag(s): {', '.join(invalid)}. Allowed: {allowed}"
+        )
+    if "all" in seen:
+        return "all"
+    return ",".join(seen)
 
 
 def get_traffic_logger() -> logging.Logger:
@@ -27,22 +67,32 @@ def _resolve_level(level_name: str) -> int:
     return getattr(logging, level_name.upper(), logging.INFO)
 
 
-def _enable_pysnmp_debug(flags_csv: str) -> None:
-    """Route PySNMP protocol debug traces into standard Python logging."""
-    flags = [f.strip() for f in flags_csv.split(",") if f.strip()]
-    if not flags:
-        return
+def _apply_pysnmp_debug(flags_csv: str) -> str:
+    """Route or disable PySNMP protocol debug traces in standard Python logging."""
+    global _CURRENT_PYSNMP_DEBUG
+    normalized = validate_pysnmp_debug_flags(flags_csv)
+    flags = [f for f in normalized.split(",") if f]
     try:
         from pysnmp import debug as pysnmp_debug
 
         proto_logger = logging.getLogger(PYSNMP_LOGGER_NAME)
+        if not flags:
+            # PySNMP's default disabled logger sentinel is integer 0 (supports bitwise `&` with FLAG_*)
+            pysnmp_debug.set_logger(0)
+            _CURRENT_PYSNMP_DEBUG = ""
+            logging.getLogger(__name__).info("Disabled PySNMP protocol debug logging")
+            return ""
+
         proto_logger.setLevel(logging.DEBUG)
         pysnmp_debug.set_logger(
             pysnmp_debug.Debug(*flags, printer=lambda msg: proto_logger.debug("%s", msg))
         )
+        _CURRENT_PYSNMP_DEBUG = normalized
         logging.getLogger(__name__).info("Enabled PySNMP protocol debug flags: %s", ", ".join(flags))
+        return normalized
     except Exception as exc:
-        logging.getLogger(__name__).warning("Failed enabling PySNMP debug (%s): %s", flags_csv, exc)
+        logging.getLogger(__name__).warning("Failed configuring PySNMP debug (%s): %s", flags_csv, exc)
+        return _CURRENT_PYSNMP_DEBUG
 
 
 def setup_logging(
@@ -146,9 +196,15 @@ def setup_logging(
     if target_level > logging.DEBUG:
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
+    else:
+        logging.getLogger("httpx").setLevel(logging.INFO)
+        logging.getLogger("httpcore").setLevel(logging.INFO)
 
-    if debug_flags:
-        _enable_pysnmp_debug(debug_flags)
+    applied_debug = _CURRENT_PYSNMP_DEBUG
+    if pysnmp_debug_flags is not None:
+        applied_debug = _apply_pysnmp_debug(pysnmp_debug_flags)
+    elif debug_flags:
+        applied_debug = _apply_pysnmp_debug(debug_flags)
 
     _CONFIGURED = True
     return {
@@ -157,7 +213,9 @@ def setup_logging(
         "log_dir": str(target_dir),
         "simulator_log": str(sim_log_path) if sim_log_path else None,
         "snmp_traffic_log": str(traffic_log_path) if traffic_log_path else None,
-        "pysnmp_debug": debug_flags or None,
+        "log_max_bytes": rotate_bytes,
+        "log_backup_count": rotate_backups,
+        "pysnmp_debug": applied_debug or None,
     }
 
 
@@ -181,5 +239,7 @@ def get_logging_info() -> dict[str, object]:
         "log_dir": str(Path(sim_log).parent) if sim_log else str(app_cfg.LOG_DIR),
         "simulator_log": sim_log,
         "snmp_traffic_log": traffic_log,
-        "pysnmp_debug": app_cfg.PYSNMP_DEBUG or None,
+        "log_max_bytes": app_cfg.LOG_MAX_BYTES,
+        "log_backup_count": app_cfg.LOG_BACKUP_COUNT,
+        "pysnmp_debug": _CURRENT_PYSNMP_DEBUG or None,
     }

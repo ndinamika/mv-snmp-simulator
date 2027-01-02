@@ -29,6 +29,11 @@ describe("routing", () => {
       deviceId: null,
       deviceTab: "controls",
     });
+    expect(parseHashRoute("#/settings")).toEqual({
+      page: "settings",
+      deviceId: null,
+      deviceTab: "controls",
+    });
     expect(parseHashRoute("#/devices/cisco-rtr-01/oids")).toEqual({
       page: "device",
       deviceId: "cisco-rtr-01",
@@ -42,6 +47,9 @@ describe("routing", () => {
 
     expect(buildHashRoute({ page: "dashboard", deviceId: null, deviceTab: "controls" })).toBe(
       "#/fleet"
+    );
+    expect(buildHashRoute({ page: "settings", deviceId: null, deviceTab: "controls" })).toBe(
+      "#/settings"
     );
     expect(buildHashRoute({ page: "device", deviceId: "f5-lb-01", deviceTab: "scenarios" })).toBe(
       "#/devices/f5-lb-01/scenarios"

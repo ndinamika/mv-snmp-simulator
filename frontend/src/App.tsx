@@ -33,6 +33,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { TrapStudio } from "./components/TrapStudio";
 import { PollMonitor } from "./components/PollMonitor";
 import { ProfileEditor } from "./components/ProfileEditor";
+import { SettingsPage } from "./components/SettingsPage";
 import {
   inferToastVariant,
   ToastStack,
@@ -55,6 +56,11 @@ import {
   getStoredColorScheme,
   type ColorSchemeId,
 } from "./utils/themes";
+import {
+  getStoredOidRefreshMs,
+  setStoredOidRefreshMs,
+  type OidRefreshIntervalMs,
+} from "./utils/preferences";
 
 export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(window.location.hash), []);
@@ -95,6 +101,7 @@ export default function App() {
   });
   const [seenErrorIds, setSeenErrorIds] = useState<Set<string>>(() => new Set());
   const [colorScheme, setColorScheme] = useState<ColorSchemeId>(getStoredColorScheme);
+  const [oidRefreshMs, setOidRefreshMs] = useState<OidRefreshIntervalMs>(getStoredOidRefreshMs);
 
   useEffect(() => {
     applyColorScheme(colorScheme);
@@ -199,6 +206,28 @@ export default function App() {
       // ignore storage errors
     }
   }, []);
+
+  const resetQuickStart = useCallback(() => {
+    setQuickStartDismissed(false);
+    try {
+      localStorage.removeItem("netsim.quickStartDismissed");
+    } catch {
+      // ignore storage errors
+    }
+    notify("Restored Quick Start banner on Fleet Overview", "info");
+  }, [notify]);
+
+  const handleChangeOidRefreshMs = useCallback(
+    (ms: OidRefreshIntervalMs) => {
+      setOidRefreshMs(ms);
+      setStoredOidRefreshMs(ms);
+      notify(
+        ms === 0 ? "Disabled automatic OID refresh" : `Set OID auto-refresh to every ${ms / 1000}s`,
+        "info"
+      );
+    },
+    [notify]
+  );
 
   const toggleClearBadgeOnView = useCallback((next: boolean) => {
     setClearBadgeOnView(next);
@@ -492,7 +521,7 @@ export default function App() {
 
   // Periodically refresh open device OIDs while telemetry is live
   useEffect(() => {
-    if (!authenticated || page !== "device" || !selectedDeviceId) return;
+    if (!authenticated || page !== "device" || !selectedDeviceId || oidRefreshMs <= 0) return;
     if (deviceTab !== "controls" && deviceTab !== "oids") return;
     const id = window.setInterval(() => {
       if (document.hidden) return;
@@ -504,9 +533,9 @@ export default function App() {
           }
         })
         .catch(() => {});
-    }, 3000);
+    }, oidRefreshMs);
     return () => window.clearInterval(id);
-  }, [authenticated, page, selectedDeviceId, deviceTab]);
+  }, [authenticated, page, selectedDeviceId, deviceTab, oidRefreshMs]);
 
   const handleUnlock = async (token: string) => {
     setAuthError(null);
@@ -554,13 +583,14 @@ export default function App() {
     [devices]
   );
 
-  const handleSwitchPortMode = async (mode: "single_161" | "multi_port") => {
+  const handleSwitchPortMode = async (mode: "single_161" | "multi_port", basePort?: number) => {
     setSwitchingMode(true);
     try {
       const updated = await api.setPortMode({
         mode,
         active_device_id:
           mode === "single_161" ? selectedDeviceIdRef.current || undefined : undefined,
+        ...(mode === "multi_port" && basePort ? { base_port: basePort } : {}),
       });
       setDevices(updated);
       if (selectedDeviceIdRef.current) {
@@ -575,7 +605,10 @@ export default function App() {
           "success"
         );
       } else {
-        notify("Switched to Multi-Port mode (1161+) — all agents online", "success");
+        notify(
+          `Switched to Multi-Port mode (${basePort ?? 1161}+) — all agents online`,
+          "success"
+        );
       }
     } catch (e) {
       notify(`Port mode switch failed: ${(e as Error).message}`, "error");
@@ -1178,6 +1211,37 @@ export default function App() {
                 onRequestConfirm={requestConfirm}
               />
             </div>
+          )}
+
+          {/* SETTINGS */}
+          {page === "settings" && (
+            <SettingsPage
+              simMode={simMode}
+              deviceCount={devices.length}
+              isSinglePort161Mode={isSinglePort161Mode}
+              switchingMode={switchingMode}
+              onSwitchPortMode={handleSwitchPortMode}
+              colorScheme={colorScheme}
+              onSelectColorScheme={handleSelectColorScheme}
+              clearBadgeOnView={clearBadgeOnView}
+              onToggleClearBadgeOnView={toggleClearBadgeOnView}
+              oidRefreshMs={oidRefreshMs}
+              onChangeOidRefreshMs={handleChangeOidRefreshMs}
+              railCollapsed={railCollapsed}
+              onToggleRailCollapsed={toggleRailCollapsed}
+              quickStartDismissed={quickStartDismissed}
+              onResetQuickStart={resetQuickStart}
+              onOpenQuickStart={() => setQuickStartOpen(true)}
+              onOpenMonitor={() => navigate({ page: "monitor" })}
+              authRequired={authRequired}
+              authenticated={authenticated}
+              onSignOut={handleSignOut}
+              onDataChanged={async () => {
+                await Promise.all([refreshDevices(), refreshLogs(), refreshProfiles()]);
+              }}
+              onNotify={notify}
+              onRequestConfirm={requestConfirm}
+            />
           )}
         </main>
       </div>

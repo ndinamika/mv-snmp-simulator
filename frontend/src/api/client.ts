@@ -365,6 +365,115 @@ export interface HealthResponse {
   agents?: { url: string; reachable: boolean; device_ids: string[]; error?: string | null }[];
 }
 
+export type LogLevelName = "DEBUG" | "INFO" | "WARNING" | "ERROR";
+export type ConfigResetScope = "devices" | "traps" | "device_state" | "settings" | "all";
+
+export interface PersistenceFileStatus {
+  name: string;
+  label: string;
+  exists: boolean;
+  is_override: boolean;
+  size_bytes: number;
+  modified_at?: string | null;
+}
+
+export interface SettingsSnapshot {
+  version: string;
+  runtime: {
+    mode: string;
+    bind_host: string;
+    http_port: number;
+    trap_receiver_enabled: boolean;
+    trap_receiver_running: boolean;
+    trap_receiver_port: number;
+    telemetry_interval_sec: number;
+    max_poll_log_size: number;
+    max_trap_log_size: number;
+    poll_log_count: number;
+    trap_log_count: number;
+    device_count: number;
+    running_count: number;
+    agents: { url: string; reachable: boolean; device_ids: string[]; error?: string | null }[];
+  };
+  logging: {
+    level: LogLevelName | string;
+    log_to_file: boolean;
+    log_dir: string;
+    simulator_log?: string | null;
+    snmp_traffic_log?: string | null;
+    log_max_bytes: number;
+    log_backup_count: number;
+    pysnmp_debug: string;
+    available_pysnmp_flags: string[];
+  };
+  security: {
+    auth_enabled: boolean;
+    agent_token_configured: boolean;
+    bind_host: string;
+    cors_origins: string[];
+    exposed_without_auth: boolean;
+  };
+  persistence: {
+    config_dir: string;
+    profiles_dir: string;
+    has_local_devices: boolean;
+    has_local_traps: boolean;
+    has_device_state: boolean;
+    has_local_settings: boolean;
+    files: PersistenceFileStatus[];
+  };
+}
+
+export interface RuntimeSettingsUpdate {
+  trap_receiver_enabled?: boolean;
+  trap_receiver_port?: number;
+  telemetry_interval_sec?: number;
+  max_poll_log_size?: number;
+  max_trap_log_size?: number;
+}
+
+export interface LoggingSettingsUpdate {
+  level?: LogLevelName;
+  pysnmp_debug?: string;
+  apply_to_agents?: boolean;
+}
+
+export interface LabConfigBundle {
+  format?: string;
+  format_version?: number;
+  app_version?: string;
+  exported_at?: string;
+  mode?: string;
+  devices?: Record<string, unknown>[] | null;
+  trap_destinations?: Record<string, unknown>[] | null;
+  device_state?: Record<string, unknown> | null;
+  settings?: Record<string, unknown> | null;
+}
+
+async function reqText(path: string): Promise<string> {
+  const token = getAdminToken();
+  const headers: Record<string, string> = {
+    ...(token ? { "X-API-Key": token } : {}),
+  };
+  const res = await fetch(path, { headers });
+  if (!res.ok) {
+    const text = await res.text();
+    let msg = text;
+    try {
+      const parsed = JSON.parse(text);
+      msg = parsed.detail || text;
+    } catch {
+      // keep raw text
+    }
+    if (res.status === 401) {
+      _authRequiredListener?.();
+      throw new AuthRequiredError(msg || "Authentication required");
+    }
+    throw new Error(msg || `HTTP ${res.status}`);
+  }
+  return res.text();
+}
+
 export const api = {
   authStatus: () => req<{ auth_required: boolean; authenticated: boolean }>("/api/auth/status"),
   health: () => req<HealthResponse>("/api/health"),
@@ -519,6 +628,57 @@ export const api = {
     req<LogTailResponse>(
       `/api/logs/tail?file=${file}&lines=${lines}${agent ? `&agent=${encodeURIComponent(agent)}` : ""}`
     ),
+  downloadLogFile: (file: "snmp_traffic" | "simulator" = "snmp_traffic", maxLines = 5000, agent = "") =>
+    reqText(
+      `/api/logs/download?file=${file}&max_lines=${maxLines}${agent ? `&agent=${encodeURIComponent(agent)}` : ""}`
+    ),
+
+  getSettings: () => req<SettingsSnapshot>("/api/settings"),
+  updateRuntimeSettings: (body: RuntimeSettingsUpdate) =>
+    req<{ updated: Record<string, unknown>; settings: SettingsSnapshot }>("/api/settings/runtime", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  updateLoggingSettings: (body: LoggingSettingsUpdate) =>
+    req<{
+      updated: {
+        level: string;
+        pysnmp_debug: string;
+        agent_results: { url: string; ok: boolean; error?: string | null }[];
+      };
+      settings: SettingsSnapshot;
+    }>("/api/settings/logging", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  exportLabConfig: () => req<LabConfigBundle>("/api/settings/export"),
+  importLabConfig: (body: {
+    devices?: Record<string, unknown>[] | null;
+    trap_destinations?: Record<string, unknown>[] | null;
+    device_state?: Record<string, unknown> | null;
+    settings?: Record<string, unknown> | null;
+    replace_existing?: boolean;
+  }) =>
+    req<{
+      summary: {
+        imported_devices: number;
+        imported_traps: number;
+        imported_device_state: boolean;
+        imported_settings: boolean;
+      };
+      settings: SettingsSnapshot;
+    }>("/api/settings/import", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  resetConfig: (scope: ConfigResetScope) =>
+    req<{
+      result: { scope: ConfigResetScope; removed_files: string[] };
+      settings: SettingsSnapshot;
+    }>("/api/settings/reset", {
+      method: "POST",
+      body: JSON.stringify({ scope }),
+    }),
 };
 
 export type WsStatus = "connecting" | "connected" | "reconnecting" | "offline";

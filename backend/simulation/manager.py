@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import datetime
 import logging
 import uuid
 from collections import deque
@@ -13,6 +14,12 @@ from typing import Any, Optional
 import httpx
 
 from backend import config as app_cfg
+from backend.logging_config import (
+    VALID_PYSNMP_DEBUG_FLAGS,
+    get_logging_info,
+    setup_logging,
+    validate_pysnmp_debug_flags,
+)
 from backend.models.device import (
     ControlUpdateRequest,
     CreateDeviceRequest,
@@ -36,6 +43,11 @@ from backend.models.scenario import (
     ScenarioTriggerRequest,
     ThresholdRule,
     ThresholdRuleUpsertRequest,
+)
+from backend.models.settings import (
+    ConfigImportRequest,
+    LoggingSettingsUpdate,
+    RuntimeSettingsUpdate,
 )
 from backend.models.trap import (
     CustomTrapRequest,
@@ -108,6 +120,12 @@ class SimulatorManager:
             if trap_receiver_port is None
             else trap_receiver_port
         )
+        self._explicit_trap_receiver_enabled = enable_trap_receiver is not None
+        self._explicit_trap_receiver_port = trap_receiver_port is not None
+        self._default_trap_receiver_enabled = self.enable_trap_receiver
+        self._default_trap_receiver_port = self.trap_receiver_port
+        self.max_poll_log_size = app_cfg.MAX_POLL_LOG_SIZE
+        self.max_trap_log_size = app_cfg.MAX_TRAP_LOG_SIZE
         self.hub_agents: list[str] = (
             list(app_cfg.SIM_HUB_AGENTS)
             if hub_agents is None
@@ -133,8 +151,8 @@ class SimulatorManager:
         self.trap_destinations: dict[str, TrapDestination] = {}
         self.startup_errors: dict[str, str] = {}
 
-        self.poll_logs: deque[PollEvent] = deque(maxlen=app_cfg.MAX_POLL_LOG_SIZE)
-        self.trap_logs: deque[TrapLogEntry] = deque(maxlen=app_cfg.MAX_TRAP_LOG_SIZE)
+        self.poll_logs: deque[PollEvent] = deque(maxlen=self.max_poll_log_size)
+        self.trap_logs: deque[TrapLogEntry] = deque(maxlen=self.max_trap_log_size)
 
         self.trap_sender = SnmpTrapSender()
         self.trap_receiver = BuiltInTrapReceiver(
@@ -175,6 +193,7 @@ class SimulatorManager:
     # ------------------------------------------------------------------
     async def startup(self) -> None:
         self._loop = asyncio.get_running_loop()
+        await asyncio.to_thread(self._apply_persisted_settings)
         self.profiles = await asyncio.to_thread(load_all_profiles, self.profiles_dir)
         await asyncio.to_thread(self._load_trap_destinations)
 
@@ -300,7 +319,7 @@ class SimulatorManager:
     async def _hub_telemetry_loop(self) -> None:
         while True:
             try:
-                await asyncio.sleep(max(2.0, app_cfg.TELEMETRY_INTERVAL_SEC * 2))
+                await asyncio.sleep(max(1.0, self.telemetry.interval_sec * 2))
                 if not self._ws_queues:
                     continue
                 devices = await self.list_devices()
@@ -1627,3 +1646,459 @@ class SimulatorManager:
         )
         self.profiles.pop(profile_id, None)
         return deleted
+
+    # ------------------------------------------------------------------
+    # Runtime, Logging & Lab Config Settings
+    # ------------------------------------------------------------------
+    def _apply_persisted_settings(self) -> None:
+        saved = self.persistence.load_settings()
+        if not saved:
+            return
+        try:
+            if (
+                not self._explicit_trap_receiver_enabled
+                and isinstance(saved.get("trap_receiver_enabled"), bool)
+            ):
+                self.enable_trap_receiver = saved["trap_receiver_enabled"]
+            if (
+                not self._explicit_trap_receiver_port
+                and isinstance(saved.get("trap_receiver_port"), int)
+                and 1 <= saved["trap_receiver_port"] <= 65535
+            ):
+                self.trap_receiver_port = saved["trap_receiver_port"]
+                self.trap_receiver.port = self.trap_receiver_port
+            if isinstance(saved.get("telemetry_interval_sec"), (int, float)):
+                val = float(saved["telemetry_interval_sec"])
+                if 0.25 <= val <= 60.0:
+                    self.telemetry.interval_sec = val
+            if isinstance(saved.get("max_poll_log_size"), int):
+                sz = saved["max_poll_log_size"]
+                if 50 <= sz <= 10000:
+                    self.max_poll_log_size = sz
+                    self.poll_logs = deque(list(self.poll_logs)[:sz], maxlen=sz)
+            if isinstance(saved.get("max_trap_log_size"), int):
+                sz = saved["max_trap_log_size"]
+                if 50 <= sz <= 10000:
+                    self.max_trap_log_size = sz
+                    self.trap_logs = deque(list(self.trap_logs)[:sz], maxlen=sz)
+
+            saved_level = saved.get("log_level")
+            saved_debug = saved.get("pysnmp_debug")
+            if saved_level in ("DEBUG", "INFO", "WARNING", "ERROR") or isinstance(
+                saved_debug, str
+            ):
+                normalized_debug = (
+                    validate_pysnmp_debug_flags(saved_debug)
+                    if isinstance(saved_debug, str)
+                    else None
+                )
+                setup_logging(
+                    level=saved_level if saved_level in ("DEBUG", "INFO", "WARNING", "ERROR") else None,
+                    pysnmp_debug_flags=normalized_debug,
+                    force=True,
+                )
+        except Exception as exc:
+            logger.warning("Ignoring invalid persisted settings in settings.local.yaml: %s", exc)
+
+    async def get_settings_snapshot(
+        self,
+        *,
+        app_version: str,
+        auth_enabled: bool,
+        cors_origins: list[str],
+    ) -> dict[str, Any]:
+        health = await self.get_health()
+        log_info = get_logging_info()
+        persistence_info = await asyncio.to_thread(
+            self.persistence.get_persistence_status, self.profiles_dir
+        )
+        raw_max_bytes = log_info.get("log_max_bytes")
+        raw_backup_count = log_info.get("log_backup_count")
+        log_max_bytes = (
+            raw_max_bytes if isinstance(raw_max_bytes, int) else app_cfg.LOG_MAX_BYTES
+        )
+        log_backup_count = (
+            raw_backup_count if isinstance(raw_backup_count, int) else app_cfg.LOG_BACKUP_COUNT
+        )
+        return {
+            "version": app_version,
+            "runtime": {
+                "mode": self.sim_mode,
+                "bind_host": app_cfg.SIM_BIND_HOST,
+                "http_port": app_cfg.SIM_HTTP_PORT,
+                "trap_receiver_enabled": self.enable_trap_receiver,
+                "trap_receiver_running": self.trap_receiver.running,
+                "trap_receiver_port": self.trap_receiver_port,
+                "telemetry_interval_sec": self.telemetry.interval_sec,
+                "max_poll_log_size": self.max_poll_log_size,
+                "max_trap_log_size": self.max_trap_log_size,
+                "poll_log_count": len(self.poll_logs),
+                "trap_log_count": len(self.trap_logs),
+                "device_count": health.get("device_count", 0),
+                "running_count": health.get("running_count", 0),
+                "agents": health.get("agents", []),
+            },
+            "logging": {
+                "level": str(log_info.get("level", app_cfg.LOG_LEVEL)),
+                "log_to_file": bool(log_info.get("log_to_file", False)),
+                "log_dir": str(log_info.get("log_dir", app_cfg.LOG_DIR)),
+                "simulator_log": log_info.get("simulator_log"),
+                "snmp_traffic_log": log_info.get("snmp_traffic_log"),
+                "log_max_bytes": log_max_bytes,
+                "log_backup_count": log_backup_count,
+                "pysnmp_debug": str(log_info.get("pysnmp_debug") or ""),
+                "available_pysnmp_flags": list(VALID_PYSNMP_DEBUG_FLAGS),
+            },
+            "security": {
+                "auth_enabled": auth_enabled,
+                "agent_token_configured": bool(self.agent_token),
+                "bind_host": app_cfg.SIM_BIND_HOST,
+                "cors_origins": list(cors_origins),
+                "exposed_without_auth": (
+                    app_cfg.SIM_BIND_HOST in ("0.0.0.0", "::") and not auth_enabled
+                ),
+            },
+            "persistence": persistence_info,
+        }
+
+    async def update_runtime_settings(self, req: RuntimeSettingsUpdate) -> dict[str, Any]:
+        async with self._lifecycle_lock:
+            to_persist: dict[str, Any] = {}
+
+            if req.telemetry_interval_sec is not None:
+                self.telemetry.interval_sec = float(req.telemetry_interval_sec)
+                to_persist["telemetry_interval_sec"] = self.telemetry.interval_sec
+
+            if req.max_poll_log_size is not None:
+                sz = int(req.max_poll_log_size)
+                self.max_poll_log_size = sz
+                self.poll_logs = deque(list(self.poll_logs)[:sz], maxlen=sz)
+                to_persist["max_poll_log_size"] = sz
+
+            if req.max_trap_log_size is not None:
+                sz = int(req.max_trap_log_size)
+                self.max_trap_log_size = sz
+                self.trap_logs = deque(list(self.trap_logs)[:sz], maxlen=sz)
+                to_persist["max_trap_log_size"] = sz
+
+            trap_changed = (
+                req.trap_receiver_enabled is not None or req.trap_receiver_port is not None
+            )
+            if trap_changed:
+                if self.sim_mode == "agent":
+                    raise ValueError("Built-in trap receiver is not used in agent mode")
+                new_enabled = (
+                    self.enable_trap_receiver
+                    if req.trap_receiver_enabled is None
+                    else bool(req.trap_receiver_enabled)
+                )
+                new_port = (
+                    self.trap_receiver_port
+                    if req.trap_receiver_port is None
+                    else int(req.trap_receiver_port)
+                )
+
+                prev_enabled = self.enable_trap_receiver
+                prev_port = self.trap_receiver_port
+                was_running = self.trap_receiver.running
+
+                if was_running:
+                    await self.trap_receiver.stop()
+
+                self.enable_trap_receiver = new_enabled
+                self.trap_receiver_port = new_port
+                self.trap_receiver.port = new_port
+
+                if new_enabled:
+                    communities, v3_entries = self._collect_trap_receiver_credentials()
+                    try:
+                        await self.trap_receiver.start(
+                            communities=communities, v3_users=v3_entries
+                        )
+                    except Exception as exc:
+                        # Roll back to previous receiver state so we don't strand the listener
+                        self.enable_trap_receiver = prev_enabled
+                        self.trap_receiver_port = prev_port
+                        self.trap_receiver.port = prev_port
+                        if was_running:
+                            try:
+                                await self.trap_receiver.start(
+                                    communities=communities, v3_users=v3_entries
+                                )
+                            except Exception:
+                                pass
+                        raise OSError(
+                            f"Could not bind trap receiver on UDP port {new_port}: {exc}"
+                        ) from exc
+
+                to_persist["trap_receiver_enabled"] = self.enable_trap_receiver
+                to_persist["trap_receiver_port"] = self.trap_receiver_port
+
+            if to_persist:
+                await asyncio.to_thread(self.persistence.save_settings, to_persist)
+
+            return {
+                "trap_receiver_enabled": self.enable_trap_receiver,
+                "trap_receiver_running": self.trap_receiver.running,
+                "trap_receiver_port": self.trap_receiver_port,
+                "telemetry_interval_sec": self.telemetry.interval_sec,
+                "max_poll_log_size": self.max_poll_log_size,
+                "max_trap_log_size": self.max_trap_log_size,
+            }
+
+    async def update_logging_settings(self, req: LoggingSettingsUpdate) -> dict[str, Any]:
+        normalized_debug: Optional[str] = None
+        if req.pysnmp_debug is not None:
+            normalized_debug = validate_pysnmp_debug_flags(req.pysnmp_debug)
+
+        current_info = get_logging_info()
+        target_level = req.level or str(current_info.get("level", app_cfg.LOG_LEVEL))
+        info = setup_logging(
+            level=target_level,
+            pysnmp_debug_flags=normalized_debug,
+            force=True,
+        )
+
+        to_persist: dict[str, Any] = {}
+        if req.level is not None:
+            to_persist["log_level"] = target_level
+        if normalized_debug is not None:
+            to_persist["pysnmp_debug"] = normalized_debug
+        if to_persist:
+            await asyncio.to_thread(self.persistence.save_settings, to_persist)
+
+        agent_results: list[dict[str, Any]] = []
+        if self.sim_mode == "hub" and req.apply_to_agents:
+            agent_results = await self.hub.update_agents_logging(req.model_dump(exclude_none=True))
+
+        return {
+            "level": str(info.get("level", target_level)),
+            "pysnmp_debug": str(info.get("pysnmp_debug") or ""),
+            "agent_results": agent_results,
+        }
+
+    async def export_lab_config(self, app_version: str) -> dict[str, Any]:
+        saved_settings = await asyncio.to_thread(self.persistence.load_settings)
+        traps = [d.model_dump() for d in self.trap_destinations.values()]
+        payload: dict[str, Any] = {
+            "format": "mv-snmp-simulator-lab-config",
+            "format_version": 1,
+            "app_version": app_version,
+            "exported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "mode": self.sim_mode,
+            "trap_destinations": traps,
+            "settings": {
+                "trap_receiver_enabled": self.enable_trap_receiver,
+                "trap_receiver_port": self.trap_receiver_port,
+                "telemetry_interval_sec": self.telemetry.interval_sec,
+                "max_poll_log_size": self.max_poll_log_size,
+                "max_trap_log_size": self.max_trap_log_size,
+                "log_level": str(get_logging_info().get("level", app_cfg.LOG_LEVEL)),
+                "pysnmp_debug": str(get_logging_info().get("pysnmp_debug") or ""),
+                **saved_settings,
+            },
+        }
+        if self.sim_mode != "hub":
+            payload["devices"] = [
+                self.persistence.serialize_local_device(dev)
+                for dev in self.local_devices.values()
+            ]
+            payload["device_state"] = await asyncio.to_thread(
+                self.persistence.load_all_device_state
+            )
+        else:
+            payload["devices"] = None
+            payload["device_state"] = None
+        return payload
+
+    async def import_lab_config(self, req: ConfigImportRequest) -> dict[str, Any]:
+        if self.sim_mode == "hub" and (req.devices is not None or req.device_state is not None):
+            raise ValueError(
+                "Importing devices or device_state is only supported in standalone mode; "
+                "in Docker Hub mode, devices are owned by agent containers."
+            )
+
+        # Validate everything before mutating live state
+        validated_devices: Optional[list[CreateDeviceRequest]] = None
+        if req.devices is not None:
+            validated_devices = []
+            seen_ids: set[str] = set()
+            for raw in req.devices:
+                if not isinstance(raw, dict):
+                    raise ValueError("Each device entry must be an object")
+                item = dict(raw)
+                v2_raw = item.get("snmp_v2")
+                v3_raw = item.get("snmp_v3_users")
+                dev_req = CreateDeviceRequest(
+                    id=str(item["id"]),
+                    name=str(item.get("name") or item["id"]),
+                    profile=str(item["profile"]),
+                    port=int(item["port"]),
+                    bind_ip=str(item.get("bind_ip", "0.0.0.0")),
+                    display_ip=str(item.get("display_ip", "127.0.0.1")),
+                    auto_start=bool(item.get("auto_start", True)),
+                    engine_id=item.get("engine_id") or None,
+                    snmp_v2=SnmpV2Config(**(v2_raw if isinstance(v2_raw, dict) else {})),
+                    snmp_v3_users=[
+                        SnmpV3User(**u) for u in (v3_raw if isinstance(v3_raw, list) and v3_raw else [{}])
+                    ],
+                )
+                if dev_req.id in seen_ids:
+                    raise ValueError(f"Duplicate device id '{dev_req.id}' in import bundle")
+                if dev_req.profile not in self.profiles:
+                    raise ValueError(
+                        f"Device '{dev_req.id}' references unknown profile '{dev_req.profile}'"
+                    )
+                seen_ids.add(dev_req.id)
+                validated_devices.append(dev_req)
+
+        validated_traps: Optional[dict[str, TrapDestination]] = None
+        if req.trap_destinations is not None:
+            validated_traps = {}
+            for raw in req.trap_destinations:
+                if not isinstance(raw, dict):
+                    raise ValueError("Each trap destination entry must be an object")
+                dest = TrapDestination(**raw)
+                validated_traps[dest.id] = dest
+
+        validated_state: Optional[dict[str, dict[str, Any]]] = None
+        if req.device_state is not None:
+            validated_state = {}
+            for dev_id, entry in req.device_state.items():
+                if isinstance(entry, dict):
+                    validated_state[str(dev_id)] = dict(entry)
+
+        runtime_update: Optional[RuntimeSettingsUpdate] = None
+        logging_update: Optional[LoggingSettingsUpdate] = None
+        if req.settings is not None:
+            s = req.settings
+            runtime_fields = {
+                k: s[k]
+                for k in (
+                    "trap_receiver_enabled",
+                    "trap_receiver_port",
+                    "telemetry_interval_sec",
+                    "max_poll_log_size",
+                    "max_trap_log_size",
+                )
+                if k in s and s[k] is not None
+            }
+            if self.sim_mode == "agent":
+                runtime_fields.pop("trap_receiver_enabled", None)
+                runtime_fields.pop("trap_receiver_port", None)
+            if runtime_fields:
+                runtime_update = RuntimeSettingsUpdate(**runtime_fields)
+            log_fields: dict[str, Any] = {}
+            if "log_level" in s and s["log_level"] is not None:
+                log_fields["level"] = s["log_level"]
+            elif "level" in s and s["level"] is not None:
+                log_fields["level"] = s["level"]
+            if "pysnmp_debug" in s and s["pysnmp_debug"] is not None:
+                validate_pysnmp_debug_flags(str(s["pysnmp_debug"]))
+                log_fields["pysnmp_debug"] = str(s["pysnmp_debug"])
+            if log_fields:
+                logging_update = LoggingSettingsUpdate(**log_fields)
+
+        summary: dict[str, Any] = {
+            "imported_devices": 0,
+            "imported_traps": 0,
+            "imported_device_state": False,
+            "imported_settings": False,
+        }
+
+        if validated_traps is not None:
+            if req.replace_existing:
+                self.trap_destinations = validated_traps
+            else:
+                self.trap_destinations.update(validated_traps)
+            await asyncio.to_thread(
+                self.persistence.save_trap_destinations, self.trap_destinations
+            )
+            self._sync_trap_receiver_credentials()
+            summary["imported_traps"] = len(validated_traps)
+
+        if validated_state is not None:
+            await asyncio.to_thread(self.persistence.replace_all_device_state, validated_state)
+            summary["imported_device_state"] = True
+
+        if validated_devices is not None:
+            async with self._lifecycle_lock:
+                if req.replace_existing:
+                    for dev in list(self.local_devices.values()):
+                        self.scenario_runner.cancel_all_automations(dev)
+                        await dev.agent.stop()
+                    self.local_devices.clear()
+                else:
+                    for dev_req in validated_devices:
+                        existing = self.local_devices.pop(dev_req.id, None)
+                        if existing is not None:
+                            self.scenario_runner.cancel_all_automations(existing)
+                            await existing.agent.stop()
+
+            for dev_req in validated_devices:
+                await self.create_device(dev_req, persist=False)
+            await asyncio.to_thread(self._save_devices_config)
+            self._sync_trap_receiver_credentials()
+            await self.broadcast_telemetry()
+            summary["imported_devices"] = len(validated_devices)
+        elif validated_state is not None:
+            # Re-apply updated device_state to already-loaded local devices
+            for dev in self.local_devices.values():
+                self._apply_persisted_device_state(dev)
+                self._publish_event("device_updated", dev.to_summary().model_dump())
+
+        if runtime_update is not None:
+            await self.update_runtime_settings(runtime_update)
+            summary["imported_settings"] = True
+        if logging_update is not None:
+            await self.update_logging_settings(logging_update)
+            summary["imported_settings"] = True
+
+        return summary
+
+    async def reset_config(self, scope: str) -> dict[str, Any]:
+        if self.sim_mode == "hub" and scope in ("devices", "device_state"):
+            raise ValueError(
+                f"Resetting '{scope}' is only supported in standalone mode; "
+                "in Docker Hub mode, devices are owned by agent containers."
+            )
+
+        removed = await asyncio.to_thread(self.persistence.reset_overrides, scope)
+
+        if scope in ("traps", "all"):
+            await asyncio.to_thread(self._load_trap_destinations)
+            self._sync_trap_receiver_credentials()
+
+        if scope in ("devices", "device_state", "all") and self.sim_mode != "hub":
+            async with self._lifecycle_lock:
+                for dev in list(self.local_devices.values()):
+                    self.scenario_runner.cancel_all_automations(dev)
+                    await dev.agent.stop()
+                self.local_devices.clear()
+                self.startup_errors.clear()
+            await self._load_configured_devices()
+            self._sync_trap_receiver_credentials()
+            await self.broadcast_telemetry()
+
+        if scope in ("settings", "all"):
+            default_runtime = RuntimeSettingsUpdate(
+                telemetry_interval_sec=app_cfg.TELEMETRY_INTERVAL_SEC,
+                max_poll_log_size=app_cfg.MAX_POLL_LOG_SIZE,
+                max_trap_log_size=app_cfg.MAX_TRAP_LOG_SIZE,
+                trap_receiver_enabled=(
+                    self._default_trap_receiver_enabled if self.sim_mode != "agent" else None
+                ),
+                trap_receiver_port=(
+                    self._default_trap_receiver_port if self.sim_mode != "agent" else None
+                ),
+            )
+            await self.update_runtime_settings(default_runtime)
+            setup_logging(
+                level=app_cfg.LOG_LEVEL,
+                pysnmp_debug_flags=app_cfg.PYSNMP_DEBUG,
+                force=True,
+            )
+            # Remove the settings.local.yaml file that update_runtime_settings recreated
+            await asyncio.to_thread(self.persistence.reset_overrides, "settings")
+
+        return {"scope": scope, "removed_files": removed}

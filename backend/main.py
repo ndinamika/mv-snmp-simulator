@@ -18,6 +18,7 @@ from backend import config as app_cfg
 from backend.api import devices as devices_router
 from backend.api import logs as logs_router
 from backend.api import profiles as profiles_router
+from backend.api import settings as settings_router
 from backend.api import traps as traps_router
 from backend.api import ws as ws_router
 from backend.logging_config import setup_logging
@@ -115,6 +116,7 @@ def create_app(
         if cors_origins is None
         else app_cfg.validate_cors_origins(list(cors_origins))
     )
+    app.state.cors_origins = list(effective_origins)
     allow_wildcard = "*" in effective_origins
     app.add_middleware(
         CORSMiddleware,
@@ -141,6 +143,7 @@ def create_app(
     app.include_router(traps_router.router)
     app.include_router(profiles_router.router)
     app.include_router(logs_router.router)
+    app.include_router(settings_router.router)
     app.include_router(ws_router.router)
 
     # Serve compiled React frontend when present
