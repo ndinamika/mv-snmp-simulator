@@ -8,6 +8,7 @@ import pytest
 from backend.models.device import CreateDeviceRequest
 from backend.models.trap import CustomTrapRequest, TrapDestination, TrapSendRequest, TrapVarBind
 from backend.simulation.manager import SimulatorManager
+from backend.snmp.types import from_pysnmp_value, to_pysnmp_value
 
 
 def _free_udp_port() -> int:
@@ -103,7 +104,7 @@ async def test_v2c_and_v3_traps_end_to_end():
         inbound_versions = {t.version for t in inbound}
         assert "v2c" in inbound_versions
         assert "v3" in inbound_versions
-        assert all(entry.delivery_note is None for entry in out_logs)
+        assert all(entry.delivery_note == "udp trap" for entry in out_logs)
 
         # Verify device trap_count matches outbound trap log entries
         summaries = {d.id: d for d in await mgr.list_devices()}
@@ -114,7 +115,7 @@ async def test_v2c_and_v3_traps_end_to_end():
 
 
 @pytest.mark.asyncio
-async def test_unconfirmed_udp_trap_and_default_destinations():
+async def test_udp_trap_and_inform_delivery_notes():
     from pathlib import Path
 
     import yaml
@@ -175,18 +176,219 @@ async def test_unconfirmed_udp_trap_and_default_destinations():
                 pdu_type="trap",
                 community="public",
             ),
+            "inform-ok": TrapDestination(
+                id="inform-ok",
+                name="Built-in Inform ACK",
+                host="127.0.0.1",
+                port=rx_port,
+                enabled=False,
+                version="v2c",
+                pdu_type="inform",
+                community="public",
+            ),
+            "inform-fail": TrapDestination(
+                id="inform-fail",
+                name="Unreachable Inform",
+                host="127.0.0.1",
+                port=unheard_port,
+                enabled=False,
+                version="v2c",
+                pdu_type="inform",
+                community="public",
+            ),
         }
 
+        # Fire-and-forget UDP traps are labeled neutrally regardless of local vs external port
         out_logs = await mgr.send_template_trap(
             TrapSendRequest(device_id="trap-note-f5", template_id="service_down")
         )
         assert len(out_logs) == 2
-        by_dest = {entry.destination: entry for entry in out_logs}
-        builtin_entry = next(v for k, v in by_dest.items() if f":{rx_port}" in k)
-        ext_entry = next(v for k, v in by_dest.items() if f":{unheard_port}" in k)
-        assert builtin_entry.status == "sent"
-        assert builtin_entry.delivery_note is None
-        assert ext_entry.status == "sent"
-        assert ext_entry.delivery_note == "no listener confirmed"
+        for entry in out_logs:
+            assert entry.status == "sent"
+            assert entry.delivery_note == "udp trap"
+
+        # Acknowledged INFORM gets "inform ack"
+        inform_ok_logs = await mgr.send_template_trap(
+            TrapSendRequest(
+                device_id="trap-note-f5",
+                template_id="service_down",
+                destination_ids=["inform-ok"],
+            )
+        )
+        assert len(inform_ok_logs) == 1
+        assert inform_ok_logs[0].status == "sent"
+        assert inform_ok_logs[0].delivery_note == "inform ack"
+
+        # Unacknowledged INFORM fails with "no ack"
+        inform_fail_logs = await mgr.send_template_trap(
+            TrapSendRequest(
+                device_id="trap-note-f5",
+                template_id="service_down",
+                destination_ids=["inform-fail"],
+            )
+        )
+        assert len(inform_fail_logs) == 1
+        assert inform_fail_logs[0].status == "error"
+        assert inform_fail_logs[0].delivery_note == "no ack"
+    finally:
+        await mgr.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_per_send_destination_ids_targets_disabled_destination():
+    rx_port = _free_udp_port()
+    unheard_port = _free_udp_port()
+    dev_port = _free_udp_port()
+
+    mgr = SimulatorManager(enable_trap_receiver=True, trap_receiver_port=rx_port)
+    mgr.profiles = __import__(
+        "backend.simulation.profile_loader", fromlist=["load_all_profiles"]
+    ).load_all_profiles(mgr.profiles_dir)
+
+    try:
+        await mgr._start_trap_receiver()
+        await mgr.create_device(
+            CreateDeviceRequest(
+                id="trap-sel-rtr",
+                name="Trap Selector Router",
+                profile="cisco_router",
+                port=dev_port,
+                bind_ip="127.0.0.1",
+                auto_start=True,
+            ),
+            persist=False,
+        )
+        mgr.trap_destinations = {
+            "builtin": TrapDestination(
+                id="builtin",
+                name="Built-in RX",
+                host="127.0.0.1",
+                port=rx_port,
+                enabled=True,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            ),
+            "zabbix-off": TrapDestination(
+                id="zabbix-off",
+                name="Zabbix NMS",
+                host="127.0.0.1",
+                port=unheard_port,
+                enabled=False,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            ),
+        }
+
+        # Explicitly targeting a globally disabled destination sends only to that target
+        targeted = await mgr.send_template_trap(
+            TrapSendRequest(
+                device_id="trap-sel-rtr",
+                template_id="link_down_wan",
+                destination_ids=["zabbix-off"],
+            )
+        )
+        assert len(targeted) == 1
+        assert "Zabbix NMS" in targeted[0].destination
+        assert targeted[0].status == "sent"
+        assert targeted[0].delivery_note == "udp trap"
+
+        # Same for custom traps
+        custom_targeted = await mgr.send_custom_trap(
+            CustomTrapRequest(
+                device_id="trap-sel-rtr",
+                trap_oid="1.3.6.1.4.1.99999.0.1",
+                destination_ids=["zabbix-off"],
+            )
+        )
+        assert len(custom_targeted) == 1
+        assert "Zabbix NMS" in custom_targeted[0].destination
+
+        # Explicit empty destination_ids sends nothing (does not fall back to global broadcast)
+        none_sent = await mgr.send_template_trap(
+            TrapSendRequest(
+                device_id="trap-sel-rtr",
+                template_id="link_down_wan",
+                destination_ids=[],
+            )
+        )
+        assert none_sent == []
+    finally:
+        await mgr.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_hex_octet_string_and_bgp_peer_last_error_wire_encoding():
+    # Compact and spaced 0x hex notation encode to raw binary OCTET STRING bytes
+    compact_val = to_pysnmp_value("OctetString", "0x0400")
+    assert compact_val.asOctets() == b"\x04\x00"
+    assert from_pysnmp_value(compact_val) == ("OctetString", "0x0400")
+
+    spaced_val = to_pysnmp_value("OctetString", "0x04 0x00")
+    assert spaced_val.asOctets() == b"\x04\x00"
+
+    # Plain ASCII strings stay unchanged
+    plain_val = to_pysnmp_value("OctetString", "0400")
+    assert plain_val.asOctets() == b"0400"
+
+    rx_port = _free_udp_port()
+    dev_port = _free_udp_port()
+    mgr = SimulatorManager(enable_trap_receiver=True, trap_receiver_port=rx_port)
+    mgr.profiles = __import__(
+        "backend.simulation.profile_loader", fromlist=["load_all_profiles"]
+    ).load_all_profiles(mgr.profiles_dir)
+
+    try:
+        await mgr._start_trap_receiver()
+        await mgr.create_device(
+            CreateDeviceRequest(
+                id="bgp-rtr",
+                name="BGP Router",
+                profile="cisco_router",
+                port=dev_port,
+                bind_ip="127.0.0.1",
+                auto_start=True,
+            ),
+            persist=False,
+        )
+        mgr.trap_destinations = {
+            "rx": TrapDestination(
+                id="rx",
+                name="Built-in RX",
+                host="127.0.0.1",
+                port=rx_port,
+                enabled=True,
+                version="v2c",
+                pdu_type="trap",
+                community="public",
+            )
+        }
+
+        await mgr.send_template_trap(
+            TrapSendRequest(device_id="bgp-rtr", template_id="bgp_backward_transition")
+        )
+        await mgr.send_template_trap(
+            TrapSendRequest(device_id="bgp-rtr", template_id="bgp_established")
+        )
+        await asyncio.sleep(0.35)
+
+        inbound = [t for t in mgr.trap_logs if t.direction == "inbound"]
+        by_oid = {t.trap_oid: t for t in inbound}
+        assert "1.3.6.1.2.1.15.7.2" in by_oid
+        assert "1.3.6.1.2.1.15.7.1" in by_oid
+
+        down_err_vb = next(
+            vb
+            for vb in by_oid["1.3.6.1.2.1.15.7.2"].varbinds
+            if vb["oid"] == "1.3.6.1.2.1.15.3.1.14.198.51.100.1"
+        )
+        up_err_vb = next(
+            vb
+            for vb in by_oid["1.3.6.1.2.1.15.7.1"].varbinds
+            if vb["oid"] == "1.3.6.1.2.1.15.3.1.14.198.51.100.1"
+        )
+        assert down_err_vb["value"] == "0x0400"
+        assert up_err_vb["value"] == "0x0000"
     finally:
         await mgr.shutdown()
